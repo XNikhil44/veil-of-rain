@@ -1,12 +1,12 @@
 # Veil of Rain · Crimson Rain
 
-An original single-player 3D exploration and swordfighting game. Cross two rivers, wander through cedar and bamboo groves, and wake five bells in any order. Everything runs locally inside `lanterns/`.
+An original single-player 3D exploration and swordfighting game. Cross two rivers, wander through cedar and bamboo groves, and wake five bells in any order. The game runs locally in your browser.
 
 ![Steel meets steel at Foxfire Court](assets/crimson.png)
 
 ## Start playing
 
-Download the repository with **Code → Download ZIP**, extract it, then open **lanterns/index.html** in a modern desktop browser. Wait for the terrain to load. Pick a mode to enable sound. No server or package installation is needed.
+Download the repository with **Code → Download ZIP**, extract it, then open **index.html** from the repository root in a modern desktop browser. Wait for the terrain to load. Pick a mode to enable sound. No server or package installation is needed.
 
 - **Parry practice** starts a harmless duel. Watch the moving arc. When it turns cyan, tap K once. A bright spark at the point where the blades meet confirms the deflection. Tap J to counter. E ends practice. To practise strict timing, turn off auto-parry in the pause menu.
 - **Begin journey** opens the valley. Interact with a bell to begin a duel. Guardians choose from different move pools and accelerate below half health. You can explore freely between fights. Wake all five bells to reach the ending, then keep exploring or rematch a guardian.
@@ -69,7 +69,7 @@ The [motion studio](forge/README.md) includes a Godot 4.8 scene for replaying, s
 
 ## Build and test
 
-With Node.js 20 or newer, run these commands inside `lanterns/`.
+With Node.js 20 or newer, run these commands from the repository root.
 
 ```sh
 node --test tests/journey.test.cjs

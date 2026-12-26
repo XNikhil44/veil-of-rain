@@ -33,4 +33,4 @@ To customize the set, use **Edit Mode** on the named mesh data blocks and keep t
 blender -b Shrine-Armour.blend --python-exit-code 1 -P export_kit.py
 ```
 
-Each generation command replaces its corresponding JS data file in this directory. Copy `armour.js` and `moves.js` into `lanterns/forge/` if working from the separate studio archive. Reopen the scene to reload. Launch `lanterns/index.html` to see the new assets in game. The single-file release needs to be rebuilt with `node build.cjs` from the game directory.
+Each generation command replaces its corresponding JS data file in this directory. Copy `armour.js` and `moves.js` into the repository’s `forge/` directory if working from the separate studio archive. Reopen the scene to reload. Launch `index.html` from the repository root to see the new assets in game. The single-file release needs to be rebuilt with `node build.cjs` from the game directory.
