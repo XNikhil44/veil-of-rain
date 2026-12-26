@@ -1,0 +1,25 @@
+; Godot 4.8 native game. The browser version and forge remain separate.
+config_version=5
+
+[application]
+config/name="Veil of Rain - Cedar Hollow"
+run/main_scene="res://CedarHollow.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+
+[display]
+window/size/viewport_width=800
+window/size/viewport_height=450
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="viewport"
+window/stretch/scale_mode="fractional"
+
+[physics]
+common/physics_ticks_per_second=120
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+textures/canvas_textures/default_texture_filter=0
+environment/defaults/default_clear_color=Color(0.036,0.084,0.13,1)
