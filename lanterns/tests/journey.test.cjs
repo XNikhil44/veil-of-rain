@@ -5,7 +5,7 @@ const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const context=vm.createContext({ImageData:class{
   constructor(w,h){this.data=new Uint8ClampedArray(w*h*4)}
 }});
-for(const name of ['valley','world','game','rig','cinema','render']){
+for(const name of ['valley','world','game','../forge/armour','../forge/moves','rig','cinema','render']){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8'),context,{filename:name+'.js'});
 }
 const {journey,shrines,bridges,fords,charms,springs,dojo,STEP}=vm.runInContext(
@@ -108,7 +108,7 @@ test('all five bosses can be defeated with single taps, counters and dodges',()=
       if(!e.wind&&!h.cool&&!h.stun&&Math.hypot(h.x-e.x,h.z-e.z)<2.4)g.action('hit');
       g.step(STEP);
     }
-    if(g.phase==='finisher')frames(g,230);
+    if(g.phase==='finisher')frames(g,310);
     assert.ok(g.cleared.includes(i),e.kind+' '+e.hp+' '+g.phase);
   }
   assert.equal(g.stage,5);assert.equal(g.phase,'ending');assert.ok(g.parries>0);
@@ -193,7 +193,77 @@ for(const style of ['vault','draw']){
     assert.equal(g.finisher.style,style);assert.equal(awards,0);
     g.action('listen');g.action('use');g.action('dodge');frames(g,100);
     assert.equal(g.hero.dash,0);assert.equal(g.phase,'finisher');
-    frames(g,140);assert.equal(g.phase,'road');assert.equal(awards,1);
+    frames(g,200);assert.equal(g.phase,'road');assert.equal(awards,1);
     assert.equal(g.stage,1);assert.equal(g.finisher,null);
   });
 }
+
+test('blood only accompanies damaging hits in duels and can be disabled',()=>{
+  assert.equal(journey(true).blood,false);
+  for(const mode of ['on','off','practice']){
+    const cues=[];
+    const g=journey(false,null,k=>cues.push(k),sequence());
+    at(g,mode==='practice'?dojo:shrines[0]);g.action('use');
+    g.blood=mode!=='off';
+    const e=g.foes[0];e.x=g.hero.x+1.7;e.z=g.hero.z;
+    g.action('hit');frames(g,18);
+    assert.ok(cues.includes('cut'));
+    assert.equal(cues.includes('blood'),mode==='on');
+  }
+});
+test('cinematic cue order survives a long frame and the guard window stays at 150 ms',()=>{
+  const cues=[];
+  const g=duel(0,k=>cues.push(k)),e=g.foes[0];
+  e.x=g.hero.x+1.7;e.z=g.hero.z;e.hp=1;
+  g.action('hit');frames(g,20);
+  assert.equal(g.finisher.duration,2.44);
+  for(let i=0;i<7;i++)g.step(.37);
+  assert.deepEqual(cues.filter(k=>['draw','bind','slice','pull','release','sheathe','clear'].includes(k)),
+    ['draw','bind','slice','pull','release','sheathe','clear']);
+  assert.equal(vm.runInContext('PARRY',context),.15);
+});
+test('Godot tracks and Blender meshes have finite coordinates and valid indices',()=>{
+  const {motions,armour,motion}=vm.runInContext('({motions,armour,motion})',context);
+  assert.equal(Object.keys(motions).length,12);
+  for(const [key,track] of Object.entries(motions)){
+    assert.equal(track.length%3,0);
+    assert.ok(track.length>=363);
+    for(let i=0;i<=300;i++)assert.ok(motion(key,i/300).every(Number.isFinite));
+  }
+  for(const [key,data] of Object.entries(armour)){
+    if(key==='palette')continue;
+    const [verts,faces]=data;
+    assert.ok(verts.length&&faces.length);
+    for(let v of verts)assert.ok(v.length===3&&v.every(Number.isFinite));
+    for(let [a,b,c,m] of faces){
+      assert.ok([a,b,c].every(i=>verts[i]));
+      assert.ok(Number.isInteger(armour.palette[m]));
+    }
+  }
+});
+test('both blade paths enter, clear the back plate and retract on all five guardians',()=>{
+  const sample=vm.runInContext(`(function(style,kind,time){
+    const s=journey(),foe={kind,color:0x68272d};
+    s.foes=[foe];s.finisher={time,style,duration:2.44};
+    target=surface(128,72,0,0);
+    const savedActor=actor;
+    let tip;
+    actor=(...args)=>{
+      savedActor(...args);
+      if(args[4].measure)tip=args[4].measure.tip;
+    };
+    const ctx=new Proxy({createRadialGradient:()=>({addColorStop(){}})},{
+      get(obj,k){return obj[k]||(()=>{})}
+    });
+    try{cinematic(ctx,s,true)}finally{actor=savedActor}
+    const [x,,pitch]=motion('victim',time/2.44);
+    const scale=['monk','warden'].includes(kind)?1.2:1.09;
+    return (tip[0]-x)/scale+.26*sin(pitch);
+  })`,context);
+  for(let style of ['draw','vault'])for(let boss of shrines){
+    assert.ok(sample(style,boss.kind,.74)<-.21);
+    assert.ok(sample(style,boss.kind,.84)>-.21);
+    assert.ok(sample(style,boss.kind,.98)>.21);
+    assert.ok(sample(style,boss.kind,1.53)<-.21);
+  }
+});

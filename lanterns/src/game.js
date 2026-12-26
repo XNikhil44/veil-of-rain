@@ -45,7 +45,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   const state={hero:h,quiet,foes:[],phase:'road',time:0,stage:0,parries:saved?.parries||0,
     listening:false,checkpoint:{...origin},cleared:[...(saved?.cleared||[])],
     owned:[...(saved?.owned||[])],equipped:saved?.equipped??-1,tea:saved?.tea??3,
-    assist:true,finisher:null,arena:null,practice:false,freeze:0,contact:null,waypoint:null};
+    assist:true,blood:!quiet,finisher:null,arena:null,practice:false,freeze:0,contact:null,waypoint:null};
   state.stage=state.cleared.length;
   const queue={};
   function save(){
@@ -198,6 +198,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     h.hurt=.26;h.inv=.31;h.stun=.14;h.swing=h.wind=h.chain=h.heal=h.riposte=0;
     move(h,facing(e,h),.42);state.freeze=.026;
     emit('wound',h.x,h.z);
+    if(state.blood&&!state.practice)emit('blood',h.x,h.z);
     if(!h.hp)state.phase='dead';
   }
   // Plan a single move, then commit to its telegraph. No rerolling every tick.
@@ -264,14 +265,14 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   }
   function beginFinish(e,broken){
     state.phase='finisher';
-    state.finisher={time:0,style:broken?'vault':'draw',duration:1.86};
+    state.finisher={time:0,style:broken?'vault':'draw',duration:2.44};
     h.moving=e.moving=false;h.wind=h.swing=e.wind=e.swing=0;
     state.freeze=0;emit('draw',h.x,h.z);
   }
   function advanceFinish(dt){
     const f=state.finisher,e=state.foes[0],prev=f.time;
     f.time+=dt;
-    for(const [t,sound] of [[.37,'bind'],[.74,'slice'],[1.11,'release'],[1.55,'sheathe']]){
+    for(const [t,sound] of [[.37,'bind'],[.8,'slice'],[1.46,'pull'],[1.94,'release'],[2.17,'sheathe']]){
       if(prev<t&&f.time>=t)emit(sound,e.x,e.z);
     }
     if(f.time>=f.duration)finish();
@@ -296,6 +297,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
       e.dash=e.landing=e.wind=0;e.reply=false;e.plan=null;e.stun=.35;
     }
     emit(h.focus?'riposte':'cut',e.x,e.z);
+    if(state.blood&&!state.practice)emit('blood',e.x,e.z);
     if(e.hp<=0){beginFinish(e,false);return}
     pressure(e,moon?40:thrust?24:h.focus?16:h.combo===3?16:8);
   }

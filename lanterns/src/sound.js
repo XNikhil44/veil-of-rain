@@ -105,6 +105,9 @@ const sound=(()=>{
       case 'moon':
         voice(1220,328,.15,.35,-.61,0,true);
         voice(1960,340,.11,.37,.61,.13,true);break;
+      case 'pull':
+        voice(1140,270,.08,.24,pan,0,true);
+        voice(1580,1370,.017,.48,-pan,.04);break;
       case 'slice':
         voice(4040,320,.19,.44,-.39,0,true);
         voice(220,55,.13,.51,.38,.025);

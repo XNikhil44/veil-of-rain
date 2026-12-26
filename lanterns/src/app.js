@@ -20,12 +20,13 @@ const settings=read('levels',[75,80,64,false,false]);
   byId(id).value=settings[i];
   byId(id).oninput=sync;
 });
+byId('blood').checked=settings[6]??true;byId('blood').onchange=sync;
 byId('assist').checked=settings[5]??true;byId('assist').onchange=sync;
 byId('still').checked=settings[3];byId('still').onchange=sync;muted=settings[4];
 function sync(){
   const v=['master','ambient','effects'].map(id=>+byId(id).value);
-  game.assist=byId('assist').checked;
-  write('levels',[...v,byId('still').checked,muted,game.assist]);
+  game.assist=byId('assist').checked;game.blood=!game.quiet&&byId('blood').checked;
+  write('levels',[...v,byId('still').checked,muted,game.assist,byId('blood').checked]);
   sound.levels(v[0]/100,v[1]/100,v[2]/100,muted);
   byId('mute').textContent=muted?'Sound off':'Sound on';
 }
@@ -98,7 +99,7 @@ function eventCue(type,x,z,n){
 }
 function launch(quiet,saved=null,training=false){
   if(!ready)return;
-  sound.start();wasListening=false;game=journey(quiet,saved,eventCue);game.assist=byId('assist').checked;particles.length=0;
+  sound.start();wasListening=false;game=journey(quiet,saved,eventCue);game.assist=byId('assist').checked;game.blood=!game.quiet&&byId('blood').checked;particles.length=0;
   hud=true;mode='run';
   if(training){game.hero.x=dojo.x;game.hero.z=dojo.z;game.action('use')}
   else message(quiet?'Walk freely. R to sit and listen.':'Find a bell or open the map to choose a path.',3.3);

@@ -1,3 +1,33 @@
+// Godot's cubic tracks are baked at 120 Hz in signed 1/10000 units.
+function motion(name,fraction){
+  const track=motions[name],n=track.length/3-1,f=clamp(fraction)*n;
+  const i=min(floor(f),n-1),k=f-i;
+  return [0,1,2].map(j=>(track[3*i+j]*(1-k)+track[3*i+j+3]*k)/10000);
+}
+// Project each unique Blender vertex once, then reuse it across the indexed
+// triangles. A shared material slot carries the guardian's garment colour.
+function dress(name,transform,dye,stain=0,bladeLight=false){
+  const [points,faces]=armour[name],verts=Array(points.length),screen=Array(points.length);
+  for(let i=0;i<points.length;i++){
+    const p=points[i];
+    const q=transform(p[0],p[1],p[2]);
+    verts[i]=q;screen[i]=project(q);
+  }
+  for(const [a,b,c,mat] of faces){
+    let colour=mat===12?dye:armour.palette[mat];
+    if(name==='katana'&&mat>=13){
+      if(bladeLight)colour=0xffb976;
+      if(stain&&points[a][2]>.83+.12*cos(a))colour=mix(colour,0x991122,stain*.86);
+    }
+    const u=verts[a],v=verts[b],w=verts[c];
+    const ax=v[0]-u[0],ay=v[1]-u[1],az=v[2]-u[2];
+    const bx=w[0]-u[0],by=w[1]-u[1],bz=w[2]-u[2];
+    const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx;
+    const light=abs(-.56*x+.71*y+.41*z)/Math.sqrt(x*x+y*y+z*z+1e-16);
+    const tone=mat===14||mat===8?1.1:.64+.56*light;
+    face(screen[a],screen[b],screen[c],shade(colour,tone));
+  }
+}
 // Articulated low-poly models in world coordinates. Each limb has a fixed
 // upper and lower length and a pole vector to orient the knee or elbow.
 const add3=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
@@ -37,11 +67,20 @@ function actor(p,t,seated=false,contact=null,pose={}){
   const active=!!p.swing,ready=p.blocking||p.guard>0,down=p.broken>0||seated;
   const lunge=p.art==='thrust'&&(active||p.wind);
   const spin=(p.move==='sweep'||p.art==='moon')&&(active||p.wind);
-  const stride=p.moving?sin(phase):0,drag=p.dash?sin(PI*clamp(p.dash/.205)):0;
-  const drive=pose.drive??(drag*.38+(active?.23*(1-swing):0)-.1*charge);
-  const bend=pose.bend??(down?.35:p.stun?.18:0);
-  const yaw=pose.yaw??(active?side*(ease(swing*1.6)-.5)*1.16:-side*charge*.65);
-  const drop=pose.drop??(down?.39:.24*drag+.08*charge+.025*abs(stride));
+  const cycle=(phase/tau)%1;
+  const dodge=p.dash?motion('dodge',1-p.dash/.205):[0,0,0];
+  const swingClip=spin?'spin':'follow',windClip=p.move==='heavy'?'heavy':'cut';
+  const sword=motion(active?swingClip:windClip,active?swing:charge);
+  // Lead with the hips, then let the blade settle back into neutral.
+  const follow=ease(swing/.24),recover=ease((swing-.57)/.43);
+  const thrustWeight=lunge?(active?1-recover:ease(charge/.63)):0;
+  const stride=p.moving?sin(phase):0,drag=dodge[0]/.38;
+  const breathing=.009*sin(t*3.15+(enemy?.83:0));
+  const flinch=p.hurt?sin(PI*clamp(p.hurt/(enemy?.105:.26))):0;
+  const drive=pose.drive??(dodge[0]+(active?(.28*follow-.1)*(1-swing):-.1*charge)-.18*flinch);
+  const bend=pose.bend??(down?.35:p.stun?.18:dodge[2]);
+  const yaw=pose.yaw??(side*sword[2]-.12*stride);
+  const drop=pose.drop??(down?.39:dodge[1]+.071*(active?1-ease(swing/.36):charge)+.025*abs(stride)+breathing+.038*flinch);
   const base=[p.x,floorY,p.z];
   const dir=(u,v,w)=>[u*cos(a)+w*sin(a),v,w*cos(a)-u*sin(a)];
   const at=(u,v,w)=>add3(base,mul3(dir(u,v,w),sc));
@@ -57,14 +96,16 @@ function actor(p,t,seated=false,contact=null,pose={}){
   const segment=(A,B,r,s,k,n)=>bone(A,B,r*sc,s*sc,k,n);
   const band=(lo,hi,r,s,k,n=9)=>segment(torso(0,lo,0),torso(0,hi,0),r,s,k,n);
   for(let j of [-1,1]){
-    let step=j*(stride*.34+.14+.25*drag+(pose.step||0));
-    const raise=(p.moving?.13*max(0,-j*cos(phase)):0)+max(0,j*lift*.3);
-    const foot=at(.17*j,.103+raise,step),hip=at(.126*j,.84-drop,.02);
+    const gait=p.moving?motion('stride',(cycle+(j<0?.5:0))%1):[0,0,0];
+    const step=gait[0]+j*(.139+.21*drag+(pose.step||0));
+    const raise=gait[1]+max(0,j*lift*.3);
+    const foot=at(.15*j,.096+raise,step),hip=at(.126*j,.84-drop,.02);
     const knee=joint(hip,foot,dir(.24*j,0,1),.446*sc);
     segment(hip,knee,.142,.115,cloth);
     segment(knee,foot,.102,.069,0x192235);
     for(let q of [.28,.61,.75])segment(lerp3(knee,foot,q),lerp3(knee,foot,q+.075),.098,.098,trim);
-    segment(foot,at(.17*j,.073+raise,step+.198),.097,.077,0x342835);
+    segment(foot,at(.15*j,.066+raise,step+.194),.086,.072,0x342835);
+    segment(at(.15*j,.028+raise,step-.02),at(.15*j,.028+raise,step+.199),.045,.052,0x0e1422);
   }
   // Split skirt, belt and overlapping jacket panels.
   for(let j=0;j<12;j++){
@@ -74,16 +115,9 @@ function actor(p,t,seated=false,contact=null,pose={}){
       shade(robe,.59+.22*cos(b)+.15*(j%2)));
     quad(panel(b,hem,.355),panel(c,hem,.355),panel(c,hem+.027,.35),panel(b,hem+.027,.35),trim);
   }
-  band(.78,1.29,.186,.283,robe,10);band(1.28,1.38,.277,.158,cloth);
-  band(.788,.9,.238,.235,cloth);band(.84,.876,.243,.24,sash);
-  segment(torso(-.16,1.33,.2),torso(.13,.92,.17),.044,.032,trim);
-  band(1.33,1.67,.157,.197,ink);
-  band(1.34,1.415,.212,.206,sash);
-  for(let j of [-1,1]){
-    segment(torso(j*.036,1.551,.184),torso(j*.124,1.579,.164),.021,.015,enemy?0xff6921:0xffedb8);
-    segment(torso(.27*j,1.29,0),torso(.295*j,1.205,.01),.136,.171,cloth);
-    segment(torso(.295*j,1.205,.01),torso(.297*j,1.18,.01),.174,.17,trim);
-  }
+  dress('cuirass',torso,robe);
+  dress('mask',torso,robe);
+  for(const j of [-1,1])dress('pauldron',(x,y,z)=>torso(j*x,y,z),robe);
   if(!enemy){
     // Scarf ribbons are anchored to the neck and trail behind the heading.
     for(let j of [-1,1]){
@@ -95,20 +129,10 @@ function actor(p,t,seated=false,contact=null,pose={}){
         top=b;bottom=tip;
       }
     }
-    band(1.65,1.69,.492,.505,ink,18);
-    band(1.69,1.95,.51,.079,0xdbab64,18);
-    band(1.94,1.986,.091,.06,0x512e20);
-    for(let j=0;j<18;j++){
-      const u=sin(j*tau/18),v=cos(j*tau/18);
-      tri(torso(.513*u,1.692,.513*v),torso(.511*u+.018,1.693,.511*v),torso(.086*u,1.958,.086*v),0xffdd98);
-    }
+    dress('kasa',torso,robe);
   }else{
-    band(1.61,1.84,.253,.118,robe,10);
-    segment(torso(0,1.415,.151),torso(0,1.51,.168),.086,.129,0xe0cfad);
-    if(p.kind==='reed'||p.kind==='practice')band(1.69,1.94,.53,.072,trim,14);
-    else for(let j of [-1,1]){
-      segment(torso(.162*j,1.7,0),torso(.326*j,big?2.22:1.98,-.075),.086,.012,gold);
-    }
+    if(p.kind==='reed'||p.kind==='practice')dress('kasa',torso,trim);
+    else dress('kabuto',torso,robe);
     if(p.kind==='warden')for(let i=-2;i<=2;i++)
       segment(torso(.084*i,1.69,-.11),torso(.14*i,2.12-.11*abs(i),-.12),.078,.008,0xffc459);
     if(p.kind==='fox')for(let j of [-1,1])for(let i=0;i<6;i++)
@@ -119,13 +143,14 @@ function actor(p,t,seated=false,contact=null,pose={}){
   }
   // The blade settles into the target over the last 22% of the wind-up.
   const prep=ease(charge/.5)*(1-ease((charge-.76)/.24));
-  const follow=ease(swing/.58),settle=ease((swing-.6)/.4);
-  let angle=pose.blade??(p.wind?-1.56*side*prep:active?
-    side*(spin?5.45:1.86)*follow*(1-settle)+settle*1.09:ready?-.59:1.09);
-  let pitch=pose.pitch??(p.wind?(p.move==='heavy'?1.32:.76)*prep:active?.28-.59*follow:
-    ready?.93:p.stun||down?-.71:-.23);
-  if(lunge){angle=.025;pitch=.01}
-  const hand=pose.hand??[.12+.16*sin(angle),1.09+(ready?.1:0)+.18*prep,.38+.12*(active?1:0)];
+  const mirror=side<0?2.16*(active?ease((swing-.58)/.42):1-ease(charge/.25)):0;
+  let angle=pose.blade??(p.wind||active?side*sword[0]+mirror:ready?-.59:1.08);
+  let pitch=pose.pitch??(p.wind||active?sword[1]:ready?.93:p.stun||down?-.71:-.21);
+  if(!pose.cinema&&lunge){
+    angle=1.08-1.055*thrustWeight;
+    pitch=-.21+.22*thrustWeight;
+  }
+  const hand=pose.hand??[.12+.16*sin(angle),1.09+(ready?.1:0)+.18*prep,.38+.12*follow*(1-recover)+.115*thrustWeight];
   let grip=torso(...hand);
   let blade=dir(sin(angle)*cos(pitch),sin(pitch),cos(angle)*cos(pitch));
   if(contact&&p.clash){
@@ -133,7 +158,10 @@ function actor(p,t,seated=false,contact=null,pose={}){
     grip=lerp3(grip,torso(.23,enemy?1.33:.98,.33),k);
     blade=norm3(lerp3(blade,norm3(sub3([contact.x,contact.y,contact.z],grip)),k));
   }
-  const reach=enemy?1.64:1.58;
+  if(pose.aim){
+    const aimed=norm3(sub3(pose.aim,grip));
+    blade=norm3(lerp3(blade,aimed,pose.aimWeight));
+  }
   const steel=d=>add3(grip,mul3(blade,d*sc));
   for(let j of [-1,1]){
     let shoulder=torso(j*.27,1.24,0),fist=steel(j===1?0:-.17);
@@ -143,16 +171,16 @@ function actor(p,t,seated=false,contact=null,pose={}){
     segment(lerp3(elbow,fist,.64),lerp3(elbow,fist,.76),.084,.083,trim);
     segment(fist,add3(fist,mul3(blade,.084)),.079,.069,ink);
   }
-  segment(steel(-.32),steel(.08),.038,.036,ink);
-  segment(steel(.08),steel(.117),.118,.118,gold,10);
-  segment(steel(.111),steel(reach),.039,.021,p.wind&&enemy?0xffad82:metal);
-  const edge=mul3(norm3(cross3(blade,dir(1,0,0))),.036*sc);
-  quad(steel(.12),steel(reach),add3(steel(reach+.09),edge),add3(steel(.12),edge),0xfcffff);
+  const transverse=norm3(cross3(blade,abs(blade[1])>.96?[0,0,1]:[0,1,0]));
+  const up=cross3(transverse,blade);
+  dress('katana',(x,y,z)=>add3(steel(z),add3(mul3(transverse,x*sc),mul3(up,y*sc))),
+    metal,pose.stain||0,!!p.wind&&enemy);
+  if(pose.measure){pose.measure.grip=grip;pose.measure.tip=add3(steel(1.525),mul3(up,.08*sc))}
   if(active&&!p.clash&&!pose.cinema){
     const size=spin?3.18:lunge?2.55:2.21;
     const length=clamp(swing*8)*clamp((1-swing)*2.35);
     const tint=enemy?0xff734d:p.focus?0xffd387:spin?0xe2abff:0x81f6ff;
-    if(lunge){
+    if(lunge&&!pose.cinema){
       for(let j of [-1,1])tri(at(0,1.17,3.21),at(j*.16,1.06,.64),at(0,1.18,.87),tint);
     }else for(let i=0;i<24;i++){
       const v=angle-i*.107*side*length,u=v-.11*side*length;

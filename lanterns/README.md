@@ -1,8 +1,8 @@
-# Veil of Rain · Bladefall
+# Veil of Rain · Crimson Rain
 
 An original single-player 3D exploration and swordfighting game. Cross two rivers, wander through cedar and bamboo groves, and wake five bells in any order. Everything runs locally inside `lanterns/`.
 
-![Steel meets steel at Foxfire Court](assets/bladefall.png)
+![Steel meets steel at Foxfire Court](assets/crimson.png)
 
 ## Start playing
 
@@ -32,13 +32,15 @@ Touch devices have a movement pad and action buttons. Landscape orientation give
 
 ## Combat
 
+**Blood effects** start enabled during the journey. Disable them in **Controls & sound** or the **Esc** menu. The setting persists locally. Successful hits scatter red droplets. Both finishers show a close-up of the blade entering and withdrawing, with an armour split, a stained edge and blood on the paving. Peaceful walk and parry practice are blood-free. Reduce motion stops the camera orbit and zoom.
+
 **Auto-parry** starts enabled. When you are free to defend and have at least 17 stamina, it catches a blade at impact. It spends 17 stamina and gives a weaker counter. Either kind of deflection puts assistance on a 2.1-second cooldown. You can always attempt a manual deflection when your guard is available. Esc opens the toggle, and the game remembers your choice locally.
 
 **Manual timing** rewards a last-moment tap with a longer counter window, 26 stamina and more pressure on the enemy. The base parry window lasts 150 ms from the press. Parry cancels a normal slash, but cannot cancel a dodge, stun or drink. Missed parries have a 340 ms cooldown measured from the press. A successful parry staggers the enemy and opens a short riposte window. Dodge **red shockwaves**. They cannot be deflected.
 
 A three-hit chain uses 12 stamina per strike. Dodge costs 26 and protects for 218 ms. Stamina recovers after a short break. The attack and dodge buffer keeps a tap for up to 125 ms during recovery. Parry is never queued. The combat simulation steps at 120 Hz and advances to the input event timestamp before processing the button. Display refresh rate, rendering cost and hardware still affect responsiveness.
 
-**Posture** appears as a thin gold bar under each fighter's meters. Blocking protects health but puts pressure on your stance. At full pressure you stagger. Attacking and deflecting build enemy posture. If their posture breaks, close the distance and press J within 2.15 seconds for a vault finisher. Depleting their health triggers a draw cut automatically. Victory saves after the camera sequence. Practice spirits cannot be finished.
+**Posture** appears as a thin gold bar under each fighter's meters. Blocking protects health but puts pressure on your stance. At full pressure you stagger. Attacking and deflecting build enemy posture. If their posture breaks, close the distance and press J within 2.15 seconds for a vault finisher. Depleting their health triggers a grounded thrust automatically. Victory saves after the camera sequence. Practice spirits cannot be finished.
 
 **Enemy decisions** depend on range, the previous attack and the individual move pool. Guardians can sidestep into a reply, or brace and turn an ordinary slash into a counter. The wind-up stays committed once it begins. A well-timed dodge opens a bonus riposte. Tap J to take it.
 
@@ -60,6 +62,10 @@ A three-hit chain uses 12 stamina per strike. Dodge costs 26 and protects for 21
 Select a map symbol to guide the compass. Select it again to clear it. Cross either river at one of three bridges. Blue stars mark charms. Choose one collected charm in the pack outside combat. The Moonstone adds 35 ms to the parry window. Other charms affect dodge cost, riposte damage, stamina recovery and health on parry.
 
 Tea restores 46 health. Springs and victories refill all three drinks. The game stores one local checkpoint for both modes. Clearing a bell, collecting or equipping a charm, and resting at a spring update the save. **Continue** starts at the last completed bell or spring with the saved inventory. The new valley uses its own save key. Earlier Three Bells saves stay separate. File URLs may have different storage depending on the browser and path.
+
+## Animation and modelling
+
+The [motion studio](forge/README.md) includes a Godot 4.8 scene for replaying, slowing and stepping through the two finishers. Blender 4.3.2 produces the original masks, armour, headgear and katana. The browser renderer uses the exported geometry and samples of twelve cubic Godot animation tracks. The game runs without either editor.
 
 ## Build and test
 

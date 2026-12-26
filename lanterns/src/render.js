@@ -1,9 +1,14 @@
 let frame;
 const particles=[];
 function burst(type,x,z,c){
-  let n={clear:76,parry:28,auto:18,block:10,counter:18,break:29,evade:12,moon:16,thrust:10,riposte:22,found:34,cut:16,release:36,wound:14,dash:6}[type]||0;
+  let n={blood:14,clear:76,parry:28,auto:18,block:10,counter:18,break:29,evade:12,moon:16,thrust:10,riposte:22,found:34,cut:16,release:36,wound:14,dash:6}[type]||0;
   for(let i=0;i<n;i++){
     const a=rand(0,tau),v=rand(1,5);
+    if(type==='blood'){
+      particles.push({x,z,y:.95,type,vx:sin(a)*v*.66,vz:cos(a)*v*.66,vy:rand(-.5,2.4),
+        life:rand(1.1,2.1),color:i%3?'#941325':'#ea3433'});
+      continue;
+    }
     particles.push({x,z,y:c?.y??1,type,vx:sin(a)*v*2,vz:cos(a)*v,vy:rand(-2,6),
       life:rand(.24,.68),color:type==='wound'?'#ff684b':type==='release'?'#87f9ff':'#ffe79a'});
   }
@@ -140,6 +145,15 @@ function paint(ctx,game,cam,t,dt,still=false){
     if(p.life<0){particles.splice(i,1);continue}
     p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=p.vy*dt;p.vy-=10*dt;
     let [x,y]=at(p.x,max(0,p.y),p.z);
+    if(p.type==='blood'){
+      if(!game.blood||game.practice){particles.splice(i,1);continue}
+      if(p.y<=0){p.y=p.vx=p.vy=p.vz=0}
+      ctx.globalAlpha=clamp(p.life*2);
+      ctx.fillStyle=p.y?p.color:'#600f1e';
+      ctx.fillRect(round(x),round(y),p.y?2:4,2);
+      ctx.globalAlpha=1;
+      continue;
+    }
     if(["parry","auto","block","counter","break"].includes(p.type)){
       const [u,v]=at(p.x-p.vx*.032,p.y-p.vy*.032,p.z-p.vz*.032);
       ctx.strokeStyle=p.life>.24?'#fff8ca':'#ff9427';ctx.lineWidth=1.7;
