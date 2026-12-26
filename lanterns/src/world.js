@@ -1,0 +1,259 @@
+// Coordinates are metres. The traveller faces north (-Z), with Y up.
+const {sin,cos,PI,hypot,abs,min,max,floor,round,atan2}=Math;
+const tau=2*PI, clamp=(v,a=0,b=1)=>max(a,min(v,b));
+const S=.573576, C=.819152, P=32;
+const shrines=[
+  {z:-16,name:'Cedar Hollow',line:'Under the eaves, a single drop holds the forest.'},
+  {z:-41,name:'Mirror Ford',line:'The river carries both shores in its sleep.'},
+  {z:-67,name:'The Last Bell',line:'Three bells fall quiet. The rain goes on.'}
+];
+const bridges=[-29,-54];
+const crossing=z=>bridges.find(b=>abs(z-b)<=4);
+const height=z=>{let b=crossing(z);return b ? .64*(1-((z-b)/4)**2) : 0};
+let seed=23;
+function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+const rand=(a,b)=>a+(b-a)*rnd(), pick=a=>a[floor(rnd()*a.length)];
+function col(r,g,b){return (clamp(r,0,255)<<16)|(clamp(g,0,255)<<8)|clamp(b,0,255)}
+function shade(c,k){return col((c>>16)*k,(c>>8&255)*k,(c&255)*k)}
+function mix(a,b,k){return col((a>>16)*(1-k)+(b>>16)*k,(a>>8&255)*(1-k)+(b>>8&255)*k,(a&255)*(1-k)+(b&255)*k)}
+
+const packed=c=>0xff000000|((c&255)<<16)|(c&65280)|(c>>16);
+
+// Orthographic software rasterizer. Bake scenery once, then test moving meshes
+// against the same depth values. Pixel units stay aligned while panning.
+function surface(w,h,x,y) {
+  let im=new ImageData(w,h);
+  return {w,h,x,y,im,data:new Uint32Array(im.data.buffer),z:new Float32Array(w*h).fill(-200)};
+}
+const atlas=surface(P*40,P*65,P*20,P*52);
+let target=atlas,grain=0;
+function project([x,y,z]){
+  return [x*P+target.x,(z*S-y*C)*P+target.y,z*C+y*S];
+}
+function face(a,b,c,color){
+  const {w,h,data,z}=target;
+  const x0=max(0,floor(min(a[0],b[0],c[0]))),x1=min(w-1,Math.ceil(max(a[0],b[0],c[0])));
+  const y0=max(0,floor(min(a[1],b[1],c[1]))),y1=min(h-1,Math.ceil(max(a[1],b[1],c[1])));
+  let u=b[0]-a[0],v=b[1]-a[1],p=c[0]-a[0],q=c[1]-a[1],det=u*q-v*p;
+  if(abs(det)<.001)return;
+  let dz=b[2]-a[2],dw=c[2]-a[2],px=packed(color);
+  const du=q/det,dv=-v/det;
+  for(let y=y0;y<=y1;y++){
+    let t=y+.5-a[1],s=x0+.5-a[0],l=(s*q-t*p)/det,m=(t*u-s*v)/det;
+    for(let x=x0,i=y*w+x;x<=x1;x++,i++,l+=du,m+=dv){
+      if(l<-.00001||m<-.00001||l+m>1.00001) continue;
+      const d=a[2]+dz*l+dw*m;
+      if(d>=z[i]){
+        z[i]=d;
+        data[i]=grain?packed(shade(color,1+grain*(rnd()-.5))):px;
+      }
+    }
+  }
+}
+function tri(a,b,c,k){face(project(a),project(b),project(c),k)}
+function quad(a,b,c,d,k){tri(a,b,c,k);tri(c,d,a,k)}
+// Polygonal frustum with independently sized ends. Offsets let trunks lean.
+function cone(x,y,z,r,t,h,k,n=8,rz=1,dx=0,dz=0,rot=0){
+  let last,top;
+  for(let i=0;i<=n;i++){
+    const a=i*tau/n+rot,u=cos(a),v=sin(a)*rz;
+    const b=[x+u*r,y,z+v*r],e=[x+u*t+dx,y+h,z+v*t+dz];
+    if(i){
+      const f=.69-.19*cos(a-PI/n)+.07*sin(a-PI/n);
+      quad(last,b,e,top,shade(k,f));
+      if(t)tri(top,e,[x+dx,y+h,z+dz],shade(k,1.09));
+    }
+    last=b;top=e;
+  }
+}
+function box(x,y,z,w,h,d,k,rot=0){
+  cone(x,y,z,w*.707107,w*.707107,h,k,4,d/w,0,0,PI/4+rot);
+}
+function rock(x,y,z,r,c){
+  let t=r*rand(.38,.92);
+  cone(x,y,z,r,r*.67,t,c,6,.73,.08*r,-.1*r);
+  cone(x+.08*r,y+t,z-.1*r,r*.672,r*.33,t*.26,shade(c,1.26),6,.73,0,0);
+}
+const arches=[],lamps=[],waterSpots=[],trees=[];
+const vermilion=0xc03520,ink=0x121927,gold=0xe8ab55;
+function lantern(x,z,y=0,s=1,post=true){
+  if(post){
+    box(x,y,z,.61*s,.14*s,.61*s,0x536162);
+    cone(x,y+.14*s,z,.25*s,.15*s,.6*s,0x485360,6);
+    box(x,y+.72*s,z,.54*s,.12*s,.54*s,ink);
+    y+=.84*s;
+  }
+  box(x,y,z,.39*s,.52*s,.39*s,0xffad46);
+  for(let j of [-1,1])box(x+j*.205*s,y,z,.045*s,.52*s,.46*s,0x512125);
+  box(x,y+.05*s,z+.2*s,.32*s,.42*s,.02*s,0xffef95);
+  box(x,y+.52*s,z,.72*s,.06*s,.72*s,ink);
+  cone(x,y+.58*s,z,.5*s,.09*s,.22*s,0x384350,4,1,0,0,PI/4);
+  cone(x,y+.8*s,z,.105*s,0,.17*s,gold);
+  if(target===atlas)lamps.push([x,y+.27*s,z,s]);
+}
+function gate(z){
+  for(let j of [-1,1]){
+    let x=2.25*j;
+    box(x,0,z,.79,.26,.84,0x414457);
+    cone(x,.22,z,.32,.27,.79,ink);
+    cone(x,.99,z,.257,.216,3.33,vermilion,12,1,-j*.14);
+    for(let y of [1,3.26,4.05])cone(x-j*.04*y,y,z,.294,.294,.08,0xc68040);
+    // Tied straw rope, paper streamers and hanging lanterns.
+    for(let i=0;i<10;i++){
+      let u=i/10;
+      box(j*(2*u+.1),2.82+u*u*.46,z,.215,.062,.068,0xbe8851);
+      if(i%3===1)for(let q=0;q<3;q++)
+        box(j*(2*u+.1)+.042*(q%2),2.74+u*u*.46-q*.103,z,.098,.113,.045,0xf1e3c6);
+    }
+    box(2.78*j,3.14,z,.04,.37,.04,gold);
+    lantern(2.78*j,z,2.46,.85,false);
+    for(let i=0;i<14;i++){
+      let x=j*(i+.5)*.263,y=4.2+.4*(i/13)**4;
+      box(x,y,z,.274,.24,.53,vermilion);
+      box(x,y+.24,z,.28,.17,.69,ink);
+      box(x,y+.41,z,.28,.055,.71,0x52616a);
+    }
+  }
+  box(0,3.48,z,6.46,.23,.26,vermilion);
+  box(0,3.7,z,.59,.6,.33,0xa47442);
+  box(0,3.76,z+.17,.49,.52,.05,ink);
+  cone(0,3.88,z+.22,.12,.03,.22,gold,5);
+}
+function bell(z){
+  for(let j of [-1,1]){
+    box(j*.88,0,z,.31,2.37,.36,0x9d3525);
+    box(j*.88,0,z,.47,.32,.5,ink);
+    lantern(j*2,z+.1,0,.85);
+  }
+  box(0,2.25,z,2.7,.18,.64,vermilion);
+  cone(0,2.42,z,2.29,.74,.56,0x334653,4,.59,0,0,PI/4);
+  box(0,2.98,z,1.94,.11,.29,gold);
+  box(0,1.91,z,.085,.36,.085,gold);
+  cone(0,.98,z,.49,.35,.78,0xb68945,12);
+  cone(0,1.75,z,.35,.13,.19,gold,12);
+  for(let y of [.95,1.07,1.52])cone(0,y,z,y<1.2?.52:.41,y<1.2?.52:.41,.058,gold,12);
+  box(0,.38,z,.065,.6,.065,0xffb069);
+}
+function bridge(z){
+  for(let i=0;i<32;i++){
+    let t=z-3.875+.25*i,y=height(t);
+    box(0,y-.15,t,3.95,.16,.24,pick([0x824941,0x654345,0x915041]));
+    for(let j of [-1,1]){
+      if(i%4===0||i===31)box(j*1.89,y-.23,t,.18,1.15,.18,vermilion);
+      for(let l of [.28,.72])box(j*1.89,y+l,t,.145,.105,.26,vermilion);
+      if(i%16===0||i===31)lantern(j*1.89,t,y+.88,.65,false);
+    }
+  }
+}
+function grass(x,z,y,k,s,plume){
+  for(let i=0;i<5;i++){
+    let u=x+rand(-.2,.2),v=z+rand(-.17,.17),dx=rand(-.42,.25)*s,h=rand(.32,1)*s;
+    tri([u,y,v],[u+.062,y,v],[u+dx,y+h,v],shade(k,rand(.7,1.25)));
+    if(plume&&i<2)tri([u+dx,y+h,v],[u+dx+.078,y+h+.016,v],[u+dx-.17,y+h+.23,v],pick([0xd1bf94,0xf0dcad,0xbcd7bf]));
+  }
+}
+function tree(x,z,r,red){
+  const bark=red?0x321e2a:0x152736;
+  cone(x,0,z,r*.22,r*.077,r*3,bark,7,1,r*.2);
+  if(!red){
+    for(let j=0;j<5;j++)
+      cone(x+r*.16,r*(1+j*.56),z,r*(1.07-j*.13),0,r*1.7,pick([0x164047,0x163442,0x195052]),8);
+    return;
+  }
+  trees.push([x,z]);
+  for(let i=0;i<10;i++){
+    let a=i*2.4,d=r*rand(.65,1.74),dx=d*sin(a),dz=d*cos(a),y=r*rand(1.9,3.1);
+    cone(x+.12*r,r,z,.104*r,.04*r,y-r,bark,6,1,dx,dz);
+    for(let j=0;j<12;j++){
+      let xx=x+.12*r+dx+rand(-.75,.75)*r,zz=z+dz+rand(-.6,.6)*r;
+      let yy=y+rand(-.26,.44)*r,rr=rand(.21,.68)*r;
+      let c=z< -56 ? pick([0x958ab2,0xa498ba,0x686092,0xc9a1be]) :
+        z< -26 ? pick([0x9f4122,0x993128,0xf17831,0xd94a14]) :
+        pick([0x8c1635,0xc32436,0x9a202c,0xe33a2a,0xac142b]);
+      cone(xx,yy,zz,rr,rr*.45,.32*r,c,6);
+      for(let l=0;l<15;l++){
+        let u=xx+rand(-1,1)*rr,v=zz+rand(-1,1)*rr;
+        let h=yy+rand(-.12,.43)*r;
+        tri([u,h,v],[u+.15,h+.05,v],[u+.035,h+.15,v],shade(c,rand(.6,1.6)));
+      }
+    }
+  }
+}
+function landscape(){
+  grain=.13;
+  for(let i=0;i<atlas.z.length;i++){
+    let x=(i%atlas.w-atlas.x)/P,z=(floor(i/atlas.w)-atlas.y)/P/S;
+    let d=abs(x)+.65*sin(2*z+x)+.43*sin(4*x-z);
+    const wet=crossing(z)||d>6.9&&d<11;
+    let k=wet?0x275566:d<2.3?0x3f555e:0x245048;
+    k=shade(k,.78+.23*sin(x+z*.6)+.15*sin(3*z-1.5*x)+.17*rnd());
+    if(wet){
+      k=mix(k,0x57999c,.07+.06*sin(z*16+sin(x*2)));
+      if(rnd()<.004)waterSpots.push([x,0,z]);
+    }
+    atlas.data[i]=packed(k);atlas.z[i]=z*C-.04;
+  }
+  for(let i=0;i<13500;i++){
+    let x=rand(-15,15),z=rand(-87,18),r=rand(.06,.48);
+    if(crossing(z)||abs(x)>7&&abs(x)<11){
+      if(rnd()<.32)box(x,0,z,r,.01,.026,pick([0x50818c,0x4e9da0,0x286575]));
+      continue;
+    }
+    if(abs(x)>2.35) {
+      if(rnd()<.084) rock(x,0,z,abs(x)>5?r*2:r,pick([0x34505c,0x466067,0x203645]));
+      grass(x,z,0,pick([0x4a8064,0x386655,0x537a54,0x28584e]),r*1.4,abs(x)>3&&rnd()<.115);
+    }
+  }
+  for(let z=-86;z<17;z+=.62){
+    if(crossing(z))continue;
+    for(let j=-2;j<=2;j++){
+      let x=j*.88+sin(1.7*z)*.19+rand(-.08,.08);
+      if(abs(j)===2&&rnd()<.36)continue;
+      let k=pick([0x496274,0x547082,0x405869,0x395567,0x526472]);
+      box(x,.004,z,rand(.68,.91),rand(.02,.065),rand(.52,.61),k);
+      if(rnd()<.45)box(x,.073,z,rand(.08,.56),.006,.027,0x83a3ac);
+    }
+  }
+  for(let z=-88;z<22;z+=1.45){
+    for(let j of [-1,1]){
+      tree(rand(12,18)*j,z,rand(1.3,3.1),false);
+      if(!crossing(z)&&rnd()<.5)tree(j*rand(8.8,10.5),z,rand(1.25,2.2),false);
+    }
+  }
+  // Bamboo stands on the far bank, with jointed canes and paired leaves.
+  for(let j of [-1,1])for(let i=0;i<48;i++){
+    let x=j*rand(5.9,8.2),z=rand(-49,-35),lean=rand(-.11,.11);
+    for(let l=0;l<9;l++){
+      let u=x+lean*l,y=l*.68;
+      cone(u,y,z,.073,.071,.68,0x4b7958,6,1,lean);
+      cone(u,y,z,.082,.082,.055,0x98af71,6);
+      if(l>=3&&rnd()<.45)for(let f of [-1,1])
+        tri([u,y,z],[u+.28*f,y+.31,z],[u+rand(.42,.93)*f,y+.32,z+.27],0x4b9056);
+    }
+  }
+  seed=161;
+  for(let j of [-1,1]){
+    for(let z of [-77,-61,-46,-35,-20,-8,5,14]){
+      tree(j*rand(6.65,7.6),z+rand(-1,1),rand(1.15,1.7),true);
+    }
+    for(let z of [6,-.65,-8.2,-13,-21,-24,-34,-39,-45,-50,-58.7,-64,-72]){
+      lantern(j*(2.75+rand(.1,.73)),z);
+    }
+  }
+  for(let [x,z] of trees){
+    for(let i=0;i<380;i++){
+      let u=x+rand(-6.5,6.5),v=z+rand(-5,5);
+      if(crossing(v))continue;
+      tri([u,.11,v],[u+rand(.06,.19),.11,v],[u+.035,.115,v+.12],pick([0x963337,0xf04e29,0xec8c39,0xb73234]));
+    }
+  }
+  arches.push(-3.5,-36,-60,-74);
+  for(let s of shrines)bell(s.z);
+  bridges.forEach(bridge);
+  for(let i=0;i<atlas.z.length;i++){
+    const x=abs(i%atlas.w-atlas.x)/P, v=atlas.data[i];
+    let k=clamp(.98-.055*x+.085*sin(i%atlas.w*.02+floor(i/atlas.w)*.07),.48,1);
+    atlas.data[i]=packed(col((v&255)*k,(v>>8&255)*k,(v>>16&255)*k+5));
+  }
+  grain=0;
+}
