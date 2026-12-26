@@ -95,7 +95,24 @@ const sound=(()=>{
       case 'wound':case 'cut':tap(1090,.26,.22);voice(180,63,.12,.22,pan);break;
       case 'warn':voice(154,271,.044,.56,pan);break;
       case 'guard':tap(1300,.075,.12);break;
-      case 'parry':
+      case 'draw':case 'sheathe':
+        tap(type==='draw'?3100:1550,.12,.42);
+        voice(1730,1680,.027,.38,pan,.035);
+        break;
+      case 'thrust':case 'evade':
+        voice(1840,220,.14,.34,pan,0,true);
+        voice(314,620,.03,.21,-pan,.02);break;
+      case 'moon':
+        voice(1220,328,.15,.35,-.61,0,true);
+        voice(1960,340,.11,.37,.61,.13,true);break;
+      case 'slice':
+        voice(4040,320,.19,.44,-.39,0,true);
+        voice(220,55,.13,.51,.38,.025);
+        voice(1825,1819,.033,1.27,.33,.026);break;
+      case 'break':case 'stagger':case 'block':case 'counter':
+        tap(1850,.19,.18);voice(331,162,.069,.24,pan);
+        voice(1361,1348,.033,.4,pan,.015);break;
+      case 'auto':case 'bind':case 'parry':
         voice(3286,3274,.054,.42,pan);voice(2317,2314,.041,.39,-pan,.02);
         tap(3700,.136,.12);
         for(let f of [977,1494,2301])voice(f,f,.032,1.34,pan);

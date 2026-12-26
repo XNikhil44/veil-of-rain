@@ -19,7 +19,9 @@ function surface(w,h,x,y) {
 }
 const atlas=surface(P*86,P*70,P*43,P*54);
 let target=atlas,grain=0;
+let cinematicCamera=null;
 function project([x,y,z]){
+  if(cinematicCamera)return cinematicCamera(x,y,z);
   return [x*P+target.x,(z*S-y*C)*P+target.y,z*C+y*S];
 }
 function face(a,b,c,color){
@@ -36,6 +38,7 @@ function face(a,b,c,color){
       if(l<-.00001||m<-.00001||l+m>1.00001) continue;
       const d=a[2]+dz*l+dw*m;
       if(d>=z[i]){
+        if(target.dissolve&&((x*17+y*7)%31)/31<target.dissolve)continue;
         z[i]=d;
         data[i]=grain?packed(shade(color,1+grain*(rnd()-.5))):px;
       }

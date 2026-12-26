@@ -5,7 +5,7 @@ const keys=new Set(),touchMode=matchMedia('(pointer:coarse)').matches||navigator
 const pad={x:0,z:0};
 const cam={x:0,z:0};
 let game=journey(),mode='title',hud=true,muted=false,clock=0,last=0,lag=0,drop=0,simLast=0;
-let wasListening=false;
+let wasListening=false,wasCinema=false;
 let note='',expiry=0,ready=false;
 function read(key,fallback){
   try{return JSON.parse(localStorage.getItem('veil.bells.'+key))??fallback}catch{return fallback}
@@ -20,17 +20,19 @@ const settings=read('levels',[75,80,64,false,false]);
   byId(id).value=settings[i];
   byId(id).oninput=sync;
 });
+byId('assist').checked=settings[5]??true;byId('assist').onchange=sync;
 byId('still').checked=settings[3];byId('still').onchange=sync;muted=settings[4];
 function sync(){
   const v=['master','ambient','effects'].map(id=>+byId(id).value);
-  write('levels',[...v,byId('still').checked,muted]);
+  game.assist=byId('assist').checked;
+  write('levels',[...v,byId('still').checked,muted,game.assist]);
   sound.levels(v[0]/100,v[1]/100,v[2]/100,muted);
   byId('mute').textContent=muted?'Sound off':'Sound on';
 }
 sync();
 function fit(){
   const ratio=innerWidth/innerHeight;
-  const duel=mode!=='title'&&game.phase==='fight';
+  const duel=mode!=='title'&&!!game.arena;
   scene.height=round(clamp((duel?560:705)/ratio,duel?315:352,664));
   scene.width=round(clamp(scene.height*ratio,320,1000));
   if(mode==='title'){
@@ -41,23 +43,24 @@ function fit(){
 function resetKeys(){keys.clear();pad.x=pad.z=0;byId('pad').firstElementChild.style.transform=''}
 function layout(keepInput=false){
   if(!keepInput)resetKeys();
+  wasCinema=!!game.finisher;
   byId('pack').hidden=mode!=='pack';
   byId('bag').hidden=game.listening;
   byId('title').hidden=mode!=='title';
   byId('menu').hidden=!['pause','guide','dead','won'].includes(mode);
-  byId('hud').hidden=mode!=='run'||!hud||game.listening;
+  byId('hud').hidden=mode!=='run'||!hud||game.listening||wasCinema;
   byId('listen').hidden=game.phase!=='road';
   byId('listen').textContent=game.listening?'Stand':'Listen';
   byId('mute').hidden=game.listening;
-  byId('tools').hidden=mode!=='run'||(!hud&&!touchMode);
-  byId('touch').hidden=!touchMode||mode!=='run'||game.listening;
+  byId('tools').hidden=mode!=='run'||(!hud&&!touchMode)||wasCinema;
+  byId('touch').hidden=!touchMode||mode!=='run'||game.listening||wasCinema;
   byId('health').hidden=game.quiet;
   byId('continue').hidden=!save;
   if(save)byId('continue').textContent='Continue · '+save.cleared.length+' / 5 bells';
   byId('help').textContent=touchMode?'':game.quiet?'WASD Move　·　E Use　·　R Listen　·　I Map　·　H Hide HUD　·　Esc Pause':
-    'WASD Move　·　J Slash　·　K Parry　·　Space Dodge　·　Q Tea　·　E Use　·　R Listen　·　I Map';
+    'WASD Move　·　J Slash　·　K Guard　·　Space Dodge　·　Q Tea　·　E Use　·　R Listen　·　I Map';
   for(let b of document.querySelectorAll('[data-action]'))
-    b.hidden=game.quiet&&['guard','hit','heal'].includes(b.dataset.action);
+    b.hidden=game.quiet&&['guard','hit','heal','thrust','moon'].includes(b.dataset.action);
   const end=mode==='won'||mode==='dead';
   byId('options').hidden=end;byId('result').hidden=!end;
   byId('home').hidden=mode==='guide';
@@ -72,10 +75,15 @@ function layout(keepInput=false){
 function message(text,seconds=2.4){note=text;expiry=game.time+seconds}
 function eventCue(type,x,z,n){
   sound.cue(type,x-game.hero.x);
-  burst(type,x,z,type==='parry'?n:null);
+  if(!game.finisher)burst(type,x,z,typeof n==='object'?n:null);
+  if(type==='auto')message('Auto deflect  ·  Counter',.47);
+  if(type==='evade')message('Perfect dodge  ·  Counter',.54);
+  if(type==='counter')message('Turned aside  ·  Watch the reply',.42);
+  if(type==='break')message(game.practice?'Posture broken':'Posture broken  ·  Strike now',1.05);
+  if(type==='stagger')message('Guard broken',.66);
   if(type==='engage'){
     fit();
-    message(game.practice?'Tap parry as the arc turns cyan. E to leave.':'',1.9);
+    message(game.practice?'Tap guard on cyan. E to leave.':'',1.6);
   }
   if(type==='clear'){fit();message(shrines[n].line)}
   if(type==='practiceEnd'){fit();message('Training complete')}
@@ -90,7 +98,7 @@ function eventCue(type,x,z,n){
 }
 function launch(quiet,saved=null,training=false){
   if(!ready)return;
-  sound.start();wasListening=false;game=journey(quiet,saved,eventCue);particles.length=0;
+  sound.start();wasListening=false;game=journey(quiet,saved,eventCue);game.assist=byId('assist').checked;particles.length=0;
   hud=true;mode='run';
   if(training){game.hero.x=dojo.x;game.hero.z=dojo.z;game.action('use')}
   else message(quiet?'Walk freely. R to sit and listen.':'Find a bell or open the map to choose a path.',3.3);
@@ -124,9 +132,9 @@ byId('home').onclick=title;
 byId('listen').onclick=()=>down('listen',performance.now());
 byId('mute').onclick=()=>{muted=!muted;sync()};
 const map={KeyW:'up',KeyA:'left',KeyS:'down',KeyD:'right',ArrowUp:'up',ArrowDown:'down',
-  ArrowLeft:'left',ArrowRight:'right',Space:'dodge',KeyJ:'hit',KeyK:'guard',KeyE:'use',KeyR:'listen',KeyQ:'heal'};
+  ArrowLeft:'left',ArrowRight:'right',Space:'dodge',KeyJ:'hit',KeyK:'guard',KeyE:'use',KeyR:'listen',KeyQ:'heal',KeyF:'thrust',KeyL:'moon'};
 function movement(){
-  return {x:keys.has('right')-keys.has('left')+pad.x,z:keys.has('down')-keys.has('up')+pad.z};
+  return {hold:keys.has('guard'),x:keys.has('right')-keys.has('left')+pad.x,z:keys.has('down')-keys.has('up')+pad.z};
 }
 // Apply input on arrival. A slow display frame cannot move a late parry
 // backwards across the impact, or silently discard a tap between frames.
@@ -139,10 +147,13 @@ function advance(now){
   while(lag>=STEP){game.step(STEP,v);lag-=STEP}
 }
 function down(key,time){
-  if(mode!=='run')return;
+  if(mode!=='run'||game.finisher)return;
   advance(time);
   if(['up','down','left','right'].includes(key))keys.add(key);
-  else game.action(key,movement());
+  else {
+    if(key==='guard')keys.add(key);
+    game.action(key,movement());
+  }
 }
 addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey)return;
@@ -165,11 +176,19 @@ addEventListener('keyup',e=>{
 });
 scene.oncontextmenu=e=>e.preventDefault();
 scene.onpointerdown=e=>{
-  if(mode==='run'&&e.pointerType==='mouse'&&[0,2].includes(e.button))
+  if(mode==='run'&&e.pointerType==='mouse'&&[0,2].includes(e.button)){
+    scene.setPointerCapture(e.pointerId);
     down(e.button===2?'guard':'hit',e.timeStamp);
+  }
 };
+function releaseGuard(e){
+  if(mode==='run')advance(e.timeStamp);
+  keys.delete('guard');
+}
+scene.onpointerup=scene.onpointercancel=releaseGuard;
 for(let b of document.querySelectorAll('[data-action]')){
-  b.onpointerdown=e=>{e.preventDefault();down(b.dataset.action,e.timeStamp)};
+  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);down(b.dataset.action,e.timeStamp)};
+  if(b.dataset.action==='guard')b.onpointerup=b.onpointercancel=releaseGuard;
 }
 const joystick=byId('pad');
 joystick.onpointerdown=e=>{joystick.setPointerCapture(e.pointerId);joystick.onpointermove(e)};
@@ -193,15 +212,30 @@ function updateHud(){
   const p=game.hero,e=game.foes[0],b=game.target(),o=game.nearby();
   byId('hp').style.width=p.hp+'%';byId('energy').style.width=p.energy+'%';
   byId('roll').style.opacity=p.rest?.35:1;byId('parry').style.opacity=p.guardWait?.35:1;
+  byId('stance').style.width=p.posture+'%';
+  byId('pressure').style.width=(e?.posture||0)+'%';
+  byId('parry').textContent=!game.assist?'Manual':p.autoWait?'Auto '+p.autoWait.toFixed(1):
+    p.energy<17||p.guardWait||p.stun||p.heal||p.broken||p.dash||p.wind||p.swing?'Auto busy':'Auto ready';
+  byId('hitButton').textContent=e?.broken&&!game.practice?'Finish':p.riposte?'Counter':'Slash';
+  byId('arts').hidden=!e||touchMode;
+  for(const [id,touch,title,cd,cost] of [['flash','touchf','F · Rainstep',p.thrustCd,23],['crescent','touchl','L · Moon Arc',p.moonCd,30]]){
+    const b=byId(touch);b.hidden=!e;
+    b.textContent=cd?cd.toFixed(1):touch==='touchf'?'Step':'Arc';
+    byId(id).textContent=title+(cd?'   '+cd.toFixed(1)+'s':'');
+    byId(id).style.opacity=b.style.opacity=(cd||p.energy<cost)?.55:1;
+  }
   byId('tea').textContent='Tea × '+game.tea;
   byId('count').textContent=game.practice?'Practice  ·  '+game.parries+' parries':game.stage+' / 5  ·  BELLS';
   byId('place').textContent=e?b.boss:b?.name||'Valley at peace';
-  byId('bossbar').hidden=!e||game.practice;
+  byId('bossbar').hidden=!e;
   byId('interact').textContent=game.practice?'Leave':'Use';
   let line='';
   if(e){
     byId('bosslife').style.width=100*max(0,e.hp/e.maxHp)+'%';
-    if(e.wind)line=e.move==='quake'?'Shockwave  ·  Dodge':e.wind<=PARRY+(game.equipped===1?.035:0)?'Parry now':e.move+'  ·  Watch the arc';
+    if(e.broken)line=game.practice?'Posture broken':dist(p,e)<3.9?'Strike to finish':'Move closer to finish';
+    else if(e.guard)line='Guard  ·  Rainstep';
+    else if(e.dash)line='Sidestep  ·  Moon Arc';
+    else if(e.wind)line=e.move==='quake'?'Shockwave  ·  Dodge':e.wind<=PARRY+(game.equipped===1?.035:0)?'Parry now':e.move+'  ·  Watch the arc';
     else line=game.practice?'E to leave   ·   No damage':p.riposte?'Counter now':'';
   }else if(b){
     const turn=nextTurn(p,b);
@@ -229,12 +263,13 @@ function tick(now){
       const focusX=e?p.x+clamp((e.x-p.x)*.45,-2.3,2.3):p.x;
       const focusZ=e?(p.z+e.z)/2-1.1:p.z-(game.listening?1.45:2.3);
       cam.x+=(focusX-cam.x)*f;cam.z+=(focusZ-cam.z)*f;
+      if(wasCinema!==!!game.finisher)layout();
       if(game.listening!==wasListening){wasListening=game.listening;layout(true)}
       byId('listen').hidden=game.phase!=='road';
       sound.air(p.x,p.z,game.listening);
       if(game.phase==='dead'||game.phase==='ending'){
         mode=game.phase==='ending'?'won':'dead';layout();
-      }else updateHud();
+      }else if(!game.finisher)updateHud();
     }
     paint(ctx,game,cam,clock,dt,byId('still').checked);
   }

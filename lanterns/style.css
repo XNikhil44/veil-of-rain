@@ -113,3 +113,15 @@ input[type=checkbox]{width:16px}
  #actions button{width:49px;height:49px;font-size:12px}
  #tip,#notice{bottom:6%;font-size:13px}
 }
+.balance{height:4px;background:#3b2c21;position:relative;margin:0 0 8px;box-shadow:0 0 0 1px #ecdb9a42}
+.balance>div{height:100%;width:0;background:linear-gradient(90deg,#ffe2a1,#ee872c);box-shadow:0 0 6px #ff9a3966}
+#bossbar .balance{margin:4px 0 0}
+#arts{position:absolute;bottom:9%;left:50%;transform:translateX(-50%);display:flex;gap:12px}
+#arts span{padding:6px 10px;background:#08141fde;border:1px solid #ffdda561;font:600 12px/1.4 Arial,sans-serif;letter-spacing:.085em;white-space:nowrap;color:#ffe8be}
+#actions{grid-template-columns:repeat(3,1fr)}
+#actions button{padding:0;font:600 12px Arial,sans-serif;touch-action:none}
+#actions button[data-action=hit]{background:#643529dc;border-color:#fdac76}
+#actions button[data-action=guard]{background:#124a4bd9;border-color:#87d8d8}
+#menu{align-items:safe center}
+@media(max-height:660px){#arts{bottom:3%;left:2%;transform:none;gap:5px}#arts span{font-size:10px;padding:4px}}
+@media(max-width:550px){#actions{grid-template-columns:1fr 1fr}#actions button{height:49px;width:49px;font-size:11px}#tip,#notice{bottom:34%}.skills{font-size:8px}#goal{top:14vh}}

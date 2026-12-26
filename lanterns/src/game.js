@@ -2,6 +2,7 @@
 // Advance to each input timestamp before applying it, even between render frames.
 const STEP=1/120, PARRY=.15, BUFFER=.125;
 const attacks={
+  reply:{wind:.42,recovery:.52,reach:2.95,damage:19,arc:1.28},
   quick:{wind:.48,recovery:.33,reach:2.58,damage:14,arc:1.45},
   cut:{wind:.71,recovery:.57,reach:2.82,damage:23,arc:1.63},
   rush:{wind:.83,recovery:.75,reach:3.2,damage:25,arc:.95},
@@ -34,15 +35,17 @@ function clampWorld(p,arena){
   for(let [u,v] of woods)repel(u,v,.55);
   for(let v of [-3.5,-33,-59])for(let u of [-2.25,2.25])repel(u,v,.62);
 }
-function journey(quiet=false,saved=null,emit=()=>{}){
+// Combat randomness is independent of weather, particles and display refresh.
+function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   const origin=saved?.checkpoint||{x:0,z:3.25};
   const h={x:origin.x,z:origin.z,angle:PI,hp:100,energy:100,walk:0,moving:false,
     combo:0,chain:0,swing:0,wind:0,cool:0,guard:0,guardWait:0,rest:0,inv:0,
-    dash:0,hurt:0,delay:0,heal:0,stun:0,riposte:0,clash:0,focus:false};
+    dash:0,hurt:0,delay:0,heal:0,stun:0,riposte:0,clash:0,focus:false,blocking:false,autoWait:0,
+    posture:0,pressure:0,broken:0,art:null,thrustCd:0,moonCd:0,evade:0};
   const state={hero:h,quiet,foes:[],phase:'road',time:0,stage:0,parries:saved?.parries||0,
     listening:false,checkpoint:{...origin},cleared:[...(saved?.cleared||[])],
     owned:[...(saved?.owned||[])],equipped:saved?.equipped??-1,tea:saved?.tea??3,
-    arena:null,practice:false,freeze:0,contact:null,waypoint:null};
+    assist:true,finisher:null,arena:null,practice:false,freeze:0,contact:null,waypoint:null};
   state.stage=state.cleared.length;
   const queue={};
   function save(){
@@ -75,7 +78,9 @@ function journey(quiet=false,saved=null,emit=()=>{}){
   function resetAction(){
     for(let k of ['guard','guardWait','dash','swing','wind','cool','chain','riposte','stun','clash','hurt','heal','inv','rest'])h[k]=0;
     for(let k of Object.keys(queue))delete queue[k];
-    h.energy=100;state.contact=null;state.freeze=0;
+    Object.assign(h,{autoWait:0,blocking:false,posture:0,pressure:0,broken:0,evade:0,
+      art:null,focus:false,moonCd:0,thrustCd:0,delay:0,moving:false});
+    state.finisher=null;h.energy=100;state.contact=null;state.freeze=0;
   }
   function finish(){
     const b=state.arena,i=shrines.indexOf(b);
@@ -107,7 +112,7 @@ function journey(quiet=false,saved=null,emit=()=>{}){
     if(quiet&&state.cleared.includes(shrines.indexOf(o))){emit('bell',o.x,o.z);return}
     state.practice=o===dojo;
     state.arena=state.practice?{x:7,z:-5,name:'Training',boss:'Practice spirit',
-      kind:'practice',color:0x548b98,hp:100,moves:['cut','cut','heavy']}:o;
+      kind:'practice',color:0x548b98,hp:100,moves:['cut','cut','heavy','quick']}:o;
     const b=state.arena;
     emit('bell',h.x,h.z);
     if(quiet){finish();return}
@@ -115,86 +120,200 @@ function journey(quiet=false,saved=null,emit=()=>{}){
     clampWorld(h,b);
     const x=b.x+(h.x>b.x?-2.6:2.6),z=b.z+(h.z>b.z+4.9?2.2:6);
     let e={x,z,hp:b.hp,maxHp:b.hp,kind:b.kind,color:b.color,angle:0,
-      turn:0,walk:0,moving:false,wait:.82,wind:0,stun:0,hurt:0,swing:0,clash:0};
+      turn:0,walk:0,posture:0,pressure:0,broken:0,guard:0,dash:0,
+      defenseCd:0,landing:0,reply:false,plan:null,lastMove:null,guardType:null,moving:false,wait:.82,wind:0,stun:0,hurt:0,swing:0,clash:0};
     e.angle=facing(e,h);h.angle=facing(h,e);state.foes=[e];
     emit('engage',x,z);
   }
-  function cost(n){h.energy=max(0,h.energy-n);h.delay=.43}
-  function defend(e){
-    // Freeze both hilts on the same 3D contact for a brief impact accent.
+  function cost(n){h.energy=max(0,h.energy-n);h.delay=.37}
+  function tickDown(p,keys,dt){
+    for(const k of keys)p[k]=max(0,p[k]-dt);
+  }
+  function pressure(p,n){
+    if(p.broken)return;
+    // Later guardians resist pressure. Wounding one also slows its recovery.
+    const resistance=p===h?1:clamp(p.maxHp/193,1,2.18);
+    p.posture=clamp(p.posture+n/resistance,0,100);p.pressure=2.15;
+    if(p.posture<100)return;
+    p.broken=p===h?.79:2.15;
+    p.wind=p.swing=p.dash=p.guard=p.stun=0;
+    p.blocking=p.moving=false;
+    if(p===h)h.riposte=0;
+    else{p.reply=false;p.plan=null;h.cool=h.guard=0}
+    emit(p===h?'stagger':'break',p.x,p.z);
+  }
+  function recover(p,dt){
+    if(p.broken){
+      p.broken=max(0,p.broken-dt);
+      if(!p.broken){p.posture=28;p.wait=.38}
+    }else if(!p.pressure&&!p.wind&&!p.swing){
+      const rate=p===h?(p.blocking?28:13):9*(.3+.7*p.hp/p.maxHp);
+      p.posture=max(0,p.posture-rate*dt);
+    }
+  }
+  function clash(e,type){
     const c={x:(e.x+h.x)/2,y:1.31,z:(e.z+h.z)/2};
-    state.contact=c;state.freeze=.046;
-    e.clash=h.clash=.095;e.stun=.82;e.swing=0;e.wait=.99;
-    h.guard=0;h.guardWait=0;h.inv=.24;h.riposte=.78;h.cool=0;
+    state.contact=c;
+    state.freeze=type==='parry'?.041:.023;
+    e.clash=h.clash=.082;
     h.angle=facing(h,e);e.angle=facing(e,h);
-    h.energy=min(100,h.energy+26);
-    if(state.equipped===4)h.hp=min(100,h.hp+10);
-    state.parries++;emit('parry',c.x,c.z,c);
+    emit(type,c.x,c.z,c);
+  }
+  function defend(e,assisted){
+    clash(e,assisted?'auto':'parry');
+    e.stun=assisted?.34:.65;e.swing=0;e.wait=e.stun+.06;
+    h.guard=h.cool=h.swing=h.wind=0;
+    h.guardWait=0;h.inv=.18;h.riposte=assisted?.47:.7;
+    h.autoWait=2.1;h.posture=max(0,h.posture-(assisted?4:27));
+    if(assisted)cost(17);
+    else{
+      h.energy=min(100,h.energy+26);
+      if(state.equipped===4)h.hp=min(100,h.hp+10);
+    }
+    h.assisted=assisted;state.parries++;
+    pressure(e,assisted?13:31);
   }
   function impact(e){
     const a=attacks[e.move];
     e.wait=a.recovery;e.swing=.21;
     emit('slash',e.x,e.z);
-    if(dist(h,e)>a.reach||cos(facing(e,h)-e.angle)<cos(a.arc)||h.inv>0)return;
-    if(h.guard>0&&e.move!=='quake'){defend(e);return}
+    const d=dist(h,e);
+    if(h.dash&&h.dash>.055&&d<a.reach+1.3&&cos(facing(e,h)-e.angle)>=cos(a.arc)){
+      h.evade=.55;h.riposte=.55;h.cool=0;h.assisted=false;
+      h.energy=min(100,h.energy+12);emit('evade',h.x,h.z);
+      return;
+    }
+    if(d>a.reach||cos(facing(e,h)-e.angle)<cos(a.arc)||h.inv>0)return;
+    if(e.move!=='quake'&&!h.broken&&!h.stun&&!h.heal){
+      if(h.guard){defend(e,false);return}
+      if(state.assist&&!h.autoWait&&!h.guardWait&&!h.swing&&!h.wind&&h.energy>=17){
+        defend(e,true);return;
+      }
+      if(h.blocking){
+        clash(e,'block');pressure(h,a.damage*1.42);e.swing=0;
+        h.energy=max(0,h.energy-6);return;
+      }
+    }
     h.hp=max(0,h.hp-(state.practice?0:a.damage));
     h.hurt=.26;h.inv=.31;h.stun=.14;h.swing=h.wind=h.chain=h.heal=h.riposte=0;
-    move(h,facing(e,h),.42);state.freeze=.028;
+    move(h,facing(e,h),.42);state.freeze=.026;
     emit('wound',h.x,h.z);
     if(!h.hp)state.phase='dead';
   }
+  // Plan a single move, then commit to its telegraph. No rerolling every tick.
+  function chooseMove(e,d){
+    let pool=state.arena.moves.filter(m=>m!==e.lastMove);
+    if(d>3.5&&pool.includes('rush'))pool=pool.concat('rush','rush');
+    if(d<2.25&&pool.includes('quick'))pool=pool.concat('quick');
+    return pool[Math.floor(random()*pool.length)]||'cut';
+  }
+  function sidestep(e){
+    e.dash=.205;e.side=(random()<.5?-1:1)*PI/2;
+    e.reply=true;e.wait=.19;e.plan=null;e.defenseCd=1.42;e.landing=.55;
+    emit('dash',e.x,e.z);
+  }
   function enemy(e,dt){
     e.moving=false;
-    for(let k of ['wait','stun','swing','hurt','clash'])e[k]=max(0,e[k]-dt);
-    if(e.stun||e.swing)return;
+    tickDown(e,['wait','stun','swing','hurt','clash','pressure','defenseCd','landing'],dt);
+    recover(e,dt);
+    if(e.stun||e.swing||e.clash||e.broken)return;
+    if(e.dash){
+      e.dash=max(0,e.dash-dt);
+      move(e,e.angle+e.side,dt*(6+5*sin(PI*e.dash/.205)));
+      return;
+    }
+    if(e.guard){
+      e.guard=max(0,e.guard-dt);
+      if(!e.guard)e.guardType=null;
+      return;
+    }
     if(e.wind){
-      if(e.move==='rush'&&e.wind<.2&&dist(e,h)>1.72)move(e,e.angle,14*dt);
-      if(e.wind>.29)e.angle=facing(e,h);
+      if((e.move==='rush'||e.move==='reply')&&e.wind<.2&&dist(e,h)>1.72)
+        move(e,e.angle,14*dt);
+      if(e.wind>.27)e.angle=facing(e,h);
       e.wind=max(0,e.wind-dt);
       if(!e.wind)impact(e);
       return;
     }
     const enraged=e.hp<e.maxHp*.5&&!state.practice;
-    const seq=state.arena.moves;
-    const moveName=seq[e.turn%seq.length],d=dist(h,e),a=attacks[moveName];
+    const d=dist(h,e);
     e.angle=facing(e,h);
-    const reach=moveName==='rush'?5:a.reach-.36;
+    if(!e.plan)e.plan=e.reply?'reply':chooseMove(e,d);
+    const moveName=e.plan,a=attacks[moveName];
+    const reach=moveName==='rush'?5:moveName==='reply'?4:a.reach-.36;
     if(!e.wait&&d<=reach){
+      // Guardians may take a defensive stance before attacking. Their
+      // response is visible and punishable, independent of the player's tap.
+      if(!state.practice&&!e.reply&&!e.defenseCd&&d<2.9&&e.turn>0){
+        const roll=random();
+        if(roll<(e.kind==='fox'?.29:.16)){sidestep(e);return}
+        if(roll<.48){
+          e.guard=.42;e.guardType='counter';e.defenseCd=1.35;
+          emit('brace',e.x,e.z);return;
+        }
+      }
+      e.reply=false;e.plan=null;e.lastMove=moveName;
       e.turn++;e.move=moveName;e.reach=a.reach;e.arc=a.arc;
-      e.wind=e.duration=a.wind*(enraged?.88:1);
+      e.wind=e.duration=a.wind*(enraged?.89:1)*(.94+random()*.12);
       emit('warn',e.x,e.z,moveName);
     }else if(d>1.78){
-      move(e,e.angle,(enraged?3.9:3.03)*dt);e.walk+=dt*10;e.moving=true;
-    }else if(e.wait>.32&&e.kind==='fox'){
+      move(e,e.angle,(enraged?4:3.15)*dt);e.walk+=dt*10;e.moving=true;
+    }else if(e.wait>.28&&e.kind==='fox'){
       move(e,e.angle+PI/2,dt*2.3);e.walk+=dt*9;e.moving=true;
     }
   }
+  function beginFinish(e,broken){
+    state.phase='finisher';
+    state.finisher={time:0,style:broken?'vault':'draw',duration:1.86};
+    h.moving=e.moving=false;h.wind=h.swing=e.wind=e.swing=0;
+    state.freeze=0;emit('draw',h.x,h.z);
+  }
+  function advanceFinish(dt){
+    const f=state.finisher,e=state.foes[0],prev=f.time;
+    f.time+=dt;
+    for(const [t,sound] of [[.37,'bind'],[.74,'slice'],[1.11,'release'],[1.55,'sheathe']]){
+      if(prev<t&&f.time>=t)emit(sound,e.x,e.z);
+    }
+    if(f.time>=f.duration)finish();
+  }
   function strike(e){
     h.swing=.21;emit('slash',h.x,h.z);
-    if(!e||dist(h,e)>(h.focus?3.64:2.62)||cos(facing(h,e)-h.angle)<-.1)return;
-    const damage=h.focus?68+(state.equipped===2?30:0):h.combo===3?32:19;
-    if(!state.practice)e.hp-=damage;
-    e.hurt=.105;state.freeze=h.focus?.049:.022;
+    const thrust=h.art==='thrust',moon=h.art==='moon';
+    if(!e||dist(h,e)>(h.focus?3.78:moon?3.42:thrust?3:2.62)||
+       (!moon&&cos(facing(h,e)-h.angle)<-.1))return;
+    if(e.dash&&!moon)return;
+    if(e.guard&&!thrust&&!h.focus){
+      clash(e,'counter');pressure(h,31);pressure(e,8);
+      e.guard=0;e.guardType=null;e.reply=!e.broken;e.plan=null;e.wait=.085;
+      h.swing=h.chain=0;h.cool=.15;h.guardWait=0;return;
+    }
+    let damage=h.focus?(h.assisted?39:68)+(state.equipped===2?30:0):
+      thrust?43:moon?36:h.combo===3?32:19;
+    if(!state.practice)e.hp=max(0,e.hp-damage);
+    e.hurt=.105;state.freeze=h.focus?.04:.019;
+    if(thrust&&e.guard){e.guard=0;e.guardType=null;e.stun=.44}
+    if(moon&&(e.dash||e.landing)){
+      e.dash=e.landing=e.wind=0;e.reply=false;e.plan=null;e.stun=.35;
+    }
     emit(h.focus?'riposte':'cut',e.x,e.z);
-    if(e.hp<=0){emit('release',e.x,e.z);finish()}
+    if(e.hp<=0){beginFinish(e,false);return}
+    pressure(e,moon?40:thrust?24:h.focus?16:h.combo===3?16:8);
   }
-  // A defence can interrupt a slash. Parry is never buffered or auto-repeated.
   function action(key,input={}){
     if(!['fight','road'].includes(state.phase))return;
     if(key==='listen'){
-      if(!state.arena){
-        state.listening=!state.listening;h.moving=false;resetAction();
-      }
+      if(!state.arena){state.listening=!state.listening;h.moving=false;resetAction()}
       return;
     }
     state.listening=false;
     if(key==='use'){use();return}
-    if(quiet&&key!=='dodge')return;
+    if((quiet&&key!=='dodge')||h.broken)return;
     const e=state.foes[0];
     if(key==='guard'){
       if(h.guardWait||h.dash||h.stun||h.clash||h.heal)return;
-      h.guard=PARRY+(state.equipped===1?.035:0);h.guardWait=.47;
-      h.swing=h.wind=0;delete queue.hit;delete queue.dodge;
+      h.guard=PARRY+(state.equipped===1?.035:0);h.guardWait=.34;
+      h.swing=h.wind=0;h.art=null;
+      for(const k in queue)delete queue[k];
       if(e)h.angle=facing(h,e);
       emit('guard',h.x,h.z);return;
     }
@@ -202,33 +321,46 @@ function journey(quiet=false,saved=null,emit=()=>{}){
       if(!state.tea||h.hp>=100||h.heal||h.stun||h.dash||h.guard||h.wind)return;
       h.heal=.52;emit('drink',h.x,h.z);return;
     }
-    if(key==='hit'||key==='dodge'){queue[key]=BUFFER;consume(input)}
+    if(['hit','thrust','moon','dodge'].includes(key)){
+      if((key==='thrust'||key==='moon')&&(!e||h[key+'Cd']))return;
+      for(const k in queue)delete queue[k];
+      queue[key]=BUFFER;consume(input);
+    }
   }
   function consume(input){
-    if(h.stun||h.clash||h.dash||h.guard||h.heal||state.freeze)return;
-    const toll=state.equipped===0?16:26;
+    if(h.stun||h.broken||h.clash||h.dash||h.guard||h.heal||state.freeze)return;
+    const toll=state.equipped===0?16:26,e=state.foes[0];
     if(queue.dodge&&!h.rest&&(!state.arena||h.energy>=toll)){
-      delete queue.dodge;delete queue.hit;
+      delete queue.dodge;
       if(state.arena)cost(toll);
       h.angle=input.x||input.z?atan2(input.x||0,input.z||0):h.angle;
-      h.dash=.205;h.rest=.46;h.inv=.218;h.swing=h.wind=0;
+      h.dash=.205;h.rest=.43;h.inv=.218;h.swing=h.wind=0;h.blocking=false;
       emit('dash',h.x,h.z);return;
     }
-    if(!queue.hit||h.cool||h.wind||h.energy<12)return;
-    delete queue.hit;
-    let e=state.foes[0];
+    if(queue.hit&&e?.broken&&!state.practice&&dist(h,e)<3.9){
+      delete queue.hit;beginFinish(e,true);return;
+    }
+    const art=queue.thrust?'thrust':queue.moon?'moon':null;
+    const expense=art==='thrust'?23:art==='moon'?30:h.riposte?0:12;
+    if(!(queue.hit||art)||h.cool||h.wind||h.energy<expense)return;
+    delete queue[art||'hit'];h.art=art;h.blocking=false;
     if(e)h.angle=facing(h,e);
     else if(input.x||input.z)h.angle=atan2(input.x||0,input.z||0);
-    h.focus=h.riposte>0;h.riposte=0;
+    h.focus=!art&&h.riposte>0;h.riposte=0;
     h.combo=h.chain?h.combo%3+1:1;h.chain=.69;
-    h.wind=h.windTime=h.focus?.051:h.combo===3?.094:.064;
-    h.swing=0;h.cool=h.focus?.39:h.combo===3?.405:.265;
-    if(state.arena&&!h.focus)cost(12);
+    h.wind=h.windTime=art==='thrust'?.16:art==='moon'?.19:h.focus?.049:h.combo===3?.09:.061;
+    h.swing=0;h.cool=art?.49:h.focus?.36:h.combo===3?.36:.245;
+    if(art){
+      h[art+'Cd']=art==='thrust'?3.4:5.2;
+      emit(art,h.x,h.z);
+    }
+    if(state.arena)cost(expense);
   }
   function step(dt,keys={}){
+    if(state.phase==='finisher'){advanceFinish(dt);return}
     if(!['fight','road'].includes(state.phase))return;
-    for(let key of ['listen','use','guard','dodge','hit','heal'])if(keys[key])action(key,keys);
-    if(state.phase==='ending')return;
+    for(let key of ['listen','use','guard','dodge','hit','heal','thrust','moon'])if(keys[key])action(key,keys);
+    if(state.phase==='ending'||state.phase==='finisher')return;
     state.time+=dt;
     if(state.freeze>0){state.freeze=max(0,state.freeze-dt);return}
     let x=keys.x||0,z=keys.z||0,m=hypot(x,z),e=state.foes[0];
@@ -237,26 +369,28 @@ function journey(quiet=false,saved=null,emit=()=>{}){
     if(h.heal&&h.heal<=dt){
       h.hp=min(100,h.hp+46);state.tea--;emit('healed',h.x,h.z);
     }
-    for(let k of ['swing','chain','cool','hurt','dash','rest','guardWait','inv','delay','stun','riposte','heal','clash'])
-      h[k]=max(0,h[k]-dt);
+    tickDown(h,['swing','chain','cool','hurt','dash','rest','guardWait','inv','delay','stun',
+      'riposte','heal','clash','pressure','autoWait','thrustCd','moonCd','evade'],dt);
+    h.blocking=!!(keys.hold&&e&&!h.heal&&!h.dash&&!h.broken&&!h.wind&&!h.swing&&!h.stun);
+    recover(h,dt);
     if(!h.delay)h.energy=min(100,h.energy+dt*(state.equipped===3?54:36));
     if(h.wind){
       h.wind=max(0,h.wind-dt);
-      if(e&&dist(h,e)>1.75)move(h,h.angle,dt*(h.focus?9:4));
-      if(!h.wind){strike(e);if(e&&!state.arena)return}
+      if(e&&dist(h,e)>1.65)move(h,h.angle,dt*(h.art==='thrust'?20:h.focus?9:4));
+      if(!h.wind){strike(e);if(state.phase==='finisher')return}
     }
     consume(keys);
+    if(state.phase==='finisher')return;
     for(let key in queue)if((queue[key]-=dt)<=0)delete queue[key];
-    h.moving=m>.04&&!h.dash&&!h.stun&&!h.clash;
+    h.moving=m>.04&&!h.dash&&!h.stun&&!h.clash&&!h.broken;
     if(h.dash)move(h,h.angle,dt*(6+11*sin(PI*h.dash/.205)));
     else if(h.moving){
       const dir=atan2(x,z);
       if(!h.swing&&!h.guard&&!h.wind)h.angle=e?facing(h,e):dir;
-      move(h,dir,dt*(h.heal?1.4:h.wind||h.swing?2.8:5.4)*min(1,m));
+      move(h,dir,dt*(h.heal?1.4:h.wind||h.swing||h.blocking?2.8:5.4)*min(1,m));
       let prev=floor(h.walk/PI);h.walk+=dt*12;
       if(prev!==floor(h.walk/PI))emit(crossing(h.z)?'wood':'foot',h.x,h.z);
-    }
-    // Evaluate at impact time. The tolerance is at most one physics step.
+    }else if(e&&!h.swing&&!h.dash&&!h.wind)h.angle=facing(h,e);
     h.guard=max(0,h.guard-dt);
     if(e){
       enemy(e,dt);

@@ -5,15 +5,18 @@ const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const context=vm.createContext({ImageData:class{
   constructor(w,h){this.data=new Uint8ClampedArray(w*h*4)}
 }});
-for(const name of ['valley','world','game','render']){
+for(const name of ['valley','world','game','rig','cinema','render']){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8'),context,{filename:name+'.js'});
 }
 const {journey,shrines,bridges,fords,charms,springs,dojo,STEP}=vm.runInContext(
   '({journey,shrines,bridges,fords,charms,springs,dojo,STEP})',context);
 function at(g,p,d=1.9){g.hero.x=p.x;g.hero.z=p.z+d}
 function frames(g,n,k={}){for(let i=0;i<n;i++)g.step(STEP,k)}
-function duel(i=0,emit){
-  let g=journey(false,null,emit);at(g,shrines[i]);g.action('use');return g
+function sequence(seed=25){
+  return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296};
+}
+function duel(i=0,emit,rng=sequence()){
+  let g=journey(false,null,emit,rng);g.assist=false;at(g,shrines[i]);g.action('use');return g
 }
 function nearImpact(g,seconds){
   const e=g.foes[0];
@@ -54,7 +57,7 @@ test('dodge consumes stamina and protects during impact',()=>{
   assert.ok(g.hero.rest>0);
 });
 test('red shockwaves cannot be parried',()=>{
-  const g=duel(3);g.foes[0].turn=1;nearImpact(g,.11);
+  const g=duel(3);g.foes[0].plan='quake';g.assist=true;nearImpact(g,.11);
   g.action('guard');frames(g,16);assert.equal(g.parries,0);assert.equal(g.hero.hp,71);
 });
 test('practice loops without damage and can be left',()=>{
@@ -62,7 +65,7 @@ test('practice loops without damage and can be left',()=>{
   assert.ok(g.practice);assert.equal(g.hero.hp,100);g.action('use');assert.equal(g.phase,'road');
 });
 test('a lost fight restores the last permanent checkpoint',()=>{
-  let g=journey();at(g,springs[0],0);g.action('use');
+  let g=journey(false,null,()=>{},sequence());g.assist=false;at(g,springs[0],0);g.action('use');
   at(g,shrines[1]);g.action('use');frames(g,3400);assert.equal(g.phase,'dead');
   const retry=journey(false,g.save());assert.equal(retry.hero.hp,100);assert.equal(retry.hero.x,springs[0].x);
 });
@@ -93,7 +96,7 @@ test('collect, equip, save, reload, drink tea and refill at a spring',()=>{
   at(restored,springs[1],0);restored.action('use');assert.equal(restored.tea,3);
 });
 test('all five bosses can be defeated with single taps, counters and dodges',()=>{
-  let g=journey();
+  let g=journey(false,null,()=>{},sequence());g.assist=false;
   for(const i of [3,1,4,0,2]){
     at(g,shrines[i]);g.action('use');
     assert.equal(g.phase,'fight');
@@ -101,10 +104,11 @@ test('all five bosses can be defeated with single taps, counters and dodges',()=
     for(let j=0;j<5500&&g.phase==='fight';j++){
       const h=g.hero;
       if(e.wind&&e.wind<.112&&e.wind>=.103)g.action(e.move==='quake'?'dodge':'guard');
-      if(h.riposte&&!h.clash&&!h.wind)g.action('hit');
+      if((e.broken||h.riposte)&&!h.clash&&!h.wind)g.action('hit');
       if(!e.wind&&!h.cool&&!h.stun&&Math.hypot(h.x-e.x,h.z-e.z)<2.4)g.action('hit');
       g.step(STEP);
     }
+    if(g.phase==='finisher')frames(g,230);
     assert.ok(g.cleared.includes(i),e.kind+' '+e.hp+' '+g.phase);
   }
   assert.equal(g.stage,5);assert.equal(g.phase,'ending');assert.ok(g.parries>0);
@@ -117,3 +121,79 @@ test('depth buffer respects nearer triangles in both draw orders',()=>{
   assert.equal(vm.runInContext('target.z[18]',context),2);
   assert.equal(vm.runInContext('target.data[18]',context),0xff0000ff);
 });
+
+test('assisted guard deflects a neutral hit, pays stamina and respects cooldown',()=>{
+  const g=duel();g.assist=true;
+  nearImpact(g,.06);frames(g,10);
+  assert.equal(g.parries,1);assert.ok(g.hero.assisted);
+  assert.ok(g.hero.energy<100&&g.hero.autoWait>2);
+  const e=g.foes[0];
+  frames(g,50);e.stun=e.wait=0;e.move='quick';e.wind=.05;
+  frames(g,8);assert.equal(g.parries,1);assert.ok(g.hero.hp<100);
+});
+test('manual guard takes precedence over assist and gives a stronger riposte',()=>{
+  const g=duel();g.assist=true;
+  nearImpact(g,.09);g.action('guard');frames(g,14);
+  assert.equal(g.hero.assisted,false);assert.equal(g.parries,1);
+  assert.equal(g.hero.energy,100);assert.ok(g.foes[0].posture>=30);
+});
+test('holding guard absorbs a cut but high pressure breaks the player stance',()=>{
+  const g=duel();nearImpact(g,.12);g.hero.posture=96;g.hero.pressure=1;
+  frames(g,20,{hold:true});
+  assert.equal(g.hero.hp,100);assert.ok(g.hero.broken);
+  g.action('dodge');assert.equal(g.hero.dash,0);
+  frames(g,105);assert.equal(g.hero.broken,0);
+});
+test('a last-moment dodge opens a counter and a spent dodge does not repeat',()=>{
+  const g=duel();nearImpact(g,.08);g.action('dodge',{x:1});
+  frames(g,13);assert.ok(g.hero.riposte&&g.hero.evade);
+  frames(g,17);g.action('hit');
+  assert.ok(g.hero.wind&&g.hero.focus);
+});
+test('a guarded boss punishes a slash with a visible counter',()=>{
+  const g=duel(),e=g.foes[0];e.x=g.hero.x+1.9;e.z=g.hero.z;e.guard=.4;
+  g.action('hit');frames(g,12);
+  assert.equal(e.hp,e.maxHp);assert.ok(e.reply);assert.ok(g.hero.posture>0);
+  frames(g,24);assert.equal(e.move,'reply');assert.ok(e.wind>0);
+});
+test('rainstep pierces a guard and cannot be cast during cooldown',()=>{
+  const g=duel(),e=g.foes[0];e.guard=.4;
+  g.action('thrust');frames(g,26);assert.ok(e.hp<e.maxHp&&e.stun>0);
+  assert.ok(g.hero.thrustCd>3);frames(g,53);
+  g.action('thrust');assert.equal(g.hero.wind,0);
+});
+test('moon arc catches a moving target during its sidestep',()=>{
+  const g=duel(),e=g.foes[0];e.x=g.hero.x+1.6;e.z=g.hero.z;
+  e.dash=.205;e.side=Math.PI/2;e.angle=-Math.PI/2;
+  g.action('moon');frames(g,24);
+  assert.ok(e.posture>=40&&e.stun>0);assert.equal(e.dash,0);
+});
+test('different random values vary the first boss attack, with a committed warning',()=>{
+  const moves=new Set();
+  for(const r of [.01,.31,.72,.91]){
+    const g=duel(0,undefined,()=>r),e=g.foes[0];
+    nearImpact(g,.35);const planned=e.move;frames(g,12);
+    assert.equal(e.move,planned);moves.add(planned);
+  }
+  assert.ok(moves.size>=3);
+});
+test('enemy can sidestep, then announce a counter',()=>{
+  const g=duel(1,undefined,()=>.05),e=g.foes[0];
+  e.turn=1;e.wait=0;e.x=g.hero.x+1.7;e.z=g.hero.z;
+  frames(g,1);assert.ok(e.dash&&e.reply);const z=e.z;
+  frames(g,35);assert.notEqual(e.z,z);assert.equal(e.move,'reply');
+});
+for(const style of ['vault','draw']){
+  test(style+' finisher blocks inputs and awards a single victory after the animation',()=>{
+    let awards=0;
+    const g=duel(0,t=>{if(t==='clear')awards++}),e=g.foes[0];
+    e.x=g.hero.x+1.8;e.z=g.hero.z;
+    if(style==='vault')e.broken=1.8;else e.hp=1;
+    g.action('hit');frames(g,20);
+    assert.equal(g.finisher.style,style);assert.equal(awards,0);
+    g.action('listen');g.action('use');g.action('dodge');frames(g,100);
+    assert.equal(g.hero.dash,0);assert.equal(g.phase,'finisher');
+    frames(g,140);assert.equal(g.phase,'road');assert.equal(awards,1);
+    assert.equal(g.stage,1);assert.equal(g.finisher,null);
+  });
+}

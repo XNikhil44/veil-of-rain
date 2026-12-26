@@ -1,7 +1,7 @@
 // The map, world and compass all use metres, with negative Z pointing north.
 const shrines=[
   {x:0,z:-15,name:'Cedar Hollow',boss:'The Ash Ronin',kind:'ronin',color:0xc33527,hp:175,
-    moves:['cut','cut','heavy'],line:'The first bell carries through the cedars.'},
+    moves:['cut','quick','heavy','cut'],line:'The first bell carries through the cedars.'},
   {x:-18,z:-16,name:'Foxfire Court',boss:'Lady of Embers',kind:'fox',color:0xf28033,hp:244,
     moves:['rush','quick','quick','cut'],line:'A fox slips between the lanterns.'},
   {x:18,z:-44,name:'Mirror Ford',boss:'The Reed Dancer',kind:'reed',color:0x268d88,hp:275,

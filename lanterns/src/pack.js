@@ -67,7 +67,7 @@ function drawPack(){
 }
 function openPack(){
   if(mode==='pack'){mode='run';layout();return}
-  if(mode!=='run'||game.listening)return;
+  if(mode!=='run'||game.listening||game.finisher)return;
   mode='pack';layout();drawPack();
 }
 byId('mapview').onclick=e=>{
