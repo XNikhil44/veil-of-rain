@@ -5,7 +5,7 @@ const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const context=vm.createContext({ImageData:class{
   constructor(w,h){this.data=new Uint8ClampedArray(w*h*4)}
 }});
-for(const name of ['valley','world','game','../forge/armour','../forge/moves','rig','cinema','render']){
+for(const name of ['valley','world','living','game','../forge/armour','../forge/moves','rig','cinema','places','weather','render']){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8'),context,{filename:name+'.js'});
 }
 const {journey,shrines,bridges,fords,charms,springs,dojo,STEP}=vm.runInContext(
@@ -73,6 +73,8 @@ test('listening and quiet mode support any order, with no encounters',()=>{
   let g=journey(true);g.action('listen');frames(g,60);assert.ok(g.listening);
   frames(g,1,{x:1});assert.ok(!g.listening);
   for(let i of [4,1,2,1,0,3]){
+    const path=vm.runInContext('verses['+i+'].map(j=>stones['+i+'*3+j])',context);
+    if(!g.life.solved.includes(i))for(let stone of path){at(g,stone,0);g.action('use')}
     at(g,shrines[i]);g.action('use');assert.equal(g.foes.length,0);
   }
   assert.equal(g.stage,5);assert.equal(g.phase,'ending');
@@ -266,4 +268,77 @@ test('both blade paths enter, clear the back plate and retract on all five guard
     assert.ok(sample(style,boss.kind,.98)>.21);
     assert.ok(sample(style,boss.kind,1.53)<-.21);
   }
+});
+
+const {sites,stones,verses,camps,ruins,skyAt,activeVoice,guardInput}=vm.runInContext(
+  '({sites,stones,verses,camps,ruins,skyAt,activeVoice,guardInput})',context);
+const useAt=(g,o)=>{at(g,o,0);g.action('use')};
+function lastHit(g){
+  Object.assign(g.foes[0],{x:g.hero.x+1.8,z:g.hero.z,hp:1});
+  g.action('hit');frames(g,320);
+}
+test('mixed keyboard and pointer releases are independent and reset clears all holds',()=>{
+  const k=guardInput();assert.equal(journey().assist,false);
+  k.press('keyboard');k.release(4);assert.ok(k.held());
+  k.press(8);k.release('keyboard');assert.ok(k.held());
+  k.release(8);assert.ok(!k.held());k.press(3);k.reset();assert.ok(!k.held());
+});
+test('a sealed bell points to its keeper and a wrong stone resets only its own sequence',()=>{
+  const g=journey(true);
+  for(const b of shrines)useAt(g,b);
+  assert.equal(g.stage,0);assert.equal(g.target(),sites[4]);
+  useAt(g,sites[0]);useAt(g,stones[2]);assert.equal(g.target(),stones[0]);
+  useAt(g,stones[3]);useAt(g,stones[1]);
+  assert.equal(g.life.puzzle[0],0);assert.equal(g.life.puzzle[1],1);
+});
+test('all five sound layers return individually in Peaceful and survive reload',()=>{
+  let g=journey(true);
+  for(const [i,b] of shrines.entries()){
+    assert.equal(activeVoice(g,i),false);useAt(g,sites[i]);
+    for(const j of verses[i]){
+      const stone=stones[i*3+j];assert.equal(g.target(),stone);useAt(g,stone);
+    }
+    assert.equal(g.target(),b);useAt(g,b);assert.equal(g.stage,i+1);
+    g=journey(true,g.save());assert.equal(activeVoice(g,i),true);
+  }
+  assert.equal(g.target(),camps[0]);assert.equal(g.life.solved.length,5);
+});
+test('sky follows the clock, snow overrides rain and a fixed light overrides the clock',()=>{
+  const g=journey(true);assert.ok(skyAt(g).night);assert.ok(skyAt(g).rain);
+  g.life.elapsed=135;assert.ok(skyAt(g).mist>.4);
+  g.life.elapsed=215;assert.equal(skyAt(g).storm,true);
+  g.life.light=4;assert.ok(skyAt(g).night);
+  at(g,sites[4],0);assert.equal(skyAt(g).rain,0);assert.ok(skyAt(g).snow);
+  at(g,camps[0],0);g.life.season=1;g.life.weather=1;assert.ok(skyAt(g).snow);
+});
+test('fox shelters, rests, finds an unread letter and signals a threat',()=>{
+  const g=journey();frames(g,2);assert.ok(g.life.fox.shelter);
+  g.action('listen');frames(g,45);assert.ok(g.life.fox.sleep);assert.equal(g.life.rest,1);
+  g.action('listen');at(g,ruins[2]);frames(g,15);assert.ok(g.life.fox.find);
+  useAt(g,ruins[2]);frames(g,5);assert.ok(!g.life.fox.find);
+  useAt(g,shrines[3]);frames(g,2);assert.ok(g.life.fox.alert);
+});
+test('all region letters and optional echoes save independently of main guardians',()=>{
+  let g=journey(false,null,undefined,sequence());
+  for(const site of sites){
+    useAt(g,ruins[site.i]);useAt(g,site);assert.equal(g.phase,'road');
+    useAt(g,site);assert.ok(g.arena.outpost);lastHit(g);assert.equal(g.phase,'road');
+    assert.equal(g.stage,0);g=journey(false,g.save(),undefined,sequence());
+  }
+  assert.equal(g.life.guardians.length,9);assert.equal(g.life.memories.length,9);
+});
+test('sneaking creates a single opening, stance persists and difficulty scales health',()=>{
+  const g=journey();g.action('stance');g.action('stealth');g.life.difficulty=2;
+  useAt(g,shrines[0]);assert.ok(g.hero.riposte>0);assert.ok(!g.life.stealth);
+  assert.ok(g.foes[0].hp>shrines[0].hp);assert.equal(journey(false,g.save()).life.stance,1);
+});
+test('rush requires five bells, advances across arenas and preserves the story checkpoint',()=>{
+  const saved={cleared:[0,1,2,3,4],checkpoint:{x:3,z:3}};
+  assert.ok(!journey().trial('rush'));assert.ok(!journey(true,saved).trial('rush'));
+  const g=journey(false,saved,undefined,sequence());
+  assert.ok(g.trial('rush'));
+  for(const b of shrines){assert.equal(g.arena,b);lastHit(g)}
+  assert.equal(g.phase,'road');assert.equal(g.life.best,1);assert.equal(g.stage,5);
+  assert.equal(g.save().checkpoint.x,3);assert.ok(g.trial('flawless'));frames(g,600);
+  assert.equal(g.phase,'dead');assert.equal(g.life.damage,1);
 });

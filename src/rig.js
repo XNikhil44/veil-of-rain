@@ -78,10 +78,11 @@ function actor(p,t,seated=false,contact=null,pose={}){
   const breathing=.009*sin(t*3.15+(enemy?.83:0));
   const flinch=p.hurt?sin(PI*clamp(p.hurt/(enemy?.105:.26))):0;
   const drive=pose.drive??(dodge[0]+(active?(.28*follow-.1)*(1-swing):-.1*charge)-.18*flinch);
-  const bend=pose.bend??(down?.35:p.stun?.18:dodge[2]);
+  const sit=seated?(pose.cinema?1:p.resting??1):0,run=p.running&&p.moving?1:0;
+  const bend=pose.bend??(down?.35*(seated?sit:1):p.stun?.18:dodge[2]+run*.17);
   const yaw=pose.yaw??(side*sword[2]-.12*stride);
-  const drop=pose.drop??(down?.39:dodge[1]+.071*(active?1-ease(swing/.36):charge)+.025*abs(stride)+breathing+.038*flinch);
-  const base=[p.x,floorY,p.z];
+  const drop=pose.drop??(down?.39*(seated?sit:1):dodge[1]+.071*(active?1-ease(swing/.36):charge)+.025*abs(stride)+breathing+.038*flinch);
+  const base=[p.x,floorY-(p.stealth?.155:0),p.z];
   const dir=(u,v,w)=>[u*cos(a)+w*sin(a),v,w*cos(a)-u*sin(a)];
   const at=(u,v,w)=>add3(base,mul3(dir(u,v,w),sc));
   const torso=(u,v,w)=>{
@@ -90,17 +91,17 @@ function actor(p,t,seated=false,contact=null,pose={}){
     return at(u*cos(yaw)+w*sin(yaw),.81-drop+y*cos(bend)-f*sin(bend),
       f*cos(bend)+y*sin(bend)+drive*y);
   };
-  const robe=p.hurt?0xe88961:enemy?p.color:0x284263;
+  const robe=p.hurt?0xe88961:enemy?p.color:p.robe||0x284263;
   const trim=enemy?0xffc678:0x7592aa,cloth=enemy?0x371f37:0x131f35;
   const sash=enemy?0xe4a451:0xfa3924,metal=0xb2d3e1;
   const segment=(A,B,r,s,k,n)=>bone(A,B,r*sc,s*sc,k,n);
   const band=(lo,hi,r,s,k,n=9)=>segment(torso(0,lo,0),torso(0,hi,0),r,s,k,n);
   for(let j of [-1,1]){
     const gait=p.moving?motion('stride',(cycle+(j<0?.5:0))%1):[0,0,0];
-    const step=gait[0]+j*(.139+.21*drag+(pose.step||0));
-    const raise=gait[1]+max(0,j*lift*.3);
+    const step=gait[0]*(1+run*.32)+sit*.31+j*(.139+.21*drag+(pose.step||0));
+    const raise=gait[1]*(1+run*.55)+max(0,j*lift*.3);
     const foot=at(.15*j,.096+raise,step),hip=at(.126*j,.84-drop,.02);
-    const knee=joint(hip,foot,dir(.24*j,0,1),.446*sc);
+    const knee=joint(hip,foot,dir((.24+sit*1.22)*j,0,1),.446*sc);
     segment(hip,knee,.142,.115,cloth);
     segment(knee,foot,.102,.069,0x192235);
     for(let q of [.28,.61,.75])segment(lerp3(knee,foot,q),lerp3(knee,foot,q+.075),.098,.098,trim);
@@ -123,7 +124,7 @@ function actor(p,t,seated=false,contact=null,pose={}){
     for(let j of [-1,1]){
       let top,bottom;
       for(let i=0;i<=12;i++){
-        const u=i/12,b=torso(.13*j+u*(.19*j+.16*sin(t*5-u*5)),1.39-u*.27+u*.11*sin(t*6-u*7),-.13-u*(1.03+.19*j+drag*.55));
+        const u=i/12,b=torso(.13*j+u*(.19*j+.16*sin(t*5-u*5)+.23*(p.windCloth||0)*sin(t*2-u*3)),1.39-u*.27+u*.11*sin(t*6-u*7),-.13-u*(1.03+.19*j+drag*.55));
         const tip=add3(b,[0,-.1+u*.048,.03*j]);
         if(i)quad(top,b,tip,bottom,j===1?sash:0xb6222b);
         top=b;bottom=tip;
@@ -162,9 +163,19 @@ function actor(p,t,seated=false,contact=null,pose={}){
     const aimed=norm3(sub3(pose.aim,grip));
     blade=norm3(lerp3(blade,aimed,pose.aimWeight));
   }
-  const steel=d=>add3(grip,mul3(blade,d*sc));
+  const sheathed=pose.cinema||enemy?0:clamp(p.sheathe||0);
+  const long=p.weapon===1&&!pose.cinema?1.27:1;
+  if(!pose.cinema&&!enemy&&!p.clash&&!active&&!p.wind&&!ready&&p.stance)
+    blade=dir(-.13,.93,.345);
+  if(sheathed){
+    grip=lerp3(grip,torso(-.29,.87,.31),sheathed);
+    blade=norm3(lerp3(blade,dir(-.19,-.29,-.945),sheathed));
+    segment(torso(-.33,.82,.12),torso(-.51,.46,-1.15*long),.051,.036,ink);
+  }
+  const steel=d=>add3(grip,mul3(blade,d*sc*long));
   for(let j of [-1,1]){
     let shoulder=torso(j*.27,1.24,0),fist=steel(j===1?0:-.17);
+    if(sheathed)fist=lerp3(fist,torso(.31*j,.69,.18-.18*j*stride),sheathed);
     let elbow=joint(shoulder,fist,dir(j*.76,-1,-.26),.367*sc);
     segment(shoulder,elbow,.123,.114,robe);
     segment(elbow,fist,.103,.064,cloth);
@@ -173,7 +184,7 @@ function actor(p,t,seated=false,contact=null,pose={}){
   }
   const transverse=norm3(cross3(blade,abs(blade[1])>.96?[0,0,1]:[0,1,0]));
   const up=cross3(transverse,blade);
-  dress('katana',(x,y,z)=>add3(steel(z),add3(mul3(transverse,x*sc),mul3(up,y*sc))),
+  if(sheathed<.98)dress('katana',(x,y,z)=>add3(steel(z),add3(mul3(transverse,x*sc),mul3(up,y*sc))),
     metal,pose.stain||0,!!p.wind&&enemy);
   if(pose.measure){pose.measure.grip=grip;pose.measure.tip=add3(steel(1.525),mul3(up,.08*sc))}
   if(active&&!p.clash&&!pose.cinema){

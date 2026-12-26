@@ -125,3 +125,28 @@ input[type=checkbox]{width:16px}
 #menu{align-items:safe center}
 @media(max-height:660px){#arts{bottom:3%;left:2%;transform:none;gap:5px}#arts span{font-size:10px;padding:4px}}
 @media(max-width:550px){#actions{grid-template-columns:1fr 1fr}#actions button{height:49px;width:49px;font-size:11px}#tip,#notice{bottom:34%}.skills{font-size:8px}#goal{top:14vh}}
+
+#field{align-items:safe center}
+.book{width:min(610px,94vw);padding:clamp(16px,3vh,36px);text-align:left}
+.book h2{font-size:clamp(30px,4.4vh,45px)}
+.book p,.book button,.book select,#awards,#voices,#pages{font:14px/1.5 Arial,sans-serif}
+.book p{margin:.65rem 0;color:#c1d3d7}
+.booktabs,.line{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.book button,#lens button,#journal{background:#20323b;border:1px solid #475960;flex:1;padding:9px 7px}
+.book button[aria-pressed=true],.book .primary{color:#152433;background:var(--gold);margin-top:0}
+.book button:disabled,.book label:has(input:disabled){opacity:.5;cursor:default}
+.book label:has(input:disabled):before{content:"◇"}
+.book select{background:#0c1e25;color:var(--paper);border:1px solid #61747a;padding:3px}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;margin:14px 0}
+.book label{align-items:center}
+#voices,#pages{white-space:pre-line;border-top:1px solid #4c5354;margin-top:14px;padding-top:12px;line-height:1.8}
+#awards,#journal{color:var(--gold)}
+#lens{position:fixed;right:4vw;bottom:5vh}
+#notice{bottom:23%;max-width:min(650px,85vw);line-height:1.45}
+#tip:empty+#notice{bottom:14%}
+#title{overflow-y:auto;touch-action:pan-y;align-items:safe center}
+@media(max-width:690px){.twocol{display:block}.book button{font-size:12px}#notice,#tip:empty+#notice{bottom:45%;font-size:14px}#title{align-items:safe end}.foot{bottom:2vh}}
+@media(max-height:510px){#notice{bottom:21%;font-size:12px}.kicker{margin:12px 0 0}.cover p{display:none}nav button{font-size:16px}.cover h1{font-size:38px}}
+@media(max-width:1120px){#tools{gap:4px}#tools button{font-size:9px;padding:6px}#mute{display:none}}
+@media(max-width:490px){#tools{max-width:51vw;flex-wrap:wrap;justify-content:flex-end}#tools button{font-size:8px;padding:5px}}
+@media(max-height:780px){.foot{display:none}}

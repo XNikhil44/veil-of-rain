@@ -21,7 +21,7 @@ function clampWorld(p,arena){
   }
   for(let b of bridges){
     if(abs(p.z-b)>=4.03)continue;
-    let center=round(x/18)*18;
+    let center=clamp(round(x/18),-1,1)*18;
     if(abs(x-center)>1.54&&abs(p.prevZ-b)>=4.03)p.z=b+Math.sign(p.prevZ-b)*4.04;
     else p.x=clamp(x,center-1.54,center+1.54);
   }
@@ -45,11 +45,13 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   const state={hero:h,quiet,foes:[],phase:'road',time:0,stage:0,parries:saved?.parries||0,
     listening:false,checkpoint:{...origin},cleared:[...(saved?.cleared||[])],
     owned:[...(saved?.owned||[])],equipped:saved?.equipped??-1,tea:saved?.tea??3,
-    assist:true,blood:!quiet,finisher:null,arena:null,practice:false,freeze:0,contact:null,waypoint:null};
+    assist:false,blood:!quiet,finisher:null,arena:null,practice:false,freeze:0,contact:null,waypoint:null};
+  state.cleared=validList(state.cleared,5);
   state.stage=state.cleared.length;
+  const life=state.life=createLife(h,saved);
   const queue={};
   function save(){
-    return {quiet,checkpoint:{...state.checkpoint},cleared:[...state.cleared],
+    return {quiet,life:storeLife(life),checkpoint:{...state.checkpoint},cleared:[...state.cleared],
       owned:[...state.owned],equipped:state.equipped,tea:state.tea,parries:state.parries};
   }
   function equip(index){
@@ -64,11 +66,15 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   function target(){
     if(state.arena)return state.arena;
     if(state.waypoint)return state.waypoint;
+    if(quiet&&state.stage<5)return routeLife(state);
+    if(state.stage===5&&!life.choice)return camps[0];
     return closest(h,shrines.filter((b,i)=>!state.cleared.includes(i)));
   }
   function nearby(){
     if(state.phase!=='road')return state.practice?dojo:null;
-    const candidates=points.filter(o=>{
+    const candidates=[...points,...markers].filter(o=>{
+      if(o.type==='stone'&&(!quiet||life.solved.includes(o.i)))return false;
+      if(o.type==='letter'&&life.memories.includes(o.i))return false;
       if(o===dojo&&quiet)return false;
       if(charms.includes(o)&&state.owned.includes(charms.indexOf(o)))return false;
       return dist(h,o)<(shrines.includes(o)?3.1:2.25);
@@ -88,7 +94,17 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if(fresh)state.cleared.push(i);
     state.foes=[];state.phase='road';state.arena=null;state.practice=false;
     resetAction();h.hp=100;
-    if(i===-1){emit('practiceEnd',h.x,h.z);return}
+    if(b.outpost){
+      if(!life.guardians.includes(b.i))life.guardians.push(b.i);
+      state.checkpoint={x:b.x,z:b.z+2};emit('save',h.x,h.z);emit('victory',h.x,h.z,b.boss);return;
+    }
+    if(i>=0&&!life.damage&&!quiet&&!life.clean.includes(i))life.clean.push(i);
+    if(life.trial){
+      life.round++;
+      if(life.round<5){begin(shrines[life.round]);return}
+      life.best++;life.trial='';state.tea=3;emit('save',h.x,h.z);emit('victory',h.x,h.z,'Five guardians');return;
+    }
+    if(i===-1){emit('practiceEnd' ,h.x,h.z);return}
     state.stage=state.cleared.length;
     state.tea=3;state.checkpoint={x:b.x,z:b.z+2};
     state.waypoint=null;
@@ -99,6 +115,14 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if(state.practice){finish();return}
     const o=nearby();if(!o)return;
     if(state.waypoint===o)state.waypoint=null;
+    if(o.type){
+      if(o.type==='keeper'&&!quiet&&life.met.includes(o.i)&&!life.guardians.includes(o.i)){
+        begin(ward(o));return;
+      }
+      fieldUse(state,o,emit);
+      if(o.type==='keeper'&&!quiet&&!life.guardians.includes(o.i))emit('challenge',h.x,h.z,o);
+      return;
+    }
     if(charms.includes(o)){
       let i=charms.indexOf(o);
       state.owned.push(i);
@@ -110,6 +134,20 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
       emit('spring',o.x,o.z);return;
     }
     if(quiet&&state.cleared.includes(shrines.indexOf(o))){emit('bell',o.x,o.z);return}
+    const i=shrines.indexOf(o);
+    if(quiet&&!life.solved.includes(i)){
+      state.waypoint=sites[i];
+      emit('story',h.x,h.z,'Sealed · Find '+sites[i].npc+' at '+sites[i].name);return;
+    }
+    begin(o);
+  }
+  function trial(name){
+    if(quiet||state.stage!==5||state.phase!=='road'||!['rush','flawless'].includes(name))return false;
+    life.round=0;life.trial=name;state.tea=3;h.hp=100;begin(shrines[0]);return true;
+  }
+  function begin(o){
+    life.damage=0;state.listening=false;state.waypoint=null;
+    if(life.trial||o.outpost){h.x=o.x;h.z=o.z+2}
     state.practice=o===dojo;
     state.arena=state.practice?{x:7,z:-5,name:'Training',boss:'Practice spirit',
       kind:'practice',color:0x548b98,hp:100,moves:['cut','cut','heavy','quick']}:o;
@@ -122,6 +160,11 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     let e={x,z,hp:b.hp,maxHp:b.hp,kind:b.kind,color:b.color,angle:0,
       turn:0,walk:0,posture:0,pressure:0,broken:0,guard:0,dash:0,
       defenseCd:0,landing:0,reply:false,plan:null,lastMove:null,guardType:null,moving:false,wait:.82,wind:0,stun:0,hurt:0,swing:0,clash:0};
+    if(!state.practice){
+      e.hp=e.maxHp=round(b.hp*(1+life.cycle*.18)*[.8,1,1.18][life.difficulty]);
+      if(life.stealth&&!life.trial){e.wait=1.75;e.posture=26;h.riposte=1.41;h.assisted=false}
+    }
+    life.stealth=false;
     e.angle=facing(e,h);h.angle=facing(h,e);state.foes=[e];
     emit('engage',x,z);
   }
@@ -167,8 +210,9 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     h.autoWait=2.1;h.posture=max(0,h.posture-(assisted?4:27));
     if(assisted)cost(17);
     else{
+      life.slow=.145;
       h.energy=min(100,h.energy+26);
-      if(state.equipped===4)h.hp=min(100,h.hp+10);
+      if(state.equipped===4||state.cleared.includes(3))h.hp=min(100,h.hp+(state.equipped===4?10:0)+(state.cleared.includes(3)?3:0));
     }
     h.assisted=assisted;state.parries++;
     pressure(e,assisted?13:31);
@@ -194,7 +238,8 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
         h.energy=max(0,h.energy-6);return;
       }
     }
-    h.hp=max(0,h.hp-(state.practice?0:a.damage));
+    if(!state.practice)life.damage++;
+    h.hp=life.trial==='flawless'?0:max(0,h.hp-(state.practice?0:round(a.damage*[.6,1,1.3][life.difficulty])));
     h.hurt=.26;h.inv=.31;h.stun=.14;h.swing=h.wind=h.chain=h.heal=h.riposte=0;
     move(h,facing(e,h),.42);state.freeze=.026;
     emit('wound',h.x,h.z);
@@ -255,7 +300,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
       }
       e.reply=false;e.plan=null;e.lastMove=moveName;
       e.turn++;e.move=moveName;e.reach=a.reach;e.arc=a.arc;
-      e.wind=e.duration=a.wind*(enraged?.89:1)*(.94+random()*.12);
+      e.wind=e.duration=a.wind*(enraged?.89:1)*(.94+random()*.12)*[1.17,1,.93][life.difficulty];
       emit('warn',e.x,e.z,moveName);
     }else if(d>1.78){
       move(e,e.angle,(enraged?4:3.15)*dt);e.walk+=dt*10;e.moving=true;
@@ -280,7 +325,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   function strike(e){
     h.swing=.21;emit('slash',h.x,h.z);
     const thrust=h.art==='thrust',moon=h.art==='moon';
-    if(!e||dist(h,e)>(h.focus?3.78:moon?3.42:thrust?3:2.62)||
+    if(!e||dist(h,e)>(h.focus?3.78:moon?3.42:thrust?3:life.weapon===1?3.12:2.62)||
        (!moon&&cos(facing(h,e)-h.angle)<-.1))return;
     if(e.dash&&!moon)return;
     if(e.guard&&!thrust&&!h.focus){
@@ -290,6 +335,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     }
     let damage=h.focus?(h.assisted?39:68)+(state.equipped===2?30:0):
       thrust?43:moon?36:h.combo===3?32:19;
+    damage=round(damage*(life.stance?.88:1)*(life.weapon===1?1.28:1)*(state.cleared.includes(1)?1.06:1));
     if(!state.practice)e.hp=max(0,e.hp-damage);
     e.hurt=.105;state.freeze=h.focus?.04:.019;
     if(thrust&&e.guard){e.guard=0;e.guardType=null;e.stun=.44}
@@ -299,10 +345,12 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     emit(h.focus?'riposte':'cut',e.x,e.z);
     if(state.blood&&!state.practice)emit('blood',e.x,e.z);
     if(e.hp<=0){beginFinish(e,false);return}
-    pressure(e,moon?40:thrust?24:h.focus?16:h.combo===3?16:8);
+    pressure(e,(moon?40:thrust?24:h.focus?16:h.combo===3?16:8)*(life.stance?1.65:1));
   }
   function action(key,input={}){
     if(!['fight','road'].includes(state.phase))return;
+    if(key==='stance'&&!quiet){life.stance=1-life.stance;emit('stance',h.x,h.z,life.stance);return}
+    if(key==='stealth'&&!state.arena&&!quiet){life.stealth=!life.stealth;return}
     if(key==='listen'){
       if(!state.arena){state.listening=!state.listening;h.moving=false;resetAction()}
       return;
@@ -331,7 +379,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   }
   function consume(input){
     if(h.stun||h.broken||h.clash||h.dash||h.guard||h.heal||state.freeze)return;
-    const toll=state.equipped===0?16:26,e=state.foes[0];
+    const toll=(state.equipped===0?16:26)-(state.cleared.includes(0)?3:0),e=state.foes[0];
     if(queue.dodge&&!h.rest&&(!state.arena||h.energy>=toll)){
       delete queue.dodge;
       if(state.arena)cost(toll);
@@ -351,7 +399,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     h.focus=!art&&h.riposte>0;h.riposte=0;
     h.combo=h.chain?h.combo%3+1:1;h.chain=.69;
     h.wind=h.windTime=art==='thrust'?.16:art==='moon'?.19:h.focus?.049:h.combo===3?.09:.061;
-    h.swing=0;h.cool=art?.49:h.focus?.36:h.combo===3?.36:.245;
+    h.swing=0;h.cool=(art?.49:h.focus?.36:h.combo===3?.36:.245)*(life.weapon===1?1.35:1);
     if(art){
       h[art+'Cd']=art==='thrust'?3.4:5.2;
       emit(art,h.x,h.z);
@@ -359,6 +407,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if(state.arena)cost(expense);
   }
   function step(dt,keys={}){
+    lifeStep(state,dt);
     if(state.phase==='finisher'){advanceFinish(dt);return}
     if(!['fight','road'].includes(state.phase))return;
     for(let key of ['listen','use','guard','dodge','hit','heal','thrust','moon'])if(keys[key])action(key,keys);
@@ -369,13 +418,13 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if(state.listening&&!m)return;
     state.listening=false;
     if(h.heal&&h.heal<=dt){
-      h.hp=min(100,h.hp+46);state.tea--;emit('healed',h.x,h.z);
+      h.hp=min(100,h.hp+(state.cleared.includes(2)?56:46));state.tea--;emit('healed',h.x,h.z);
     }
     tickDown(h,['swing','chain','cool','hurt','dash','rest','guardWait','inv','delay','stun',
       'riposte','heal','clash','pressure','autoWait','thrustCd','moonCd','evade'],dt);
     h.blocking=!!(keys.hold&&e&&!h.heal&&!h.dash&&!h.broken&&!h.wind&&!h.swing&&!h.stun);
     recover(h,dt);
-    if(!h.delay)h.energy=min(100,h.energy+dt*(state.equipped===3?54:36));
+    if(!h.delay)h.energy=min(100,h.energy+dt*((state.equipped===3?54:36)+(state.cleared.includes(4)?6:0)));
     if(h.wind){
       h.wind=max(0,h.wind-dt);
       if(e&&dist(h,e)>1.65)move(h,h.angle,dt*(h.art==='thrust'?20:h.focus?9:4));
@@ -389,16 +438,18 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     else if(h.moving){
       const dir=atan2(x,z);
       if(!h.swing&&!h.guard&&!h.wind)h.angle=e?facing(h,e):dir;
-      move(h,dir,dt*(h.heal?1.4:h.wind||h.swing||h.blocking?2.8:5.4)*min(1,m));
-      let prev=floor(h.walk/PI);h.walk+=dt*12;
-      if(prev!==floor(h.walk/PI))emit(crossing(h.z)?'wood':'foot',h.x,h.z);
+      const speed=h.heal?1.4:h.wind||h.swing||h.blocking?2.8:life.stealth?1.94:!e&&keys.run?7.6:5.4;
+      life.run=speed>6;
+      move(h,dir,dt*speed*min(1,m));
+      let prev=floor(h.walk/PI);h.walk+=dt*speed*2.23;
+      if(prev!==floor(h.walk/PI))emit(crossing(h.z)?'wood':onLake(h)?'splash':'foot',h.x,h.z);
     }else if(e&&!h.swing&&!h.dash&&!h.wind)h.angle=facing(h,e);
     h.guard=max(0,h.guard-dt);
     if(e){
       enemy(e,dt);
       if(dist(h,e)<1.15&&!h.dash&&!e.clash)move(e,facing(h,e),1.15-dist(h,e));
     }
-    if(state.waypoint&&dist(h,state.waypoint)<1.1)state.waypoint=null;
+    if(state.waypoint&&state.waypoint.type!=='stone'&&dist(h,state.waypoint)<1.1)state.waypoint=null;
   }
-  return Object.assign(state,{step,action,save,equip,nearby,target});
+  return Object.assign(state,{trial,step,action,save,equip,nearby,target});
 }

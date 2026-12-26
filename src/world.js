@@ -17,7 +17,7 @@ function surface(w,h,x,y) {
   let im=new ImageData(w,h);
   return {w,h,x,y,im,data:new Uint32Array(im.data.buffer),z:new Float32Array(w*h).fill(-200)};
 }
-const atlas=surface(P*86,P*70,P*43,P*54);
+const atlas=surface(P*118,P*70,P*59,P*54);
 let target=atlas,grain=0;
 let cinematicCamera=null;
 function project([x,y,z]){
@@ -45,7 +45,7 @@ function face(a,b,c,color){
     }
   }
 }
-function tri(a,b,c,k){face(project(a),project(b),project(c),k)}
+function tri(a,b,c,k){if(target.faces){target.faces.push([a,b,c,k]);return}face(project(a),project(b),project(c),k)}
 function quad(a,b,c,d,k){tri(a,b,c,k);tri(c,d,a,k)}
 // Polygonal frustum with independently sized ends. Offsets let trunks lean.
 function cone(x,y,z,r,t,h,k,n=8,rz=1,dx=0,dz=0,rot=0){
@@ -84,7 +84,8 @@ function lantern(x,z,y=0,s=1,post=true){
   box(x,y+.52*s,z,.72*s,.06*s,.72*s,ink);
   cone(x,y+.58*s,z,.5*s,.09*s,.22*s,0x384350,4,1,0,0,PI/4);
   cone(x,y+.8*s,z,.105*s,0,.17*s,gold);
-  if(target===atlas)lamps.push([x+atlas.x/P-43,y+.27*s,z,s]);
+  if(target.lights)target.lights.push([x,y+.27*s,z+.21*s,s]);
+  if(target===atlas)lamps.push([x,y+.27*s,z,s]);
 }
 function gate(z){
   for(let j of [-1,1]){
@@ -131,10 +132,10 @@ function bell(z,offset){
   box(0,.38,z,.065,.6,.065,0xffb069);
   atlas.x-=offset*P;
 }
-function bridge(z,offset){
+function bridge(z,offset,level=height){
   atlas.x+=offset*P;
   for(let i=0;i<32;i++){
-    let t=z-3.875+.25*i,y=height(t);
+    let t=z-3.875+.25*i,y=level(t);
     box(0,y-.15,t,3.95,.16,.24,pick([0x824941,0x654345,0x915041]));
     for(let j of [-1,1]){
       if(i%4===0||i===31)box(j*1.89,y-.23,t,.18,1.15,.18,vermilion);
@@ -183,29 +184,38 @@ function tree(x,z,r,red){
 // around the bell courts. The two rivers each have three crossings.
 function landscape(){
   grain=.12;
+  // Reuse the X components of both waves and a palette per terrain.
+  // Keeping the same number of seeded samples preserves landmark positions.
+  const palettes=[0x425765,0x354861,0x2a514c,0x284946].map(c=>
+    Uint32Array.from({length:384},(_,i)=>packed(shade(c,i/256))));
+  const a=[],b=[],c=[],d=[],edge=[],ground=[];
+  for(let u=0;u<atlas.w;u++){
+    const x=(u-atlas.x)/P;
+    a.push(.12*sin(2*x));b.push(.12*cos(2*x));c.push(.14*cos(.8*x));d.push(.14*sin(.8*x));
+    edge.push(256*clamp(1.13-.08*(abs(x)-41),.44,1));
+    ground.push(abs(x-clamp(round(x/18),-1,1)*18)<2.28?0:x< -7?2:3);
+  }
   for(let j=0;j<atlas.h;j++){
-    const z=(j-atlas.y)/P/S,wet=crossing(z);
-    for(let u=0;u<atlas.w;u++){
-      const x=(u-atlas.x)/P,i=j*atlas.w+u;
-      const trail=abs(x-round(x/18)*18)<2.28;
-      const k=.84+.12*sin(2*x-z)+.14*sin(3*z-x*.8)+.17*rnd();
-      let c=trail?0x425765:z< -56?0x354861:x< -7?0x2a514c:0x284946;
+    const z=(j-atlas.y)/P/S,wet=crossing(z),north=z< -56;
+    const cz=cos(z),sz=sin(z),c3=cos(3*z),s3=sin(3*z);
+    atlas.z.fill(z*C-.04,j*atlas.w,(j+1)*atlas.w);
+    for(let u=0,i=j*atlas.w;u<atlas.w;u++,i++){
+      const level=(.84+a[u]*cz-b[u]*sz+c[u]*s3-d[u]*c3+.17*rnd())*edge[u];
       if(wet){
-        c=mix(0x275566,0x57999c,.07+.06*sin(z*16+sin(x*2)));
-        if(rnd()<.003)waterSpots.push([x,0,z]);
-      }
-      atlas.data[i]=packed(shade(c,k*clamp(1.13-.08*(abs(x)-24),.44,1)));
-      atlas.z[i]=z*C-.04;
+        const water=mix(0x275566,0x57999c,.07+.06*sin(z*16+a[u]/.12));
+        if(rnd()<.003)waterSpots.push([(u-atlas.x)/P,0,z]);
+        atlas.data[i]=packed(shade(water,level/256));
+      }else atlas.data[i]=palettes[north&&ground[u]?1:ground[u]][level|0];
     }
   }
   for(let i=0;i<21300;i++){
-    let x=rand(-32,32),z=rand(-84,18),r=rand(.06,.49);
+    let x=rand(-44,44),z=rand(-84,18),r=rand(.06,.49);
     if(crossing(z)){
       if(rnd()<.48)box(x,0,z,r,.01,.026,pick([0x50818c,0x4e9da0,0x286575]));
       continue;
     }
-    if(abs(x-round(x/18)*18)<2.34||shrines.some(b=>abs(x-b.x)<5&&z>b.z&&z<b.z+10))continue;
-    const edge=abs(x)>24||z< -70||z>8;
+    if(abs(x-clamp(round(x/18),-1,1)*18)<2.34||shrines.some(b=>abs(x-b.x)<5&&z>b.z&&z<b.z+10))continue;
+    const edge=abs(x)>41||z< -70||z>8;
     if(rnd()<.05)rock(x,0,z,edge?r*2:r*.56,pick([0x354d63,0x506474,0x273543]));
     grass(x,z,0,pick([0x407561,0x386655,0x537a54,0x28584e]),r*1.37,rnd()<.13);
   }
@@ -226,15 +236,18 @@ function landscape(){
     }
   }
   for(let z of [2,-20,-32,-47,-60]){
-    for(let x=-24;x<=24;x+=.72){
-      if(abs(x-round(x/18)*18)<2.1)continue;
+    for(let x=-41;x<=41;x+=.72){
+      if(abs(x-clamp(round(x/18),-1,1)*18)<2.1)continue;
       box(x,.01,z+sin(x*.6)*.26,.65,.053,rand(.74,1.3),pick([0x425963,0x596870,0x39505e]));
     }
   }
+  // Distant pines at the edge of the map need no per-pixel grain.
+  grain=0;
   for(let side of [-1,1]){
-    for(let z=-85;z<18;z+=1.3)tree(rand(27,34)*side,z,rand(1.6,3.5),false);
-    for(let x=-28;x<28;x+=1.5)tree(x,side===1?rand(22,25):rand(-77,-73),side===1?rand(1.2,2.2):rand(1.6,3),false);
+    for(let z=-85;z<18;z+=2.05)tree(rand(44,51)*side,z,rand(1.6,3.5),false);
+    for(let x=-44;x<44;x+=2.13)tree(x,side===1?rand(22,25):rand(-77,-73),side===1?rand(1.2,2.2):rand(1.6,3),false);
   }
+  grain=.12;
   for(let [x,z] of woods)tree(x,z,rand(1.1,1.52),true);
   for(let [x,z] of trees)for(let i=0;i<210;i++){
     let u=x+rand(-6.5,6.5),v=z+rand(-5,5);
@@ -273,6 +286,7 @@ function landscape(){
     }
     cone(x,8.2,z,.19,.02,1.75,gold);
   }
+  places();
   arches.push(-3.5,-33,-59);
   grain=0;
 }

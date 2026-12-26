@@ -13,15 +13,30 @@ function read(key,fallback){
 function write(key,value){
   try{localStorage.setItem('veil.bells.'+key,JSON.stringify(value));return true}catch{return false}
 }
-let save=read('valley',null);
-if(save&&!Array.isArray(save.cleared))save=null;
+const slot=q=>q?'peaceful':'journey';
+const guard=guardInput();
+const legacy=read('valley',null);
+const slots={journey:read('journey',null),peaceful:read('peaceful',null)};
+if(legacy&&Array.isArray(legacy.cleared)&&!slots[slot(legacy.quiet)]){
+  slots[slot(legacy.quiet)]=legacy;write(slot(legacy.quiet),legacy);
+}
+for(const id of Object.keys(slots))if(!Array.isArray(slots[id]?.cleared))slots[id]=null;
+let save=slots[read('latest','journey')]||slots.journey||slots.peaceful;
+let preview=false,trainingOnly=false,returnTo='run',vistaOpen=false;
+function checkpoint(){
+  if(preview||trainingOnly||game.practice||game.life.trial||mode==='title')return;
+  const id=slot(game.quiet);
+  save=slots[id]=game.save();
+  if(!write(id,save))message('Checkpoint held for this session');
+  write('latest',id);
+}
 const settings=read('levels',[75,80,64,false,false]);
 ['master','ambient','effects'].forEach((id,i)=>{
   byId(id).value=settings[i];
   byId(id).oninput=sync;
 });
 byId('blood').checked=settings[6]??true;byId('blood').onchange=sync;
-byId('assist').checked=settings[5]??true;byId('assist').onchange=sync;
+byId('assist').checked=settings[5]??false;byId('assist').onchange=sync;
 byId('still').checked=settings[3];byId('still').onchange=sync;muted=settings[4];
 function sync(){
   const v=['master','ambient','effects'].map(id=>+byId(id).value);
@@ -41,10 +56,15 @@ function fit(){
     cam.z=ratio<1?5.6:-1.45;
   }
 }
-function resetKeys(){keys.clear();pad.x=pad.z=0;byId('pad').firstElementChild.style.transform=''}
+function resetKeys(){guard.reset();keys.clear();pad.x=pad.z=0;byId('pad').firstElementChild.style.transform=''}
 function layout(keepInput=false){
   if(!keepInput)resetKeys();
   wasCinema=!!game.finisher;
+  byId('field').hidden=mode!=='field';
+  byId('lens').hidden=mode!=='photo';
+  byId('valley').hidden=!!game.finisher;
+  byId('begin').textContent=slots.journey?'Journey · '+slots.journey.cleared.length+'/5':'Begin journey';
+  byId('quiet').textContent=slots.peaceful?'Peaceful walk · '+slots.peaceful.cleared.length+'/5':'Peaceful walk';
   byId('pack').hidden=mode!=='pack';
   byId('bag').hidden=game.listening;
   byId('title').hidden=mode!=='title';
@@ -53,11 +73,12 @@ function layout(keepInput=false){
   byId('listen').hidden=game.phase!=='road';
   byId('listen').textContent=game.listening?'Stand':'Listen';
   byId('mute').hidden=game.listening;
-  byId('tools').hidden=mode!=='run'||(!hud&&!touchMode)||wasCinema;
+  byId('tools').hidden=!['run','vista'].includes(mode)||(!hud&&!touchMode)||wasCinema;
+  if(mode==='vista'){byId('bag').hidden=byId('mute').hidden=byId('pause').hidden=true;byId('listen').textContent=preview?'Exit':'Stand'}else byId('pause').hidden=false;
   byId('touch').hidden=!touchMode||mode!=='run'||game.listening||wasCinema;
   byId('health').hidden=game.quiet;
   byId('continue').hidden=!save;
-  if(save)byId('continue').textContent='Continue · '+save.cleared.length+' / 5 bells';
+  if(save)byId('continue').textContent='Continue '+(save.quiet?'walk':'journey')+' · '+save.cleared.length+'/5';
   byId('help').textContent=touchMode?'':game.quiet?'WASD Move　·　E Use　·　R Listen　·　I Map　·　H Hide HUD　·　Esc Pause':
     'WASD Move　·　J Slash　·　K Guard　·　Space Dodge　·　Q Tea　·　E Use　·　R Listen　·　I Map';
   for(let b of document.querySelectorAll('[data-action]'))
@@ -68,7 +89,7 @@ function layout(keepInput=false){
   byId('heading').textContent={pause:'Shelter',guide:'How to play',dead:'Lost in the rain',won:'The veil lifts'}[mode]||'';
   byId('resume').textContent={pause:'Resume',guide:'Back',won:'Keep exploring',dead:'Retry duel'}[mode]||'';
   if(end){
-    byId('result').textContent=mode==='won'?'All five bells carry across the valley. '+(game.quiet?'Stay as long as you like.':game.parries+' parries. Return to any bell for a rematch.'):'The bell is still calling. Retry the duel with full health.';
+    byId('result').textContent=mode==='won'?chapter(game):'The bell is still calling. Retry the duel with full health.';
   }
   last=0;lag=0;simLast=0;
   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
@@ -83,30 +104,33 @@ function eventCue(type,x,z,n){
   if(type==='break')message(game.practice?'Posture broken':'Posture broken  ·  Strike now',1.05);
   if(type==='stagger')message('Guard broken',.66);
   if(type==='engage'){
+    if(game.life.trial||game.arena?.outpost){cam.x=game.hero.x;cam.z=game.hero.z}
     fit();
     message(game.practice?'Tap guard on cyan. E to leave.':'',1.6);
   }
-  if(type==='clear'){fit();message(shrines[n].line)}
-  if(type==='practiceEnd'){fit();message('Training complete')}
+  if(type==='clear'){fit();message(voices[n]+' restored'+(game.quiet?'':' · '+boons[n]),4)}
+  if(type==='story')message(n,7);
+  if(type==='decide')openField(1);
+  if(type==='victory'){fit();message(n+' · Victory',4)}
+  if(type==='stance')message(n?'Stone stance · More posture damage':'Reed stance · Full damage');
+  if(type==='challenge')message(n.npc+' · '+n.line+'  E again to duel the echo.',8);
+  if(type==='practiceEnd'){if(trainingOnly){title();return}fit();message('Training complete')}
   if(type==='parry')message('Perfect parry  ·  Strike now',.69);
   if(type==='found')message(charms[n].name+'  ·  '+(game.equipped===n?'Equipped':'Added to pack'));
   if(type==='spring')message('Health and tea restored');
   if(type==='wound')expiry=0;
-  if(['save','clear','found','spring'].includes(type)){
-    save=game.save();
-    if(!write('valley',save))message('Checkpoint held for this session');
-  }
+  if(['save','clear','found','spring'].includes(type))checkpoint();
 }
 function launch(quiet,saved=null,training=false){
   if(!ready)return;
-  sound.start();wasListening=false;game=journey(quiet,saved,eventCue);game.assist=byId('assist').checked;game.blood=!game.quiet&&byId('blood').checked;particles.length=0;
-  hud=true;mode='run';
+  preview=false;trainingOnly=training;vistaOpen=false;note='';expiry=0;sound.start();wasListening=false;game=journey(quiet,saved,eventCue);game.assist=byId('assist').checked;game.blood=!game.quiet&&byId('blood').checked;particles.length=0;
+  hud=true;mode='run';applySettings();
   if(training){game.hero.x=dojo.x;game.hero.z=dojo.z;game.action('use')}
-  else message(quiet?'Walk freely. R to sit and listen.':'Find a bell or open the map to choose a path.',3.3);
+  else message(quiet?'Follow the compass to a keeper. E to hear the clue.':'Five guardians stole the valley’s sounds. Find a bell.',4);
   fit();cam.x=game.hero.x;cam.z=game.hero.z-2.2;layout();
 }
 function title(){
-  mode='title';particles.length=0;game=journey();fit();layout();sound.air(0,3);
+  preview=false;trainingOnly=false;vistaOpen=false;mode='title';particles.length=0;game=journey();fit();layout();sound.air(0,3,false,game);
 }
 function toggle(){
   switch(mode){
@@ -114,7 +138,9 @@ function toggle(){
     case 'pause':mode='run';sound.start();break;
     case 'guide':title();return;
     case 'dead':{
-      const b=game.arena,s=game.save();
+      const b=game.arena,s=game.save(),retry=game.life.trial;
+      if(retry){launch(false,slots.journey);game.trial(retry);fit();cam.x=game.hero.x;cam.z=game.hero.z;return}
+      if(b.outpost){launch(false,s);game.hero.x=sites[b.i].x;game.hero.z=sites[b.i].z;game.action('use');return}
       launch(false,s);game.hero.x=b.x;game.hero.z=b.z+2;
       cam.x=b.x;cam.z=b.z+3;game.action('use');return;
     }
@@ -123,19 +149,19 @@ function toggle(){
   }
   layout();
 }
-byId('begin').onclick=()=>launch(false);
-byId('quiet').onclick=()=>launch(true);
+byId('begin').onclick=()=>launch(false,slots.journey);
+byId('quiet').onclick=()=>launch(true,slots.peaceful);
 byId('train').onclick=()=>launch(false,null,true);
 byId('continue').onclick=()=>launch(save.quiet,save);
 byId('guide').onclick=()=>{sound.start();mode='guide';layout()};
 byId('resume').onclick=byId('pause').onclick=toggle;
 byId('home').onclick=title;
-byId('listen').onclick=()=>down('listen',performance.now());
+byId('listen').onclick=()=>mode==='vista'?leaveView():down('listen',performance.now());
 byId('mute').onclick=()=>{muted=!muted;sync()};
-const map={KeyW:'up',KeyA:'left',KeyS:'down',KeyD:'right',ArrowUp:'up',ArrowDown:'down',
+const map={KeyX:'stance',KeyC:'stealth',KeyW:'up',KeyA:'left',KeyS:'down',KeyD:'right',ArrowUp:'up',ArrowDown:'down',
   ArrowLeft:'left',ArrowRight:'right',Space:'dodge',KeyJ:'hit',KeyK:'guard',KeyE:'use',KeyR:'listen',KeyQ:'heal',KeyF:'thrust',KeyL:'moon'};
 function movement(){
-  return {hold:keys.has('guard'),x:keys.has('right')-keys.has('left')+pad.x,z:keys.has('down')-keys.has('up')+pad.z};
+  return {hold:guard.held(),run:keys.has('run')||game.life.running,x:keys.has('right')-keys.has('left')+pad.x,z:keys.has('down')-keys.has('up')+pad.z};
 }
 // Apply input on arrival. A slow display frame cannot move a late parry
 // backwards across the impact, or silently discard a tap between frames.
@@ -143,21 +169,27 @@ function advance(now){
   if(!Number.isFinite(now)||now>1e12)now=performance.now();
   if(!simLast)simLast=now;
   if(now<=simLast)return;
-  lag+=min(.125,(now-simLast)/1000);simLast=now;
+  lag+=min(.125,(now-simLast)/1000)*(game.life.slow&&!byId("still").checked?.54:1);simLast=now;
   const v=movement();
   while(lag>=STEP){game.step(STEP,v);lag-=STEP}
 }
-function down(key,time){
+function down(key,time,source="keyboard"){
   if(mode!=='run'||game.finisher)return;
   advance(time);
   if(['up','down','left','right'].includes(key))keys.add(key);
   else {
-    if(key==='guard')keys.add(key);
+    if(key==='guard')guard.press(source);
     game.action(key,movement());
   }
 }
 addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(!e.repeat&&(e.code==='KeyV'||e.code==='Escape')&&mode==='field'){closeField();return}
+  if(!e.repeat&&e.code==='KeyV'&&['run','vista'].includes(mode)){openField();return}
+  if(!e.repeat&&mode==='vista'&&['KeyR','Escape'].includes(e.code)){leaveView();return}
+  if(!e.repeat&&mode==='photo'&&['KeyP','Escape'].includes(e.code)){exitPhoto();return}
+  if(!e.repeat&&e.code==='KeyP'&&['run','vista'].includes(mode)){photo();return}
+  if(mode==='run'&&e.code.startsWith('Shift'))keys.add('run');
   if((e.code==='KeyI'||e.code==='Tab')&&['run','pack'].includes(mode)){
     e.preventDefault();if(!e.repeat)openPack();return;
   }
@@ -173,22 +205,24 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{
   if(mode==='run')advance(e.timeStamp);
+  if(e.code==='KeyK')guard.release('keyboard');
+  if(e.code.startsWith('Shift'))keys.delete('run');
   keys.delete(map[e.code]);
 });
 scene.oncontextmenu=e=>e.preventDefault();
 scene.onpointerdown=e=>{
   if(mode==='run'&&e.pointerType==='mouse'&&[0,2].includes(e.button)){
     scene.setPointerCapture(e.pointerId);
-    down(e.button===2?'guard':'hit',e.timeStamp);
+    down(e.button===2?'guard':'hit',e.timeStamp,e.pointerId);
   }
 };
 function releaseGuard(e){
   if(mode==='run')advance(e.timeStamp);
-  keys.delete('guard');
+  guard.release(e.pointerId);
 }
 scene.onpointerup=scene.onpointercancel=releaseGuard;
 for(let b of document.querySelectorAll('[data-action]')){
-  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);down(b.dataset.action,e.timeStamp)};
+  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);down(b.dataset.action,e.timeStamp,e.pointerId)};
   if(b.dataset.action==='guard')b.onpointerup=b.onpointercancel=releaseGuard;
 }
 const joystick=byId('pad');
@@ -213,7 +247,7 @@ function updateHud(){
   const p=game.hero,e=game.foes[0],b=game.target(),o=game.nearby();
   byId('hp').style.width=p.hp+'%';byId('energy').style.width=p.energy+'%';
   byId('roll').style.opacity=p.rest?.35:1;byId('parry').style.opacity=p.guardWait?.35:1;
-  byId('stance').style.width=p.posture+'%';
+  byId('posture').style.width=p.posture+'%';
   byId('pressure').style.width=(e?.posture||0)+'%';
   byId('parry').textContent=!game.assist?'Manual':p.autoWait?'Auto '+p.autoWait.toFixed(1):
     p.energy<17||p.guardWait||p.stun||p.heal||p.broken||p.dash||p.wind||p.swing?'Auto busy':'Auto ready';
@@ -226,7 +260,7 @@ function updateHud(){
     byId(id).style.opacity=b.style.opacity=(cd||p.energy<cost)?.55:1;
   }
   byId('tea').textContent='Tea × '+game.tea;
-  byId('count').textContent=game.practice?'Practice  ·  '+game.parries+' parries':game.stage+' / 5  ·  BELLS';
+  byId('count').textContent=game.life.trial?'RUSH · '+(game.life.round+1)+' / 5':game.practice?'Practice  ·  '+game.parries+' parries':game.stage+' / 5  ·  '+(game.life.stealth?'SNEAK':e?(game.life.stance?'STONE':'REED'):regionAt(p)?.name||'SOUNDS');
   byId('place').textContent=e?b.boss:b?.name||'Valley at peace';
   byId('bossbar').hidden=!e;
   byId('interact').textContent=game.practice?'Leave':'Use';
@@ -244,20 +278,21 @@ function updateHud(){
     line=arrow+'  '+Math.ceil(dist(p,b))+' m'+(turn!==b?'   ·   via bridge':'');
   }
   byId('distance').textContent=line;
-  const label=o===dojo?'Practise parries':charms.includes(o)?'Take '+o.name:springs.includes(o)?'Rest at spring':
+  const label=o?.type==='keeper'?(game.life.met.includes(o.i)&&!game.quiet&&!game.life.guardians.includes(o.i)?'Duel '+ward(o).boss:'Speak to '+o.npc):o?.type==='letter'?'Read '+o.name:o?.type==='stone'?o.name:o?.type==='camp'?'Rest at '+o.name:o===dojo?'Practise parries':charms.includes(o)?'Take '+o.name:springs.includes(o)?'Rest at spring':
     game.cleared.includes(shrines.indexOf(o))&&!game.quiet?'Rematch':'Ring bell';
   const near=!e&&o;
   byId('tip').textContent=near?(touchMode?'Use':'E')+'　·　'+label:'';
-  byId('notice').textContent=near?'':game.time<expiry?note:'';
+  byId('notice').textContent=game.time<expiry?note:'';
 }
 function tick(now){
   let dt=last?clamp((now-last)/1000,0,.1):0;last=now;
+  if(mode==='vista'||mode==='field'&&returnTo==='vista'){
+    if(mode==='vista')game.life.elapsed+=dt;
+    sound.air(game.hero.x,game.hero.z,true,game);
+    if(mode==='vista')vista(ctx,game,byId('still').checked);
+  }else if(mode==='field')sound.air(game.hero.x,game.hero.z,game.listening,game);
   if(mode==='run'||mode==='title'){
     clock+=dt;
-    if(clock>drop){
-      if(game.listening&&abs(game.hero.z+40)<10)sound.cue('bamboo',rand(-4,4));
-      sound.cue('drop',rand(-1,1));drop=clock+rand(1.7,5.4);
-    }
     if(mode==='run'){
       advance(now);
       let p=game.hero,e=game.foes[0],f=1-Math.exp(-dt*11);
@@ -267,7 +302,7 @@ function tick(now){
       if(wasCinema!==!!game.finisher)layout();
       if(game.listening!==wasListening){wasListening=game.listening;layout(true)}
       byId('listen').hidden=game.phase!=='road';
-      sound.air(p.x,p.z,game.listening);
+      sound.air(p.x,p.z,game.listening,game);
       if(game.phase==='dead'||game.phase==='ending'){
         mode=game.phase==='ending'?'won':'dead';layout();
       }else if(!game.finisher)updateHud();
@@ -279,6 +314,7 @@ function tick(now){
 fit();layout();
 requestAnimationFrame(()=>requestAnimationFrame(()=>{
   landscape();ready=true;byId('begin').disabled=byId('quiet').disabled=false;
-  byId('status').textContent='Headphones recommended';
+  byId('train').disabled=byId('garden').disabled=byId('continue').disabled=false;
+  byId('status').textContent='Headphones recommended　·　V opens the sound mixer in game';
   tick(performance.now());
 }));

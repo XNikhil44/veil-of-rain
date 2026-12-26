@@ -1,0 +1,81 @@
+"use strict";
+const fs=require('fs'),{createCanvas,ImageData}=require('@napi-rs/canvas'),assert=require("node:assert/strict")
+const html=fs.readFileSync(process.argv[2] || 'Veil-of-Rain.html','utf8');
+const nodes={},listeners={},state={},scene=createCanvas(704,396);
+for(const m of html.matchAll(/ id="([^"]+)"/g)){
+  assert.ok(!nodes[m[1]], 'Duplicate ID '+m[1]);
+  nodes[m[1]]={options:Array.from({length:9},()=>({})), setAttribute(){},selectedIndex:0,style:{},firstElementChild:{style:{}},src:"data:audio/mpeg",play:async()=>{},pause(){},click(){this.onclick()}};
+}
+scene.setPointerCapture=()=>{};
+state['veil.bells.valley']=JSON.stringify({quiet:false,cleared:[0]});
+nodes.scene=scene;nodes.mapview=createCanvas(500,620);nodes.charms.append=()=>{};nodes.charms.replaceChildren=()=>{};
+const param={setValueAtTime(){},setTargetAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}};
+class AudioContext {
+  currentTime=0;sampleRate=48000;
+  createGain(){return {connect(t){return t},gain:param,ratio:{},threshold:{},frequency:param,pan:param,Q:param,start(){},stop(){}}}
+  createBuffer(){return {getChannelData(){return new Float32Array(22050)}}}
+  resume(){return Promise.resolve()}suspend(){}
+}
+for(let n of ['BufferSource','Oscillator','BiquadFilter','MediaElementSource','StereoPanner','DynamicsCompressor'])AudioContext.prototype['create'+n]=AudioContext.prototype.createGain;
+let next;
+Object.assign(global,{listeners,confirm:()=>true,AudioContext,ImageData,location:{protocol:'file:'},document:{createElement:()=>({append(){},setAttribute(){}}),getElementById:k=>nodes[k],querySelectorAll:()=>[],addEventListener(){}},HTMLElement:class{},innerWidth:1366,innerHeight:768,matchMedia:()=>({matches:false}),localStorage:{getItem:k=>state[k],setItem:(k,v)=>state[k]=v},requestAnimationFrame:fn=>next=fn,addEventListener:(k,f)=>listeners[k]=f,assert,nodes,scene,fs});
+const code=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n')
+new Function('nextFrame',code+`
+nextFrame();nextFrame();let now=performance.now();
+function play(n=1){for(let i=0;i<n;i++)nextFrame(now+=80)}
+function key(code){listeners.keydown({code,timeStamp:now,preventDefault(){}})}
+function up(code){listeners.keyup({code,timeStamp:now})}
+assert.ok(ready);assert.ok(!game.assist);assert.deepEqual(slots.journey.cleared,[0]);
+nodes.train.click();play();assert.ok(game.practice);key('KeyE');play();assert.equal(mode,'title');
+nodes.garden.click();play();assert.equal(mode,'vista');
+for(let i=0;i<4;i++){
+  nodes.valley.click();assert.equal(mode,'field');
+  nodes.vista.selectedIndex=i;nodes.vista.onchange();
+  nodes.weather.selectedIndex=i+1;nodes.weather.onchange();
+  nodes.mixrain.value=32;nodes.mixrain.oninput();assert.equal(sound.mix.rain,.32);
+  nodes.view.click();play(2);
+}
+key('KeyP');assert.equal(mode,'photo');nodes.exitlens.click();nodes.listen.click();play();
+assert.equal(mode,'title');assert.equal(slots.peaceful,null);
+nodes.begin.click();play();assert.equal(game.stage,1);
+const mouse=button=>({pointerType:'mouse',pointerId:5,button,timeStamp:now});
+key('KeyK');scene.onpointerdown(mouse(0));scene.onpointerup(mouse(0));
+assert.ok(movement().hold);scene.onpointerdown(mouse(2));up('KeyK');
+assert.ok(movement().hold);scene.onpointercancel(mouse(2));assert.ok(!movement().hold);
+key('KeyI');assert.equal(mode,'pack');nodes.journal.click();assert.equal(mode,'field');
+nodes.styleTab.click();nodes.stance.click();assert.equal(game.life.stance,1);nodes.back.click();
+function useAt(o){game.hero.x=o.x;game.hero.z=o.z;game.action('use');}
+useAt(camps[0]);play();key('Escape');nodes.home.click();
+nodes.quiet.click();play();assert.ok(game.quiet);assert.equal(game.stage,0);
+for(let i=0;i<5;i++){
+ useAt(sites[i]);for(const j of verses[i])useAt(stones[i*3+j]);
+ useAt(shrines[i]);assert.equal(game.stage,i+1);play();
+}
+assert.equal(mode,'won');nodes.resume.click();useAt(camps[0]);
+assert.equal(mode,'field');nodes.stay.click();nodes.back.click();
+assert.equal(read('peaceful',{}).life.camps.length,4);
+assert.deepEqual(read('journey',{}).cleared,[0]);assert.equal(read('journey',{}).life.stance,1);
+key('Escape');nodes.home.click();nodes.continue.click();play();assert.ok(game.quiet);
+assert.equal(game.life.choice,'stay');
+for(const [x,z] of [[41,7],[41,-70],[-41,-70],[-41,7],...sites.map(o=>[o.x,o.z])]){
+ game.hero.x=x;game.hero.z=z;cam.x=x;cam.z=z-2.3;play();
+}
+innerWidth=390;innerHeight=844;listeners.resize();play();
+key('KeyR');play();assert.ok(game.listening);key('KeyR');play();
+key('Escape');nodes.home.click();nodes.begin.click();
+for(let i=1;i<5;i++){
+ useAt(shrines[i]);assert.ok(game.foes.length);
+ Object.assign(game.foes[0],{hp:1,x:game.hero.x+1.8,z:game.hero.z});
+ game.action('hit');for(let n=0;n<320;n++)game.step(STEP);
+ play();
+}
+assert.equal(mode,'won');nodes.resume.click();useAt(camps[0]);nodes.free.click();nodes.back.click();
+key('KeyV');nodes.styleTab.click();nodes.rush.click();play();assert.equal(game.life.trial,'rush');
+key('Escape');nodes.home.click();nodes.begin.click();
+assert.equal(game.life.choice,'free');assert.equal(game.life.trial,'');
+key('KeyV');nodes.styleTab.click();nodes.plus.click();play();
+assert.equal(game.life.cycle,1);assert.equal(game.stage,0);assert.equal(game.life.choice,'');
+assert.equal(read('previousJourney',{}).cleared.length,5);assert.equal(read('peaceful',{}).cleared.length,5);
+console.log("PASS NG+, both endings and trial isolation");
+console.log("PASS offline scripts with simulated DOM and audio, native canvas, four vistas, training, guard, inventory, settings, peaceful ending, portrait and independent saves");
+`)(t=>next(t))

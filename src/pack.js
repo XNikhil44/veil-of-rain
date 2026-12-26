@@ -1,5 +1,5 @@
 // Map positions use the same coordinates as collision and navigation.
-const mapX=x=>250+x*8.8,mapY=z=>310+(z+31.5)*7.16;
+const mapX=x=>250+x*5.71,mapY=z=>310+(z+31.5)*7.16;
 function drawPack(){
   const cv=byId('mapview'),g=cv.getContext('2d'),p=game.hero,goal=game.target();
   g.fillStyle='#132e35';g.fillRect(0,0,500,620);
@@ -23,7 +23,7 @@ function drawPack(){
     }
   }
   g.textAlign='center';g.textBaseline='middle';
-  for(let o of points){
+  for(let o of [...points,...sites,...camps]){
     if(o===dojo&&game.quiet)continue;
     let x=mapX(o.x),y=mapY(o.z);
     let bell=shrines.indexOf(o),taken=game.cleared.includes(bell)||game.owned.includes(charms.indexOf(o));
@@ -31,7 +31,10 @@ function drawPack(){
       g.beginPath();g.arc(x,y,18,0,tau);g.strokeStyle='#ffe6b1';g.lineWidth=2;g.stroke();
     }
     g.fillStyle=taken?'#8cb5a7':bell>=0?'#ffce86':'#93f2ea';
-    if(taken){
+    if(o.type){
+      g.font='bold 21px Georgia';g.fillStyle=o.type==='camp'?'#f8aa79':'#d0affc';
+      g.fillText(o.type==='camp'?'▣':'△',x,y);
+    }else if(taken){
       g.beginPath();g.moveTo(x-7,y);g.lineTo(x-2,y+6);g.lineTo(x+9,y-6);
       g.lineWidth=3;g.strokeStyle=g.fillStyle;g.stroke();
     }else if(charms.includes(o)){
@@ -46,13 +49,17 @@ function drawPack(){
       g.strokeText(o.name,x,y+27);g.fillText(o.name,x,y+27);g.lineWidth=1;
     }
   }
+  if(game.quiet)for(const o of stones)if(!game.life.solved.includes(o.i)){
+    g.fillStyle=goal===o?'#ffea94':'#96cfd5';
+    const r=goal===o?5:3;g.fillRect(mapX(o.x)-r,mapY(o.z)-r,2*r,2*r);
+  }
   g.fillStyle='#fff';g.strokeStyle='#c34331';g.lineWidth=4;
   g.beginPath();g.arc(mapX(p.x),mapY(p.z),7,0,tau);g.fill();g.stroke();
   byId('maplabel').textContent=goal?.name||'All bells awake';
   byId('mapinfo').textContent=(goal?Math.ceil(dist(p,goal))+' m away. ':'')+
     'Select a symbol to guide your compass. Select it again to clear the route.';
   byId('bagtea').textContent=game.quiet?'Peaceful walk · '+game.stage+'/5 bells':
-    'Healing tea  × '+game.tea+' / 3    ·    Q restores 46 health';
+    'Healing tea  × '+game.tea+' / 3    ·    Tea restores '+(game.cleared.includes(2)?56:46)+' health';
   const list=byId('charms');list.replaceChildren();
   charms.forEach((c,i)=>{
     const b=document.createElement('button'),d=document.createElement('span');
@@ -74,7 +81,8 @@ byId('mapview').onclick=e=>{
   if(game.arena)return;
   const r=e.currentTarget.getBoundingClientRect();
   const x=(e.clientX-r.left)*500/r.width,y=(e.clientY-r.top)*620/r.height;
-  const o=points.find(p=>!(p===dojo&&game.quiet)&&hypot(mapX(p.x)-x,mapY(p.z)-y)<22);
+  const o=[...points,...sites,...camps,...(game.quiet?stones.filter(o=>!game.life.solved.includes(o.i)):[])].filter(p=>!(p===dojo&&game.quiet)&&hypot(mapX(p.x)-x,mapY(p.z)-y)<20)
+    .sort((a,b)=>hypot(mapX(a.x)-x,mapY(a.z)-y)-hypot(mapX(b.x)-x,mapY(b.z)-y))[0];
   if(o){game.waypoint=game.waypoint===o?null:o;drawPack()}
 };
 byId('bag').onclick=byId('closepack').onclick=openPack;

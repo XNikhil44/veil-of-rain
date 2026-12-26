@@ -27,6 +27,11 @@ function paint(ctx,game,cam,t,dt,still=false){
     frame.z.set(atlas.z.subarray(i,i+w),y*w);
   }
   for(let z of arches)if(abs(cam.x)<w/P/2+4&&cam.z-z<h/(S*P*2)&&z-cam.z<h/(S*P*2)+8&&!(abs(hero.x)<4&&hero.z<z+.02&&hero.z>z-7.9))gate(z);
+  const env=skyAt(game);
+  windMeshes(game,t,cam,w,h,env,still);
+  livingModels(game,still?0:t,cam,w,h);
+  const r=game.life;
+  Object.assign(hero,{robe:robes[r.outfit],weapon:r.weapon,stance:r.stance,sheathe:r.sheathe,stealth:r.stealth,running:r.run,resting:r.rest,windCloth:still?0:env.wind});
   for(let p of [...foes,hero]){
     const y=height(p.z)+.081;
     cone(p.x,y,p.z,.55,.55,.002,0x192532,14,.73);
@@ -45,6 +50,7 @@ function paint(ctx,game,cam,t,dt,still=false){
         if(frame.z[j*w+i]>sz+1.54)frame.z[j*w+i]=-200;
     actor(p,t,p===hero&&game.listening,game.contact);
   }
+  reflections(game,cam,still?0:t);
   ctx.putImageData(frame.im,0,0);
   const at=(x,y,z)=>project([x,y,z]);
   function glow(x,y,r,c,k){
@@ -61,7 +67,7 @@ function paint(ctx,game,cam,t,dt,still=false){
     let [u,v]=at(x,y,z);
     if(u<-85||u>w+85||v<-85||v>h+85)continue;
     if(frame.z[round(v)*w+round(u)]>z*C+y*S+1)continue;
-    let k=still?.94:.93+sin(t*6+z)*.046+cos(t*11+x)*.021;
+    let k=(still?.94:.93+sin(t*6+z)*.046+cos(t*11+x)*.021)*(1-.44*env.daylight);
     glow(u,v,s*77,'#ff6222',.31*k);glow(u,v,s*32,'#ff7e22',.76*k);
     glow(u,v,s*13,'#fff7a6',k);
     glow(u,v+y*C*P,s*46,'#ff9434',.21);
@@ -160,32 +166,7 @@ function paint(ctx,game,cam,t,dt,still=false){
       ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();
     }else{ctx.fillStyle=p.color;ctx.fillRect(x,y,2,2)}
   }
-  // Low mist, rain rings, falling maple leaves and fireflies.
-  let mist=ctx.createLinearGradient(0,0,0,h);
-  mist.addColorStop(0,'#9ec9ce69');mist.addColorStop(.48,'#85b3cf08');mist.addColorStop(1,'#06102055');
-  ctx.fillStyle=mist;ctx.fillRect(0,0,w,h);
-  for(let [x,y,z] of waterSpots){
-    if(abs(x-cam.x)>17||abs(z-cam.z)>19)continue;
-    let [u,v]=at(x,y,z),q=(t*.85+abs(x*3+z))%1;
-    if(u>0&&u<w&&q<.34&&abs(frame.z[round(v)*w+round(u)]-z*C)<.12)ellipse(u,v,q*15,'#acdbe74d');
-  }
-  for(let i=0;i<55;i++){
-    let x=(.5+.49*sin(i*43.52+t*.086))*w,y=h*(.5+.49*sin(i*7.48+t*.13));
-    if(i%3===0){
-      glow(x,y,11,'#a7ffb6',.43);ctx.fillStyle='#f3ffbb';ctx.fillRect(x,y,1.6,1.6);
-    }else if(!still){
-      ctx.fillStyle=i%2?'#ff7338':'#c63722';
-      ctx.fillRect((x-t*13%w+w)%w,(i*187+t*26)%h,3,1.7);
-    }
-  }
-  if(!still){
-    ctx.beginPath();ctx.lineWidth=.65;
-    for(let i=0;i<420;i++){
-      let x=(i*233.657-t*52%w+w)%w,y=(i*74.923+t*(226+i%7*16))%h;
-      ctx.moveTo(x,y);ctx.lineTo(x-1.7,y+6+i%7);
-    }
-    ctx.strokeStyle='#a4e3ff4d';ctx.stroke();
-  }
+  weatherPaint(ctx,game,t,still,env,at,glow,ellipse,w,h);
   let shade=ctx.createRadialGradient(w*.5,h*.46,h*.22,w*.5,h*.46,h*.99);
   shade.addColorStop(0,'#03102100');shade.addColorStop(1,'#020814c7');
   ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
