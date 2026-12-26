@@ -75,3 +75,41 @@ input[type=checkbox]{width:16px}
  .kicker svg{height:26px;width:26px}#goal{top:2vh}
  #tip,#notice{max-width:46vw;font-size:15px}
 }
+
+.stamina,#bossbar{background:#101621;border:1px solid #efe0bc6e;margin:0 0 8px}
+#energy{background:#82d8bd;height:4px}
+#bossbar{width:clamp(190px,25vw,390px);padding:2px;margin:7px auto 2px}
+#bosslife{height:6px;background:linear-gradient(90deg,#bf392d,#ffd293)}
+#distance{display:block;color:#f9edda}
+#tools button{letter-spacing:.1em;font-size:10px}
+#mapview{position:static;display:block;width:100%;height:auto;cursor:crosshair;image-rendering:auto;margin:.8em 0}
+.packbody{width:min(830px,95vw);padding:clamp(16px,3vh,36px);background:#0a1922f7;display:grid;gap:5%;grid-template-columns:46% 49%;border:1px solid #d7b16f70;align-items:center}
+#legend,#bagtea,.gear p,#charms button{font:14px/1.45 Arial,sans-serif;letter-spacing:.01em}
+#legend{font-size:12px;color:#cbd9d6}#bagtea{padding:10px 0 18px;border-top:1px solid #ddd2a349;color:#ecd2a0}
+.gear p{margin-bottom:14px}.gear h2{font-size:32px}
+#charms{margin-top:11px}
+#charms button{display:block;width:100%;padding:6px 5px;text-align:left;border-bottom:1px solid #ffffff19}
+#charms span{display:block;font-size:12px;color:#b7c8cc}
+#charms button:disabled{opacity:.55;cursor:default}
+#charms button[aria-pressed=true]{color:var(--gold);background:#82633238}
+#pack{align-items:safe center}
+@media(max-width:890px){
+ #mute{display:none}#tools{gap:4px}#tools button{font-size:9px;padding:7px}
+ .skills{font-size:9px;letter-spacing:0;gap:6px}#goal{max-width:48%}
+ #actions button{width:56px;height:56px;font-size:14px}
+}
+@media(max-width:640px){
+ .packbody{display:flex;flex-direction:column;align-items:stretch;gap:18px}
+ #mapview{max-height:45vh;width:auto;max-width:100%;margin:10px auto}
+ .mapbox{text-align:center}.gear h2{font-size:25px}
+ #health{width:37vw}#goal{max-width:76%;top:12vh}
+ #roll{display:none}#tools button{font-size:8px;padding:6px}
+ #legend{font-size:11px}
+}
+@media(max-height:660px){
+ nav button{padding-block:.22em;font-size:18px}.foot{display:none}
+ .cover p{margin-bottom:1em}#place{font-size:18px}
+ #health{top:3vh}#goal{top:2.5vh}#count,#distance{font-size:9px}
+ #actions button{width:49px;height:49px;font-size:12px}
+ #tip,#notice{bottom:6%;font-size:13px}
+}

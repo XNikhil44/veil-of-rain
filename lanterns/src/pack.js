@@ -1,0 +1,80 @@
+// Map positions use the same coordinates as collision and navigation.
+const mapX=x=>250+x*8.8,mapY=z=>310+(z+31.5)*7.16;
+function drawPack(){
+  const cv=byId('mapview'),g=cv.getContext('2d'),p=game.hero,goal=game.target();
+  g.fillStyle='#132e35';g.fillRect(0,0,500,620);
+  g.fillStyle='#25483f';
+  for(let [x,z] of woods){
+    g.beginPath();g.arc(mapX(x),mapY(z),24,0,tau);g.fill();
+  }
+  g.fillStyle='#3a5252';
+  for(let x of fords)g.fillRect(mapX(x)-6,0,12,620);
+  for(let z of [2,-20,-32,-47,-60])g.fillRect(0,mapY(z)-2,500,4);
+  for(let b of bridges){
+    g.fillStyle='#246076';g.fillRect(0,mapY(b)-28,500,56);
+    for(let j=0;j<7;j++){
+      g.strokeStyle='#3c7885';g.beginPath();
+      for(let i=0;i<501;i+=5)g.lineTo(i,mapY(b)+sin(i/24+j)*2+(j-3)*7);
+      g.stroke();
+    }
+    for(let x of fords){
+      g.fillStyle='#aa6646';g.fillRect(mapX(x)-9,mapY(b)-30,18,60);
+      g.fillStyle='#d2a97a';for(let l=-3;l<=3;l++)g.fillRect(mapX(x)-9,mapY(b)+l*8,18,1);
+    }
+  }
+  g.textAlign='center';g.textBaseline='middle';
+  for(let o of points){
+    if(o===dojo&&game.quiet)continue;
+    let x=mapX(o.x),y=mapY(o.z);
+    let bell=shrines.indexOf(o),taken=game.cleared.includes(bell)||game.owned.includes(charms.indexOf(o));
+    if(goal===o){
+      g.beginPath();g.arc(x,y,18,0,tau);g.strokeStyle='#ffe6b1';g.lineWidth=2;g.stroke();
+    }
+    g.fillStyle=taken?'#8cb5a7':bell>=0?'#ffce86':'#93f2ea';
+    if(taken){
+      g.beginPath();g.moveTo(x-7,y);g.lineTo(x-2,y+6);g.lineTo(x+9,y-6);
+      g.lineWidth=3;g.strokeStyle=g.fillStyle;g.stroke();
+    }else if(charms.includes(o)){
+      g.beginPath();g.moveTo(x,y-12);
+      for(const [u,v] of [[3,-3],[10,0],[3,3],[0,12],[-3,3],[-10,0],[-3,-3]])g.lineTo(x+u,y+v);
+      g.fill();
+    }else{
+      g.font='bold 26px Georgia';g.fillText(bell>=0?'◆':o===dojo?'†':'○',x,y);
+    }
+    if(bell>=0){
+      g.font='bold 16px Georgia';g.lineWidth=4;g.strokeStyle='#112d36';g.fillStyle='#fff2d3';
+      g.strokeText(o.name,x,y+27);g.fillText(o.name,x,y+27);g.lineWidth=1;
+    }
+  }
+  g.fillStyle='#fff';g.strokeStyle='#c34331';g.lineWidth=4;
+  g.beginPath();g.arc(mapX(p.x),mapY(p.z),7,0,tau);g.fill();g.stroke();
+  byId('maplabel').textContent=goal?.name||'All bells awake';
+  byId('mapinfo').textContent=(goal?Math.ceil(dist(p,goal))+' m away. ':'')+
+    'Select a symbol to guide your compass. Select it again to clear the route.';
+  byId('bagtea').textContent=game.quiet?'Peaceful walk · '+game.stage+'/5 bells':
+    'Healing tea  × '+game.tea+' / 3    ·    Q restores 46 health';
+  const list=byId('charms');list.replaceChildren();
+  charms.forEach((c,i)=>{
+    const b=document.createElement('button'),d=document.createElement('span');
+    const active=i===game.equipped,owned=game.owned.includes(i);
+    b.disabled=!owned||!!game.arena;
+    b.setAttribute('aria-pressed',String(active));
+    b.textContent=(active?'◆  ':'◇  ')+c.name+(active?'  ·  Equipped':'');
+    d.textContent=owned?c.text:'Find this charm in the valley';
+    b.append(d);list.append(b);
+    b.onclick=()=>{game.equip(active?-1:i);drawPack()};
+  });
+}
+function openPack(){
+  if(mode==='pack'){mode='run';layout();return}
+  if(mode!=='run'||game.listening)return;
+  mode='pack';layout();drawPack();
+}
+byId('mapview').onclick=e=>{
+  if(game.arena)return;
+  const r=e.currentTarget.getBoundingClientRect();
+  const x=(e.clientX-r.left)*500/r.width,y=(e.clientY-r.top)*620/r.height;
+  const o=points.find(p=>!(p===dojo&&game.quiet)&&hypot(mapX(p.x)-x,mapY(p.z)-y)<22);
+  if(o){game.waypoint=game.waypoint===o?null:o;drawPack()}
+};
+byId('bag').onclick=byId('closepack').onclick=openPack;

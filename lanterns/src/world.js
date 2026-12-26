@@ -2,14 +2,6 @@
 const {sin,cos,PI,hypot,abs,min,max,floor,round,atan2}=Math;
 const tau=2*PI, clamp=(v,a=0,b=1)=>max(a,min(v,b));
 const S=.573576, C=.819152, P=32;
-const shrines=[
-  {z:-16,name:'Cedar Hollow',line:'Under the eaves, a single drop holds the forest.'},
-  {z:-41,name:'Mirror Ford',line:'The river carries both shores in its sleep.'},
-  {z:-67,name:'The Last Bell',line:'Three bells fall quiet. The rain goes on.'}
-];
-const bridges=[-29,-54];
-const crossing=z=>bridges.find(b=>abs(z-b)<=4);
-const height=z=>{let b=crossing(z);return b ? .64*(1-((z-b)/4)**2) : 0};
 let seed=23;
 function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 const rand=(a,b)=>a+(b-a)*rnd(), pick=a=>a[floor(rnd()*a.length)];
@@ -25,7 +17,7 @@ function surface(w,h,x,y) {
   let im=new ImageData(w,h);
   return {w,h,x,y,im,data:new Uint32Array(im.data.buffer),z:new Float32Array(w*h).fill(-200)};
 }
-const atlas=surface(P*40,P*65,P*20,P*52);
+const atlas=surface(P*86,P*70,P*43,P*54);
 let target=atlas,grain=0;
 function project([x,y,z]){
   return [x*P+target.x,(z*S-y*C)*P+target.y,z*C+y*S];
@@ -89,7 +81,7 @@ function lantern(x,z,y=0,s=1,post=true){
   box(x,y+.52*s,z,.72*s,.06*s,.72*s,ink);
   cone(x,y+.58*s,z,.5*s,.09*s,.22*s,0x384350,4,1,0,0,PI/4);
   cone(x,y+.8*s,z,.105*s,0,.17*s,gold);
-  if(target===atlas)lamps.push([x,y+.27*s,z,s]);
+  if(target===atlas)lamps.push([x+atlas.x/P-43,y+.27*s,z,s]);
 }
 function gate(z){
   for(let j of [-1,1]){
@@ -119,7 +111,8 @@ function gate(z){
   box(0,3.76,z+.17,.49,.52,.05,ink);
   cone(0,3.88,z+.22,.12,.03,.22,gold,5);
 }
-function bell(z){
+function bell(z,offset){
+  atlas.x+=offset*P;
   for(let j of [-1,1]){
     box(j*.88,0,z,.31,2.37,.36,0x9d3525);
     box(j*.88,0,z,.47,.32,.5,ink);
@@ -133,8 +126,10 @@ function bell(z){
   cone(0,1.75,z,.35,.13,.19,gold,12);
   for(let y of [.95,1.07,1.52])cone(0,y,z,y<1.2?.52:.41,y<1.2?.52:.41,.058,gold,12);
   box(0,.38,z,.065,.6,.065,0xffb069);
+  atlas.x-=offset*P;
 }
-function bridge(z){
+function bridge(z,offset){
+  atlas.x+=offset*P;
   for(let i=0;i<32;i++){
     let t=z-3.875+.25*i,y=height(t);
     box(0,y-.15,t,3.95,.16,.24,pick([0x824941,0x654345,0x915041]));
@@ -144,6 +139,7 @@ function bridge(z){
       if(i%16===0||i===31)lantern(j*1.89,t,y+.88,.65,false);
     }
   }
+  atlas.x-=offset*P;
 }
 function grass(x,z,y,k,s,plume){
   for(let i=0;i<5;i++){
@@ -179,50 +175,71 @@ function tree(x,z,r,red){
     }
   }
 }
+
+// Ground and buildings are baked at startup. The trees leave clear arenas
+// around the bell courts. The two rivers each have three crossings.
 function landscape(){
-  grain=.13;
-  for(let i=0;i<atlas.z.length;i++){
-    let x=(i%atlas.w-atlas.x)/P,z=(floor(i/atlas.w)-atlas.y)/P/S;
-    let d=abs(x)+.65*sin(2*z+x)+.43*sin(4*x-z);
-    const wet=crossing(z)||d>6.9&&d<11;
-    let k=wet?0x275566:d<2.3?0x3f555e:0x245048;
-    k=shade(k,.78+.23*sin(x+z*.6)+.15*sin(3*z-1.5*x)+.17*rnd());
-    if(wet){
-      k=mix(k,0x57999c,.07+.06*sin(z*16+sin(x*2)));
-      if(rnd()<.004)waterSpots.push([x,0,z]);
+  grain=.12;
+  for(let j=0;j<atlas.h;j++){
+    const z=(j-atlas.y)/P/S,wet=crossing(z);
+    for(let u=0;u<atlas.w;u++){
+      const x=(u-atlas.x)/P,i=j*atlas.w+u;
+      const trail=abs(x-round(x/18)*18)<2.28;
+      const k=.84+.12*sin(2*x-z)+.14*sin(3*z-x*.8)+.17*rnd();
+      let c=trail?0x425765:z< -56?0x354861:x< -7?0x2a514c:0x284946;
+      if(wet){
+        c=mix(0x275566,0x57999c,.07+.06*sin(z*16+sin(x*2)));
+        if(rnd()<.003)waterSpots.push([x,0,z]);
+      }
+      atlas.data[i]=packed(shade(c,k*clamp(1.13-.08*(abs(x)-24),.44,1)));
+      atlas.z[i]=z*C-.04;
     }
-    atlas.data[i]=packed(k);atlas.z[i]=z*C-.04;
   }
-  for(let i=0;i<13500;i++){
-    let x=rand(-15,15),z=rand(-87,18),r=rand(.06,.48);
-    if(crossing(z)||abs(x)>7&&abs(x)<11){
-      if(rnd()<.32)box(x,0,z,r,.01,.026,pick([0x50818c,0x4e9da0,0x286575]));
+  for(let i=0;i<21300;i++){
+    let x=rand(-32,32),z=rand(-84,18),r=rand(.06,.49);
+    if(crossing(z)){
+      if(rnd()<.48)box(x,0,z,r,.01,.026,pick([0x50818c,0x4e9da0,0x286575]));
       continue;
     }
-    if(abs(x)>2.35) {
-      if(rnd()<.084) rock(x,0,z,abs(x)>5?r*2:r,pick([0x34505c,0x466067,0x203645]));
-      grass(x,z,0,pick([0x4a8064,0x386655,0x537a54,0x28584e]),r*1.4,abs(x)>3&&rnd()<.115);
+    if(abs(x-round(x/18)*18)<2.34||shrines.some(b=>abs(x-b.x)<5&&z>b.z&&z<b.z+10))continue;
+    const edge=abs(x)>24||z< -70||z>8;
+    if(rnd()<.05)rock(x,0,z,edge?r*2:r*.56,pick([0x354d63,0x506474,0x273543]));
+    grass(x,z,0,pick([0x407561,0x386655,0x537a54,0x28584e]),r*1.37,rnd()<.13);
+  }
+  for(let x of fords){
+    for(let z=-76;z<12;z+=.62){
+      if(crossing(z))continue;
+      for(let j=-2;j<=2;j++){
+        let u=x+j*.88+sin(1.7*z)*.19+rand(-.08,.08);
+        if(abs(j)===2&&rnd()<.36)continue;
+        let k=pick([0x496274,0x547082,0x405869,0x395567,0x526472]);
+        box(u,.004,z,rand(.68,.91),rand(.02,.065),rand(.52,.61),k);
+        if(rnd()<.45)box(u,.073,z,rand(.08,.56),.006,.027,0x83a3ac);
+      }
+    }
+    for(let z of bridges)bridge(z,x);
+    for(let z of [6,-.65,-9,-18.8,-21,-31,-39,-47,-58,-65]){
+      for(let s of [-1,1])lantern(x+3.12*s,z,0,.88);
     }
   }
-  for(let z=-86;z<17;z+=.62){
-    if(crossing(z))continue;
-    for(let j=-2;j<=2;j++){
-      let x=j*.88+sin(1.7*z)*.19+rand(-.08,.08);
-      if(abs(j)===2&&rnd()<.36)continue;
-      let k=pick([0x496274,0x547082,0x405869,0x395567,0x526472]);
-      box(x,.004,z,rand(.68,.91),rand(.02,.065),rand(.52,.61),k);
-      if(rnd()<.45)box(x,.073,z,rand(.08,.56),.006,.027,0x83a3ac);
+  for(let z of [2,-20,-32,-47,-60]){
+    for(let x=-24;x<=24;x+=.72){
+      if(abs(x-round(x/18)*18)<2.1)continue;
+      box(x,.01,z+sin(x*.6)*.26,.65,.053,rand(.74,1.3),pick([0x425963,0x596870,0x39505e]));
     }
   }
-  for(let z=-88;z<22;z+=1.45){
-    for(let j of [-1,1]){
-      tree(rand(12,18)*j,z,rand(1.3,3.1),false);
-      if(!crossing(z)&&rnd()<.5)tree(j*rand(8.8,10.5),z,rand(1.25,2.2),false);
-    }
+  for(let side of [-1,1]){
+    for(let z=-85;z<18;z+=1.3)tree(rand(27,34)*side,z,rand(1.6,3.5),false);
+    for(let x=-28;x<28;x+=1.5)tree(x,side===1?rand(22,25):rand(-77,-73),side===1?rand(1.2,2.2):rand(1.6,3),false);
   }
-  // Bamboo stands on the far bank, with jointed canes and paired leaves.
-  for(let j of [-1,1])for(let i=0;i<48;i++){
-    let x=j*rand(5.9,8.2),z=rand(-49,-35),lean=rand(-.11,.11);
+  for(let [x,z] of woods)tree(x,z,rand(1.1,1.52),true);
+  for(let [x,z] of trees)for(let i=0;i<210;i++){
+    let u=x+rand(-6.5,6.5),v=z+rand(-5,5);
+    if(crossing(v))continue;
+    tri([u,.1,v],[u+rand(.06,.19),.1,v],[u+.035,.11,v+.12],pick([0x963337,0xf04e29,0xec8c39,0xb73234]));
+  }
+  for(let i=0;i<85;i++){
+    let x=pick([-12,10,24])+rand(-1,1),z=rand(-47,-32),lean=rand(-.11,.11);
     for(let l=0;l<9;l++){
       let u=x+lean*l,y=l*.68;
       cone(u,y,z,.073,.071,.68,0x4b7958,6,1,lean);
@@ -231,29 +248,28 @@ function landscape(){
         tri([u,y,z],[u+.28*f,y+.31,z],[u+rand(.42,.93)*f,y+.32,z+.27],0x4b9056);
     }
   }
-  seed=161;
-  for(let j of [-1,1]){
-    for(let z of [-77,-61,-46,-35,-20,-8,5,14]){
-      tree(j*rand(6.65,7.6),z+rand(-1,1),rand(1.15,1.7),true);
-    }
-    for(let z of [6,-.65,-8.2,-13,-21,-24,-34,-39,-45,-50,-58.7,-64,-72]){
-      lantern(j*(2.75+rand(.1,.73)),z);
-    }
+  for(let {x,z} of springs){
+    cone(x,0,z,1.44,1.44,.11,0x4aa8a3,20,.78);
+    for(let j=0;j<13;j++)rock(x+1.55*cos(j*.48),0,z+1.22*sin(j*.48),.38,0x465764);
+    lantern(x-1.75,z-.6,0,.75);
   }
-  for(let [x,z] of trees){
-    for(let i=0;i<380;i++){
-      let u=x+rand(-6.5,6.5),v=z+rand(-5,5);
-      if(crossing(v))continue;
-      tri([u,.11,v],[u+rand(.06,.19),.11,v],[u+.035,.115,v+.12],pick([0x963337,0xf04e29,0xec8c39,0xb73234]));
+  for(let {x,z} of shrines){
+    bell(z,x);
+    for(let j=0;j<3;j++)for(let i of [-1,1]){
+      let u=x+i*4.6,v=z+1.6+j*3;
+      box(u,0,v,.54,.14,.54,0x566979);
+      cone(u,.14,v,.22,.08,.44,0x475368);
     }
   }
-  arches.push(-3.5,-36,-60,-74);
-  for(let s of shrines)bell(s.z);
-  bridges.forEach(bridge);
-  for(let i=0;i<atlas.z.length;i++){
-    const x=abs(i%atlas.w-atlas.x)/P, v=atlas.data[i];
-    let k=clamp(.98-.055*x+.085*sin(i%atlas.w*.02+floor(i/atlas.w)*.07),.48,1);
-    atlas.data[i]=packed(col((v&255)*k,(v>>8&255)*k,(v>>16&255)*k+5));
+  for(let [x,z] of [[-22,-71],[17,-71],[24,-13],[-25,-45]]){
+    for(let j=0;j<4;j++){
+      let y=j*1.95,r=3.6-j*.39;
+      box(x,y,z,r,1.62,r,0x562831);
+      for(let i of [-1,0,1])box(x+i*r*.32,y+.5,z+r*.51,.39,.72,.06,0xffb258);
+      cone(x,y+1.58,z,r*1.36,r*.49,.85,0x394656,4,1,0,0,PI/4);
+    }
+    cone(x,8.2,z,.19,.02,1.75,gold);
   }
+  arches.push(-3.5,-33,-59);
   grain=0;
 }

@@ -1,152 +1,268 @@
-// Fixed-step simulation. Rendering, sound playback and storage are subscribers.
-function journey(quiet=false,stage=0,emit=()=>{}){
-  const start=stage?shrines[stage-1].z+1.7:3.25;
-  const hero={x:0,z:start,angle:PI,hp:100,walk:0,moving:false,swing:0,
-    combo:0,chain:0,cool:0,hurt:0,dash:0,rest:0,guard:0,guardWait:0,inv:0};
-  const state={hero,quiet,stage,foes:[],phase:'road',time:0,kills:0,parries:0,
-    listening:false,clear:0};
-  function foe(x,z,hp,kind,delay){
-    return {x,z,hp,maxHp:hp,angle:0,kind,wait:delay,wind:0,stun:0,walk:0,
-      moving:false,hurt:0,swing:0,pulse:false,turn:0};
+// Simulation time is independent of display refresh. Buttons are edge-triggered.
+// Advance to each input timestamp before applying it, even between render frames.
+const STEP=1/120, PARRY=.15, BUFFER=.125;
+const attacks={
+  quick:{wind:.48,recovery:.33,reach:2.58,damage:14,arc:1.45},
+  cut:{wind:.71,recovery:.57,reach:2.82,damage:23,arc:1.63},
+  rush:{wind:.83,recovery:.75,reach:3.2,damage:25,arc:.95},
+  sweep:{wind:.91,recovery:.69,reach:3.46,damage:25,arc:PI},
+  heavy:{wind:1.13,recovery:.83,reach:3.14,damage:36,arc:1.32},
+  quake:{wind:1.04,recovery:.96,reach:3.8,damage:29,arc:PI}
+};
+const facing=(p,q)=>atan2(q.x-p.x,q.z-p.z);
+function clampWorld(p,arena){
+  const x=p.x,z=p.z;
+  p.x=clamp(x,bounds.left,bounds.right);p.z=clamp(z,bounds.north,bounds.south);
+  if(arena){
+    p.x=clamp(p.x,arena.x-5.25,arena.x+5.25);
+    p.z=clamp(p.z,arena.z+.98,arena.z+9.65);
+    return;
   }
-  function ring(){
-    if(state.phase!=='road')return;
-    const z=shrines[state.stage].z;
-    if(hypot(hero.x,hero.z-z)>3.15)return;
-    emit('bell',0,z);
-    if(quiet){complete();return}
-    state.phase='fight';
-    state.foes=[
-      [foe(2.8,z+3.7,86,'shade',1.2)],
-      [foe(-3,z+3.9,79,'shade',1),foe(3,z+4,72,'reed',2.35)],
-      [foe(2.35,z+5.4,364,'warden',1.4)]
-    ][state.stage];
+  for(let b of bridges){
+    if(abs(p.z-b)>=4.03)continue;
+    let center=round(x/18)*18;
+    if(abs(x-center)>1.54&&abs(p.prevZ-b)>=4.03)p.z=b+Math.sign(p.prevZ-b)*4.04;
+    else p.x=clamp(x,center-1.54,center+1.54);
   }
-  function complete(){
-    state.stage++;
-    hero.hp=100;hero.inv=.8;hero.hurt=0;
-    state.phase=state.stage===3?'ending':'road';
-    state.clear=state.stage===3?3:0;
-
-    emit('clear',hero.x,hero.z,state.stage);
-  }
-  function constrain(p){
-    const back=state.phase==='fight'?shrines[state.stage].z+8.6:6.7;
-    const limit=shrines[min(state.stage,2)].z+.82;
-    p.z=clamp(p.z,limit,back);
-    let bound=4.88;
-    for(let b of bridges)bound=min(bound,1.49+max(0,abs(p.z-b)-4)*1.55);
-    p.x=clamp(p.x,-bound,bound);
-    for(const z of [-3.5,-36,-60]){
-      if(abs(p.z-z)<.66&&abs(abs(p.x)-2.25)<.65){
-        p.x=Math.sign(p.x)*(abs(p.x)<2.25?1.6:2.9);
-      }
+  function repel(u,v,r){
+    let d=hypot(p.x-u,p.z-v);
+    if(d<r){
+      let a=atan2(p.x-u,p.z-v);p.x=u+sin(a)*r;p.z=v+cos(a)*r;
     }
   }
-  function move(p,a,v){p.x+=sin(a)*v;p.z+=cos(a)*v;constrain(p)}
-  function step(dt,keys={}){
-    state.time+=dt;
-    if(state.phase==='dead'||state.phase==='won')return;
-    if(state.phase==='ending'){
-      if((state.clear-=dt)<=0)state.phase='won';
-      hero.moving=false;hero.swing=0;
+  for(let b of shrines)repel(b.x,b.z,1.17);
+  for(let [u,v] of woods)repel(u,v,.55);
+  for(let v of [-3.5,-33,-59])for(let u of [-2.25,2.25])repel(u,v,.62);
+}
+function journey(quiet=false,saved=null,emit=()=>{}){
+  const origin=saved?.checkpoint||{x:0,z:3.25};
+  const h={x:origin.x,z:origin.z,angle:PI,hp:100,energy:100,walk:0,moving:false,
+    combo:0,chain:0,swing:0,wind:0,cool:0,guard:0,guardWait:0,rest:0,inv:0,
+    dash:0,hurt:0,delay:0,heal:0,stun:0,riposte:0,clash:0,focus:false};
+  const state={hero:h,quiet,foes:[],phase:'road',time:0,stage:0,parries:saved?.parries||0,
+    listening:false,checkpoint:{...origin},cleared:[...(saved?.cleared||[])],
+    owned:[...(saved?.owned||[])],equipped:saved?.equipped??-1,tea:saved?.tea??3,
+    arena:null,practice:false,freeze:0,contact:null,waypoint:null};
+  state.stage=state.cleared.length;
+  const queue={};
+  function save(){
+    return {quiet,checkpoint:{...state.checkpoint},cleared:[...state.cleared],
+      owned:[...state.owned],equipped:state.equipped,tea:state.tea,parries:state.parries};
+  }
+  function equip(index){
+    if(state.arena)return false;
+    if(index!==-1&&!state.owned.includes(index))return false;
+    state.equipped=index;emit('save',h.x,h.z);return true;
+  }
+  function move(p,a,v){
+    p.prevZ=p.z;p.x+=sin(a)*v;p.z+=cos(a)*v;
+    clampWorld(p,state.arena);
+  }
+  function target(){
+    if(state.arena)return state.arena;
+    if(state.waypoint)return state.waypoint;
+    return closest(h,shrines.filter((b,i)=>!state.cleared.includes(i)));
+  }
+  function nearby(){
+    if(state.phase!=='road')return state.practice?dojo:null;
+    const candidates=points.filter(o=>{
+      if(o===dojo&&quiet)return false;
+      if(charms.includes(o)&&state.owned.includes(charms.indexOf(o)))return false;
+      return dist(h,o)<(shrines.includes(o)?3.1:2.25);
+    });
+    return closest(h,candidates);
+  }
+  function resetAction(){
+    for(let k of ['guard','guardWait','dash','swing','wind','cool','chain','riposte','stun','clash','hurt','heal','inv','rest'])h[k]=0;
+    for(let k of Object.keys(queue))delete queue[k];
+    h.energy=100;state.contact=null;state.freeze=0;
+  }
+  function finish(){
+    const b=state.arena,i=shrines.indexOf(b);
+    const fresh=i>=0&&!state.cleared.includes(i);
+    if(fresh)state.cleared.push(i);
+    state.foes=[];state.phase='road';state.arena=null;state.practice=false;
+    resetAction();h.hp=100;
+    if(i===-1){emit('practiceEnd',h.x,h.z);return}
+    state.stage=state.cleared.length;
+    state.tea=3;state.checkpoint={x:b.x,z:b.z+2};
+    state.waypoint=null;
+    if(fresh&&state.stage===shrines.length)state.phase='ending';
+    emit('clear',b.x,b.z,i);
+  }
+  function use(){
+    if(state.practice){finish();return}
+    const o=nearby();if(!o)return;
+    if(state.waypoint===o)state.waypoint=null;
+    if(charms.includes(o)){
+      let i=charms.indexOf(o);
+      state.owned.push(i);
+      if(state.equipped===-1)state.equipped=i;
+      emit('found',o.x,o.z,i);return;
+    }
+    if(springs.includes(o)){
+      h.hp=100;state.tea=3;state.checkpoint={x:o.x,z:o.z+2};
+      emit('spring',o.x,o.z);return;
+    }
+    if(quiet&&state.cleared.includes(shrines.indexOf(o))){emit('bell',o.x,o.z);return}
+    state.practice=o===dojo;
+    state.arena=state.practice?{x:7,z:-5,name:'Training',boss:'Practice spirit',
+      kind:'practice',color:0x548b98,hp:100,moves:['cut','cut','heavy']}:o;
+    const b=state.arena;
+    emit('bell',h.x,h.z);
+    if(quiet){finish();return}
+    resetAction();state.phase='fight';
+    clampWorld(h,b);
+    const x=b.x+(h.x>b.x?-2.6:2.6),z=b.z+(h.z>b.z+4.9?2.2:6);
+    let e={x,z,hp:b.hp,maxHp:b.hp,kind:b.kind,color:b.color,angle:0,
+      turn:0,walk:0,moving:false,wait:.82,wind:0,stun:0,hurt:0,swing:0,clash:0};
+    e.angle=facing(e,h);h.angle=facing(h,e);state.foes=[e];
+    emit('engage',x,z);
+  }
+  function cost(n){h.energy=max(0,h.energy-n);h.delay=.43}
+  function defend(e){
+    // Freeze both hilts on the same 3D contact for a brief impact accent.
+    const c={x:(e.x+h.x)/2,y:1.31,z:(e.z+h.z)/2};
+    state.contact=c;state.freeze=.046;
+    e.clash=h.clash=.095;e.stun=.82;e.swing=0;e.wait=.99;
+    h.guard=0;h.guardWait=0;h.inv=.24;h.riposte=.78;h.cool=0;
+    h.angle=facing(h,e);e.angle=facing(e,h);
+    h.energy=min(100,h.energy+26);
+    if(state.equipped===4)h.hp=min(100,h.hp+10);
+    state.parries++;emit('parry',c.x,c.z,c);
+  }
+  function impact(e){
+    const a=attacks[e.move];
+    e.wait=a.recovery;e.swing=.21;
+    emit('slash',e.x,e.z);
+    if(dist(h,e)>a.reach||cos(facing(e,h)-e.angle)<cos(a.arc)||h.inv>0)return;
+    if(h.guard>0&&e.move!=='quake'){defend(e);return}
+    h.hp=max(0,h.hp-(state.practice?0:a.damage));
+    h.hurt=.26;h.inv=.31;h.stun=.14;h.swing=h.wind=h.chain=h.heal=h.riposte=0;
+    move(h,facing(e,h),.42);state.freeze=.028;
+    emit('wound',h.x,h.z);
+    if(!h.hp)state.phase='dead';
+  }
+  function enemy(e,dt){
+    e.moving=false;
+    for(let k of ['wait','stun','swing','hurt','clash'])e[k]=max(0,e[k]-dt);
+    if(e.stun||e.swing)return;
+    if(e.wind){
+      if(e.move==='rush'&&e.wind<.2&&dist(e,h)>1.72)move(e,e.angle,14*dt);
+      if(e.wind>.29)e.angle=facing(e,h);
+      e.wind=max(0,e.wind-dt);
+      if(!e.wind)impact(e);
       return;
     }
-    if(state.phase==='road'&&keys.listen){
-      state.listening=!state.listening;
-      hero.moving=false;hero.dash=hero.swing=hero.guard=0;
-    }
-    if(state.listening){
-      if(!keys.x&&!keys.z&&!keys.dodge&&!keys.hit&&!keys.use)return;
-      state.listening=false;
-    }
-    for(let k of ['swing','cool','chain','hurt','dash','rest','guard','guardWait','inv'])
-      hero[k]=max(0,hero[k]-dt);
-    if(keys.use)ring();
-    if(state.phase==='ending')return;
-    const dx=keys.x||0,dz=keys.z||0,m=hypot(dx,dz),dir=m?atan2(dx,dz):hero.angle;
-    if(keys.dodge&&!hero.rest&&!hero.guard){
-      hero.dash=.23;hero.rest=.86;hero.inv=.32;hero.angle=dir;hero.swing=0;
-      emit('dash',hero.x,hero.z);
-    }
-    if(keys.guard&&!quiet&&!hero.guardWait&&!hero.dash){
-      hero.guard=.29;hero.guardWait=.81;hero.swing=0;
-      emit('guard',hero.x,hero.z);
-    }
-    const distance=e=>hypot(hero.x-e.x,hero.z-e.z);
-    hero.moving=m>0&&!hero.dash;
-    if(hero.dash)move(hero,hero.angle,dt*11.4);
-    else if(m){
-      if(!hero.swing)hero.angle=dir;
-      move(hero,dir,dt*(hero.guard?1.9:hero.swing?2.4:4.52)*min(1,m));
-      let last=floor(hero.walk/PI);
-      hero.walk+=dt*11.4;
-      if(last!==floor(hero.walk/PI))emit(crossing(hero.z)?'wood':'foot',hero.x,hero.z);
-    }
-    if(keys.hit&&!quiet&&!hero.dash&&!hero.guard&&!hero.cool){
-      let near=state.foes.slice().sort((a,b)=>distance(a)-distance(b))[0];
-      if(near&&distance(near)<3.7)hero.angle=atan2(near.x-hero.x,near.z-hero.z);
-      hero.combo=hero.chain?(hero.combo%3)+1:1;
-      hero.swing=.26;hero.cool=hero.combo===3?.59:.36;hero.chain=.94;
-      emit('slash',hero.x,hero.z);
-      for(let e of state.foes){
-        const dot=sin(hero.angle)*(e.x-hero.x)+cos(hero.angle)*(e.z-hero.z);
-        if(distance(e)>2.55||(dot<-.1&&hero.combo!==3))continue;
-        e.hp-=(hero.combo===3?33:19)*(e.kind==='warden' && e.wind ? .45 : 1);
-        e.hurt=.13;
-        if(!e.wind&&e.kind!=='warden')move(e,hero.angle,.12);
-        emit('cut',e.x,e.z);
-      }
-    }
-    if(state.phase!=='fight')return;
-    state.foes=state.foes.filter(e=>{
-      if(e.hp>0)return true;
-      state.kills++;emit('release',e.x,e.z);return false;
-    });
-    if(!state.foes.length){complete();return}
-    for(let e of state.foes){
-      const boss=e.kind==='warden',fast=e.kind==='reed'||(boss&&e.hp<132);
-      e.moving=false;
-      for(let k of ['stun','wait','hurt','swing'])e[k]=max(0,e[k]-dt);
-      if(e.stun)continue;
-      if(e.wind>0){
-        e.wind=max(0,e.wind-dt);
-        if(e.wind)continue;
-        e.swing=.26;e.wait=fast?.83:1.24;
-        const front=sin(e.angle)*(hero.x-e.x)+cos(e.angle)*(hero.z-e.z);
-        emit('slash',e.x,e.z);
-        if(distance(e)>e.reach||(!e.pulse&&front<0)||hero.inv)continue;
-        if(hero.guard){
-          e.stun=1.66;e.hp-=24;hero.guardWait=0;hero.inv=.4;
-          hero.hp=min(100,hero.hp+10);state.parries++;
-          emit('parry',e.x,e.z);
-        }else{
-          hero.hp=max(0,hero.hp-(boss?33:19));
-          hero.hurt=.33;hero.inv=.72;hero.chain=0;
-          move(hero,atan2(hero.x-e.x,hero.z-e.z),.63);
-          emit('wound',hero.x,hero.z);
-          if(!hero.hp){state.phase='dead';return}
-        }
-      }else if(!e.swing){
-        e.angle=atan2(hero.x-e.x,hero.z-e.z);
-        if(distance(e)<(boss?2.6:2.05)&&!e.wait){
-          e.turn++;e.pulse=boss&&e.turn%2===0;
-          e.reach=e.pulse?3.8:boss?3:2.4;
-          e.duration=e.pulse?1.08:fast?.59:.89;
-          e.wind=e.duration;
-          emit('warn',e.x,e.z);
-        }else if(distance(e)>(boss?2.15:1.65)){
-          move(e,e.angle,dt*(fast?3.3:2.18));
-          e.moving=true;e.walk+=dt*8;
-        }
-      }
-      for(let p of [hero,...state.foes]){
-        if(e===p)continue;
-        let d=hypot(e.x-p.x,e.z-p.z);
-        if(d<.9)move(e,atan2(e.x-p.x,e.z-p.z),.9-d);
-      }
+    const enraged=e.hp<e.maxHp*.5&&!state.practice;
+    const seq=state.arena.moves;
+    const moveName=seq[e.turn%seq.length],d=dist(h,e),a=attacks[moveName];
+    e.angle=facing(e,h);
+    const reach=moveName==='rush'?5:a.reach-.36;
+    if(!e.wait&&d<=reach){
+      e.turn++;e.move=moveName;e.reach=a.reach;e.arc=a.arc;
+      e.wind=e.duration=a.wind*(enraged?.88:1);
+      emit('warn',e.x,e.z,moveName);
+    }else if(d>1.78){
+      move(e,e.angle,(enraged?3.9:3.03)*dt);e.walk+=dt*10;e.moving=true;
+    }else if(e.wait>.32&&e.kind==='fox'){
+      move(e,e.angle+PI/2,dt*2.3);e.walk+=dt*9;e.moving=true;
     }
   }
-  return Object.assign(state,{step});
+  function strike(e){
+    h.swing=.21;emit('slash',h.x,h.z);
+    if(!e||dist(h,e)>(h.focus?3.64:2.62)||cos(facing(h,e)-h.angle)<-.1)return;
+    const damage=h.focus?68+(state.equipped===2?30:0):h.combo===3?32:19;
+    if(!state.practice)e.hp-=damage;
+    e.hurt=.105;state.freeze=h.focus?.049:.022;
+    emit(h.focus?'riposte':'cut',e.x,e.z);
+    if(e.hp<=0){emit('release',e.x,e.z);finish()}
+  }
+  // A defence can interrupt a slash. Parry is never buffered or auto-repeated.
+  function action(key,input={}){
+    if(!['fight','road'].includes(state.phase))return;
+    if(key==='listen'){
+      if(!state.arena){
+        state.listening=!state.listening;h.moving=false;resetAction();
+      }
+      return;
+    }
+    state.listening=false;
+    if(key==='use'){use();return}
+    if(quiet&&key!=='dodge')return;
+    const e=state.foes[0];
+    if(key==='guard'){
+      if(h.guardWait||h.dash||h.stun||h.clash||h.heal)return;
+      h.guard=PARRY+(state.equipped===1?.035:0);h.guardWait=.47;
+      h.swing=h.wind=0;delete queue.hit;delete queue.dodge;
+      if(e)h.angle=facing(h,e);
+      emit('guard',h.x,h.z);return;
+    }
+    if(key==='heal'){
+      if(!state.tea||h.hp>=100||h.heal||h.stun||h.dash||h.guard||h.wind)return;
+      h.heal=.52;emit('drink',h.x,h.z);return;
+    }
+    if(key==='hit'||key==='dodge'){queue[key]=BUFFER;consume(input)}
+  }
+  function consume(input){
+    if(h.stun||h.clash||h.dash||h.guard||h.heal||state.freeze)return;
+    const toll=state.equipped===0?16:26;
+    if(queue.dodge&&!h.rest&&(!state.arena||h.energy>=toll)){
+      delete queue.dodge;delete queue.hit;
+      if(state.arena)cost(toll);
+      h.angle=input.x||input.z?atan2(input.x||0,input.z||0):h.angle;
+      h.dash=.205;h.rest=.46;h.inv=.218;h.swing=h.wind=0;
+      emit('dash',h.x,h.z);return;
+    }
+    if(!queue.hit||h.cool||h.wind||h.energy<12)return;
+    delete queue.hit;
+    let e=state.foes[0];
+    if(e)h.angle=facing(h,e);
+    else if(input.x||input.z)h.angle=atan2(input.x||0,input.z||0);
+    h.focus=h.riposte>0;h.riposte=0;
+    h.combo=h.chain?h.combo%3+1:1;h.chain=.69;
+    h.wind=h.windTime=h.focus?.051:h.combo===3?.094:.064;
+    h.swing=0;h.cool=h.focus?.39:h.combo===3?.405:.265;
+    if(state.arena&&!h.focus)cost(12);
+  }
+  function step(dt,keys={}){
+    if(!['fight','road'].includes(state.phase))return;
+    for(let key of ['listen','use','guard','dodge','hit','heal'])if(keys[key])action(key,keys);
+    if(state.phase==='ending')return;
+    state.time+=dt;
+    if(state.freeze>0){state.freeze=max(0,state.freeze-dt);return}
+    let x=keys.x||0,z=keys.z||0,m=hypot(x,z),e=state.foes[0];
+    if(state.listening&&!m)return;
+    state.listening=false;
+    if(h.heal&&h.heal<=dt){
+      h.hp=min(100,h.hp+46);state.tea--;emit('healed',h.x,h.z);
+    }
+    for(let k of ['swing','chain','cool','hurt','dash','rest','guardWait','inv','delay','stun','riposte','heal','clash'])
+      h[k]=max(0,h[k]-dt);
+    if(!h.delay)h.energy=min(100,h.energy+dt*(state.equipped===3?54:36));
+    if(h.wind){
+      h.wind=max(0,h.wind-dt);
+      if(e&&dist(h,e)>1.75)move(h,h.angle,dt*(h.focus?9:4));
+      if(!h.wind){strike(e);if(e&&!state.arena)return}
+    }
+    consume(keys);
+    for(let key in queue)if((queue[key]-=dt)<=0)delete queue[key];
+    h.moving=m>.04&&!h.dash&&!h.stun&&!h.clash;
+    if(h.dash)move(h,h.angle,dt*(6+11*sin(PI*h.dash/.205)));
+    else if(h.moving){
+      const dir=atan2(x,z);
+      if(!h.swing&&!h.guard&&!h.wind)h.angle=e?facing(h,e):dir;
+      move(h,dir,dt*(h.heal?1.4:h.wind||h.swing?2.8:5.4)*min(1,m));
+      let prev=floor(h.walk/PI);h.walk+=dt*12;
+      if(prev!==floor(h.walk/PI))emit(crossing(h.z)?'wood':'foot',h.x,h.z);
+    }
+    // Evaluate at impact time. The tolerance is at most one physics step.
+    h.guard=max(0,h.guard-dt);
+    if(e){
+      enemy(e,dt);
+      if(dist(h,e)<1.15&&!h.dash&&!e.clash)move(e,facing(h,e),1.15-dist(h,e));
+    }
+    if(state.waypoint&&dist(h,state.waypoint)<1.1)state.waypoint=null;
+  }
+  return Object.assign(state,{step,action,save,equip,nearby,target});
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={journey,shrines};
