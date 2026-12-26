@@ -27,7 +27,11 @@ function key(code){listeners.keydown({code,timeStamp:now,preventDefault(){}})}
 function up(code){listeners.keyup({code,timeStamp:now})}
 assert.ok(ready);assert.ok(!game.assist);assert.deepEqual(slots.journey.cleared,[0]);
 nodes.train.click();play();assert.ok(game.practice);key('KeyE');play();assert.equal(mode,'title');
-nodes.garden.click();play();assert.equal(mode,'vista');
+nodes.garden.click();play();
+key('KeyV');nodes.zoom.selectedIndex=1;nodes.zoom.onchange();nodes.stash.click();
+nodes.zoom.selectedIndex=2;nodes.zoom.onchange();nodes.recall.click();assert.equal(game.life.zoom,1);
+nodes.timer.click();sessionEnd=Date.now()-1;play();assert.equal(read('focusWins',0),1);
+nodes.wall.click();assert.ok(!hud);nodes.unhide.click();assert.ok(hud);assert.equal(mode,'vista');
 for(let i=0;i<4;i++){
   nodes.valley.click();assert.equal(mode,'field');
   nodes.vista.selectedIndex=i;nodes.vista.onchange();
@@ -45,10 +49,13 @@ assert.ok(movement().hold);scene.onpointercancel(mouse(2));assert.ok(!movement()
 key('KeyI');assert.equal(mode,'pack');nodes.journal.click();assert.equal(mode,'field');
 nodes.styleTab.click();nodes.stance.click();assert.equal(game.life.stance,1);nodes.back.click();
 function useAt(o){game.hero.x=o.x;game.hero.z=o.z;game.action('use');}
-useAt(camps[0]);play();key('Escape');nodes.home.click();
+useAt(camps[0]);play();key('KeyV');nodes.denTab.click();
+nodes.foxname.value='Hoshi';nodes.foxname.onchange();nodes.bed.selectedIndex=2;nodes.bed.onchange();nodes.pet.click();play();
+assert.equal(game.life.name,'Hoshi');assert.equal(game.life.decor[4],2);
+key('KeyB');play(2);assert.ok(game.life.sense);up('KeyB');play();assert.ok(!game.life.sense);key('Escape');nodes.home.click();
 nodes.quiet.click();play();assert.ok(game.quiet);assert.equal(game.stage,0);
 for(let i=0;i<5;i++){
- useAt(sites[i]);for(const j of verses[i])useAt(stones[i*3+j]);
+ useAt(sites[i]);for(const j of [[2,0,1],[0,1,2],[0,1,1,2,2,2],[2,1,0,1],[1,0,2],[0,1,2,2],[0,2,1],[0,1,2,1],[1,2,0]][i])useAt(stones[i*3+j]);
  useAt(shrines[i]);assert.equal(game.stage,i+1);play();
 }
 assert.equal(mode,'won');nodes.resume.click();useAt(camps[0]);

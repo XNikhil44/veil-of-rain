@@ -49,7 +49,7 @@ function drawPack(){
       g.strokeText(o.name,x,y+27);g.fillText(o.name,x,y+27);g.lineWidth=1;
     }
   }
-  if(game.quiet)for(const o of stones)if(!game.life.solved.includes(o.i)){
+  for(const o of stones)if((game.quiet||o.i>=5)&&!game.life.solved.includes(o.i)){
     g.fillStyle=goal===o?'#ffea94':'#96cfd5';
     const r=goal===o?5:3;g.fillRect(mapX(o.x)-r,mapY(o.z)-r,2*r,2*r);
   }
@@ -81,7 +81,7 @@ byId('mapview').onclick=e=>{
   if(game.arena)return;
   const r=e.currentTarget.getBoundingClientRect();
   const x=(e.clientX-r.left)*500/r.width,y=(e.clientY-r.top)*620/r.height;
-  const o=[...points,...sites,...camps,...(game.quiet?stones.filter(o=>!game.life.solved.includes(o.i)):[])].filter(p=>!(p===dojo&&game.quiet)&&hypot(mapX(p.x)-x,mapY(p.z)-y)<20)
+  const o=[...points,...sites,...camps,...stones.filter(o=>(game.quiet||o.i>=5)&&!game.life.solved.includes(o.i))].filter(p=>!(p===dojo&&game.quiet)&&hypot(mapX(p.x)-x,mapY(p.z)-y)<20)
     .sort((a,b)=>hypot(mapX(a.x)-x,mapY(a.z)-y)-hypot(mapX(b.x)-x,mapY(b.z)-y))[0];
   if(o){game.waypoint=game.waypoint===o?null:o;drawPack()}
 };

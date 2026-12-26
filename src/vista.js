@@ -1,7 +1,7 @@
 // Cache one fixed 3D meditation camera at a time. The reflected scene has
 // its own depth buffer. The traveller, weather and ripples remain animated.
 const vista=(()=>{
-let W,H,ctx,real,ref,cache,key='',hero,env,water
+let zoom=1,W,H,ctx,real,ref,cache,key='',hero,env,water
 const deck=z=>.64*(1-clamp(z/4,-1,1)**2)
 let geo=[],lights=[],which=0
 function build(id){
@@ -139,7 +139,7 @@ function draw(t){
  const lookY=g?1.77:b?1.91:f?1.43:1.47
  const dist=g?zcam+2.3:b?6.77:f?zcam+2:zcam+3
  const angle=Math.atan2(fx-xcam,dist),tilt=Math.atan2(ycam-lookY,dist)
- const ca=cos(angle),sa=sin(angle),ct=cos(tilt),st=sin(tilt),lens=(g?456:b?468:f?431:502)*H/640
+ const ca=cos(angle),sa=sin(angle),ct=cos(tilt),st=sin(tilt),lens=(g?456:b?468:f?431:502)*H/640*zoom
  const horizon=H*.5-lens*st/ct
  const pos=(x,y,z)=>{
   const dz=zcam-z,dx=x-xcam,dy=y-ycam
@@ -294,7 +294,7 @@ return (canvas,g,still)=>{
  const old=target,prevCamera=cinematicCamera,treeCount=trees.length,oldSeed=seed
  try{
   ctx=canvas;W=ctx.canvas.width;H=ctx.canvas.height
-  const id=g.life.vista||0,k=id+'_'+W+'_'+H
+  zoom=[1,1.28,.82][g.life.zoom]||1;const id=g.life.vista||0,k=id+'_'+W+'_'+H+'_'+zoom
   if(k!==key){
     real=surface(W,H,0,0);ref=surface(W,H,0,0)
     cache=null;water=new Uint8Array(W*H)

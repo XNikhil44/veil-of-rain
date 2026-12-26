@@ -73,7 +73,7 @@ test('listening and quiet mode support any order, with no encounters',()=>{
   let g=journey(true);g.action('listen');frames(g,60);assert.ok(g.listening);
   frames(g,1,{x:1});assert.ok(!g.listening);
   for(let i of [4,1,2,1,0,3]){
-    const path=vm.runInContext('verses['+i+'].map(j=>stones['+i+'*3+j])',context);
+    const path=solutions[i].map(j=>stones[i*3+j]);
     if(!g.life.solved.includes(i))for(let stone of path){at(g,stone,0);g.action('use')}
     at(g,shrines[i]);g.action('use');assert.equal(g.foes.length,0);
   }
@@ -272,6 +272,7 @@ test('both blade paths enter, clear the back plate and retract on all five guard
 
 const {sites,stones,verses,camps,ruins,skyAt,activeVoice,guardInput}=vm.runInContext(
   '({sites,stones,verses,camps,ruins,skyAt,activeVoice,guardInput})',context);
+const solutions=[[2,0,1],[0,1,2],[0,1,1,2,2,2],[2,1,0,1],[1,0,2],[0,1,2,2],[0,2,1],[0,1,2,1],[1,2,0]];
 const useAt=(g,o)=>{at(g,o,0);g.action('use')};
 function lastHit(g){
   Object.assign(g.foes[0],{x:g.hero.x+1.8,z:g.hero.z,hp:1});
@@ -283,20 +284,20 @@ test('mixed keyboard and pointer releases are independent and reset clears all h
   k.press(8);k.release('keyboard');assert.ok(k.held());
   k.release(8);assert.ok(!k.held());k.press(3);k.reset();assert.ok(!k.held());
 });
-test('a sealed bell points to its keeper and a wrong stone resets only its own sequence',()=>{
+test('a sealed bell points to its keeper without giving the puzzle solution',()=>{
   const g=journey(true);
   for(const b of shrines)useAt(g,b);
   assert.equal(g.stage,0);assert.equal(g.target(),sites[4]);
-  useAt(g,sites[0]);useAt(g,stones[2]);assert.equal(g.target(),stones[0]);
+  useAt(g,sites[0]);useAt(g,stones[2]);assert.equal(g.target(),sites[0]);
   useAt(g,stones[3]);useAt(g,stones[1]);
-  assert.equal(g.life.puzzle[0],0);assert.equal(g.life.puzzle[1],1);
+  assert.equal(g.life.puzzle[0],1);assert.deepEqual([...g.life.tiles[1]],[0,1,1]);
 });
 test('all five sound layers return individually in Peaceful and survive reload',()=>{
   let g=journey(true);
   for(const [i,b] of shrines.entries()){
     assert.equal(activeVoice(g,i),false);useAt(g,sites[i]);
-    for(const j of verses[i]){
-      const stone=stones[i*3+j];assert.equal(g.target(),stone);useAt(g,stone);
+    for(const j of solutions[i]){
+      const stone=stones[i*3+j];assert.notEqual(g.target(),stone);useAt(g,stone);
     }
     assert.equal(g.target(),b);useAt(g,b);assert.equal(g.stage,i+1);
     g=journey(true,g.save());assert.equal(activeVoice(g,i),true);
@@ -341,4 +342,71 @@ test('rush requires five bells, advances across arenas and preserves the story c
   assert.equal(g.phase,'road');assert.equal(g.life.best,1);assert.equal(g.stage,5);
   assert.equal(g.save().checkpoint.x,3);assert.ok(g.trial('flawless'));frames(g,600);
   assert.equal(g.phase,'dead');assert.equal(g.life.damage,1);
+});
+
+test('nine distinct puzzles can be completed and their permanent states reload',()=>{
+  const g=journey(true);
+  for(const [i,path] of solutions.entries()){
+    useAt(g,sites[i]);
+    for(const j of path)useAt(g,stones[3*i+j]);
+    assert.ok(g.life.solved.includes(i),sites[i].name);
+  }
+  assert.equal(journey(true,g.save()).life.solved.length,9);
+});
+test('Echo Sense reveals a weather-specific passage and the same coordinates work muted',()=>{
+  const g=journey(true);
+  const {veils,audible}=vm.runInContext('({veils,audible})',context);
+  const v=veils[0];at(g,v,0);assert.notEqual(g.nearby(),v);
+  g.life.weather=4;frames(g,5,{sense:true});assert.notEqual(g.nearby(),v);
+  g.life.weather=2;frames(g,2,{sense:true});
+  assert.ok(audible(g).some(a=>a.kind==='Whisper'));
+  assert.equal(g.nearby(),v);g.action('use');
+  assert.deepEqual([g.hero.x,g.hero.z],[...v.to]);frames(g,1);assert.ok(!g.life.sense);
+});
+test('a mist dodge and moon deflection have distinct windows',()=>{
+  let g=duel();g.life.stance=2;nearImpact(g,.08);g.action('dodge',{x:1});frames(g,14);
+  assert.ok(g.hero.riposte>.8);
+  g=duel();g.life.stance=3;nearImpact(g,.083);g.action('guard');
+  assert.equal(g.hero.guard,.105);frames(g,14);assert.equal(g.parries,1);
+  assert.ok(g.foes[0].posture>=47);
+  g.action('use');assert.equal(journey(false,g.save()).life.stance,3);
+});
+test('Stone rewards a vulnerable heavy and a missed heavy leaves an opening',()=>{
+  const posture=open=>{
+    const g=duel(),e=g.foes[0];g.life.stance=1;e.x=g.hero.x+1.8;e.z=g.hero.z;e.open=open;
+    g.action('heavy');frames(g,41);return e.posture;
+  };
+  assert.ok(posture(.58)>posture(0)*1.5);
+  const g=duel(),e=g.foes[0];e.z=g.hero.z+6;e.stun=1;
+  g.action('heavy');frames(g,41);assert.ok(g.hero.lock>0);g.action('guard');assert.equal(g.hero.guard,0);
+});
+test('every weapon has its own recovery time and the spear reaches beyond a katana',()=>{
+  const recovery=new Set(),hit=[];
+  for(let i=0;i<5;i++){
+    const g=duel(),e=g.foes[0];g.life.weapon=i;e.x=g.hero.x+3.56;e.z=g.hero.z;e.stun=.3;
+    g.action('hit');recovery.add(g.hero.cool);frames(g,16);hit.push(e.hp<e.maxHp);
+  }
+  assert.equal(recovery.size,5);assert.equal(hit[0],false);assert.equal(hit[3],true);
+});
+test('boss phases signal distinct dangers, ember trails fade and hazards respect no-hit',()=>{
+  for(let i=0;i<5;i++){
+    const g=duel(i),e=g.foes[0];e.hp=e.maxHp*.56;nearImpact(g,2);
+    assert.equal(e.stage,2);if(!i)assert.ok(e.follow);else assert.ok(g.life.zones.length);
+    if(i===1){
+      e.wind=0;e.wait=0;e.plan='cut';e.hp=e.maxHp*.18;e.z=g.hero.z;e.x=g.hero.x+1.8;
+      frames(g,1);assert.equal(g.life.zones.length,0);assert.equal(e.stage,3);
+    }
+  }
+  const g=journey(false,{cleared:[0,1,2,3,4]});g.trial('flawless');
+  g.life.zones.push({x:g.hero.x,z:g.hero.z,life:.005,radius:1});frames(g,1);
+  assert.equal(g.phase,'dead');
+});
+test('fox, berry consumption and home arrangements persist without repeat feeding',()=>{
+  const companion=vm.runInContext('companion',context),g=journey(true);
+  useAt(g,ruins[0]);useAt(g,camps[0]);
+  g.life.name='Hoshi';g.life.decor=[2,1,1,1,1,2];
+  for(const k of ['pet','pet','feed','feed','play','play','sleep'])companion(g,k);
+  assert.ok(g.listening);assert.equal(g.life.bond,3);
+  const r=journey(true,g.save()).life;
+  assert.equal(r.name,'Hoshi');assert.equal(r.bond,3);assert.equal(r.gifts.length,1);assert.equal(r.decor[4],1);
 });

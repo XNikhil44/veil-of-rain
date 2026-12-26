@@ -1,15 +1,17 @@
-# Veil of Rain · Living Rain v0.2
+# Veil of Rain · Echoes of Rain v0.3
 
 The valley has gone quiet. Only the rain is left. Five guardians hold the sounds of the forest, and you can bring them back with a sword or with a little patience.
 
 ![The red bridge meditation scene in Sound Garden](assets/living.jpg)
 
-## Play the browser prototype
+## [Play the browser demo](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+
+Open the link above to play immediately. For an offline copy, follow these steps.
 
 Use **Code → Download ZIP**, extract the folder, and open **index.html** at the repository root. Wait for the forest to load, then pick a mode to enable audio. Headphones help with direction. The game runs locally and needs no account or installation.
 
 - **Sound garden** unlocks all audio layers for a listening session. Press **V** or tap **Valley**. Try Red bridge, Night and Drizzle, then set the seven sliders by ear. You can also choose Maple pond, Bamboo pool or Bell court. This mode never writes campaign progress.
-- **Peaceful walk** starts with the white fox. Follow the compass to a keeper, press **E** for a clue and touch the three stones south of them in the order given. Then return to the marked bell. Each sound has its own seal. You can explore in any order.
+- **Peaceful walk** starts with the white fox. Follow the compass to a keeper, press **E** for a clue and solve the local puzzle. Hold **B** or the touch Echo button to reveal the source of a sound. Use the visual clues if you play muted. Then return to the marked bell. Each sound has its own seal. You can explore in any order.
 - **Journey** takes you to a bell for a duel. After you win, the sound and its combat benefit stay with you. You can rematch a guardian. A keeper also offers an optional echo duel on a second interaction.
 - **Parry practice** puts you in a harmless fight. Tap **K** when the arc turns cyan, then **J** when the blades spark. Press **E** to leave.
 
@@ -29,11 +31,35 @@ The fox follows you, seeks nearby shelter in rain, leads you towards unread lett
 
 After all five bells, keep exploring and return to the camp at **Reed House** near the starting point. Press **E** there to choose an ending. Keeping the hearth lights all four camps. Releasing the bells brings wandering lights to the whole valley. The choice persists in that save.
 
+## A walk with the fox
+
+The first five keepers restore the five voices in Peaceful walk. The remaining four puzzles are optional in either campaign. A solved site blooms and stays restored. Unfinished puzzles restart on reload.
+
+| Place | What to look for |
+| --- | --- |
+| Crimson Forest | Follow each new gust through the ribbons. |
+| Forgotten Village | Each fire switch also flips adjacent hearths. Light all three. |
+| Moonlight Lake | Align the mirrors with the arrows reflected below them. |
+| Black Cathedral | Listen to the keeper and replay the four pitches. The pitch names are also visible. |
+| Snow Mountain | Follow paw prints to the next call. |
+| Bamboo Sanctuary | Turn pipes north. Each turn rotates the next pipe too. |
+| Underground Shrine | Hold Echo to locate the hollow gate. The echo interval narrows as you approach. |
+| Spirit Garden | Bring each lost light back to the centre. |
+| Ashen Battlefield | Put the three memories in order by time of day. |
+
+Try Echo in the western lowlands during rain or on the snowy eastern heights. Listen for a whisper and use the passage while holding Echo. During a duel, the same control highlights a moving rival. The wave shows direction and distance even with sound off.
+
+**Valley → Fox & home** lets you name the fox. Pet it, feed it berries found with letters, play at a lit campfire or sleep until dawn at home. Six bonds reveal three memories. At a lit Reed House, choose a table position, blade display, lantern colour, flowers, fox bed and letter display. These are preset placements.
+
+**Sound Garden → Valley → Focus, camera & saved mixes** includes three mix slots, framing options, 25- and 50-minute sessions, a five-minute break, sleep timers and wallpaper mode. A completed focus or study session unlocks the Jade robe. Press H or Show controls to restore the UI. Keep the tab active for playback. Timers use wall time and check for completion when frames resume.
+
 ## Controls
 
 | Action | Input |
 | --- | --- |
 | Walk or run | WASD or arrows, hold Shift to run outside combat |
+| Hold Echo Sense | B |
+| Heavy attack | T |
 | Sneak or switch stance | C or X |
 | Open Valley settings, Chronicle and trials | V |
 | Freeze a photo and save a PNG | P, then Save PNG |
@@ -54,7 +80,11 @@ Touch devices have a movement pad and action buttons. Landscape orientation give
 
 ## Combat
 
-**Valley → Sword & trials** lets you select Gentle, Wanderer or Relentless between fights. Reed stance deals full damage. Stone deals less damage but builds enemy posture faster. Sneak before a duel for a short opening to counter. Two letters unlock the longer, slower ōdachi. Robes unlock at one, three and five bells.
+**Valley → Blade** lets you select Gentle, Wanderer or Relentless between fights. Press X to cycle stances. Reed moves quickly. Stone takes longer to recover and rewards heavy strikes against vulnerable enemies. Mist extends a perfect dodge counter. Moon rewards a precise 105 ms deflect. A missed heavy briefly locks guard and dodge.
+
+Find two, three, four or five letters to unlock the ōdachi, twin blades, spear and tantō in order. Their strengths are posture pressure, quick combos, spacing and manual counters. Sneaking before an encounter gives an opening, especially in heavy rain. Robes unlock at one, three and five bells.
+
+Repeated swings can draw a guard and a fast reply. Look for a real opening. Ash Ronin chains draws. Lady of Embers leaves fire trails, then trades them for irregular strikes in dim light. Reed Dancer threatens the flanks, Mountain Monk marks the ground and Bell Warden combines echoes with follow-ups. Move out of marked circles before their inner rings reach the edge. [Read the reproducible combat audit](COMBAT.md).
 
 ![A duel at Foxfire Court](assets/crimson.png)
 
@@ -62,9 +92,9 @@ Touch devices have a movement pad and action buttons. Landscape orientation give
 
 **Auto-parry** starts off for new settings. Existing preferences carry over. When you are free to defend and have at least 17 stamina, it catches a blade at impact. It spends 17 stamina and gives a weaker counter. Either kind of deflection puts assistance on a 2.1-second cooldown. You can always attempt a manual deflection when your guard is available. Esc opens the toggle, and the game remembers your choice locally.
 
-**Manual timing** rewards a last-moment tap with a longer counter window, 26 stamina and more pressure on the enemy. The base parry window lasts 150 ms from the press. Parry cancels a normal slash, but cannot cancel a dodge, stun or drink. Missed parries have a 340 ms cooldown measured from the press. A successful parry staggers the enemy and opens a short riposte window. Dodge **red shockwaves**. They cannot be deflected.
+**Manual timing** rewards a last-moment tap with a longer counter window, 26 stamina and more pressure on the enemy. Outside Moon stance the base parry window lasts 150 ms from the press. Parry cancels a normal slash, but cannot cancel a dodge, stun or drink. Missed parries have a 340 ms cooldown measured from the press. A successful parry staggers the enemy and opens a short riposte window. Dodge **red shockwaves**. They cannot be deflected.
 
-A three-hit chain uses 12 stamina per strike. Dodge costs 26 before bonuses and protects for 218 ms. Stamina recovers after a short break. The attack and dodge buffer keeps a tap for up to 125 ms during recovery. Parry is never queued. The combat simulation steps at 120 Hz and advances to the input event timestamp before processing the button. Display refresh rate, rendering cost and hardware still affect responsiveness.
+A normal katana chain costs 12 stamina per strike. A heavy attack costs 24. Dodge costs 26 before bonuses and protects for 218 ms. Stamina recovers after a short break. The attack and dodge buffer keeps a tap for up to 125 ms during recovery. Parry is never queued. The combat simulation steps at 120 Hz and advances to the input event timestamp before processing the button. Display refresh rate, rendering cost and hardware still affect responsiveness.
 
 **Posture** appears as a thin gold bar under each fighter's meters. Blocking protects health but puts pressure on your stance. At full pressure you stagger. Attacking and deflecting build enemy posture. If their posture breaks, close the distance and press J within 2.15 seconds for a vault finisher. Depleting their health triggers a grounded thrust automatically. Victory saves after the camera sequence. Practice spirits cannot be finished.
 
@@ -91,7 +121,7 @@ Press E at a camp to light the fire, refill health and tea and mark a checkpoint
 
 Journey and Peaceful walk have **separate local saves**. Continue opens the last saved mode. When available, the old shared valley checkpoint is copied to the matching empty slot. The original key remains intact. A different browser, profile or local file path may have different storage. Keep the original file if you need its save. There is no cloud sync.
 
-After five Journey victories, open Sword & trials for **Boss Rush** or **No-hit rush**. One wound ends a no-hit attempt. Trials do not replace your checkpoint. **New Game+** asks for confirmation before replacing Journey and keeps letters, charms and weapon progress. It raises enemy health, resets the bells, outfits and ending, and leaves Peaceful walk intact. A pre-cycle backup is stored under `veil.bells.previousJourney` when local storage is available.
+After five Journey victories, open Blade for **Boss Rush** or **No-hit rush**. One wound ends a no-hit attempt. Trials do not replace your checkpoint. **New Game+** asks for confirmation before replacing Journey and keeps letters, charms and weapon progress. It raises enemy health, resets the bells, outfits and ending, and leaves Peaceful walk intact. A pre-cycle backup is stored under `veil.bells.previousJourney` when local storage is available.
 
 ## Prototype scope
 
@@ -122,6 +152,6 @@ The optional integration check uses Node.js 24 and `@napi-rs/canvas`. After buil
 - `src/rig.js` poses the 3D limbs, scarf, hands and blades. `src/render.js` draws the world, contact sparks and weather.
 - `src/cinema.js` stages the two finishing sequences with a moving perspective camera. Reduce motion holds the camera still.
 - `src/app.js` handles input, camera, menus and local storage. `src/pack.js` draws the map.
-- `src/sound.js` mixes positional effects with stereo rain, stream and grove recordings generated with Sound, edited into loops of 30, 20 and 20 seconds.
+- `src/sound.js` mixes positional effects with stereo rain, stream and grove recordings generated with Sound, remixed from the earlier recordings into staggered loops of 76, 61 and 66 seconds.
 
 The valley is a compact, continuous open area with a three-quarter exploration camera and perspective finishers. The game is designed around short duels and quiet stretches between them.

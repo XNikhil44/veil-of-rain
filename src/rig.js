@@ -164,9 +164,10 @@ function actor(p,t,seated=false,contact=null,pose={}){
     blade=norm3(lerp3(blade,aimed,pose.aimWeight));
   }
   const sheathed=pose.cinema||enemy?0:clamp(p.sheathe||0);
-  const long=p.weapon===1&&!pose.cinema?1.27:1;
+  const long=pose.cinema||enemy?1:[1,1.27,.76,1.57,.51][p.weapon]||1;
   if(!pose.cinema&&!enemy&&!p.clash&&!active&&!p.wind&&!ready&&p.stance)
-    blade=dir(-.13,.93,.345);
+    blade=[blade,dir(-.13,.93,.345),dir(-.69,-.31,.65),dir(.18,.42,.89)][p.stance];
+  if(p.art==='heavy'&&p.wind)blade=dir(.15,.98,.14);
   if(sheathed){
     grip=lerp3(grip,torso(-.29,.87,.31),sheathed);
     blade=norm3(lerp3(blade,dir(-.19,-.29,-.945),sheathed));
@@ -175,6 +176,10 @@ function actor(p,t,seated=false,contact=null,pose={}){
   const steel=d=>add3(grip,mul3(blade,d*sc*long));
   for(let j of [-1,1]){
     let shoulder=torso(j*.27,1.24,0),fist=steel(j===1?0:-.17);
+    if(!pose.cinema&&p.weapon===2&&j<0&&!p.clash&&!sheathed){
+      fist=torso(-.41,.99,.57+.22*follow);
+      segment(fist,add3(fist,dir(-.46,.62,.87)),.046,.012,0xd5eeff);
+    }
     if(sheathed)fist=lerp3(fist,torso(.31*j,.69,.18-.18*j*stride),sheathed);
     let elbow=joint(shoulder,fist,dir(j*.76,-1,-.26),.367*sc);
     segment(shoulder,elbow,.123,.114,robe);
@@ -186,6 +191,17 @@ function actor(p,t,seated=false,contact=null,pose={}){
   const up=cross3(transverse,blade);
   if(sheathed<.98)dress('katana',(x,y,z)=>add3(steel(z),add3(mul3(transverse,x*sc),mul3(up,y*sc))),
     metal,pose.stain||0,!!p.wind&&enemy);
+  if(!pose.cinema&&!enemy){
+    if(p.sensing)segment(torso(-.14,1.56,.18),torso(.14,1.56,.18),.033,.033,0x132337);
+    if(p.weapon===3&&sheathed<.98){
+      segment(steel(-.41),steel(1.27),.05,.042,0x824935);
+      segment(steel(1.22),steel(1.61),.108,.002,0xe5f8ff);
+    }
+    if(p.wet>.2&&!sheathed)for(let j=0;j<5;j++){
+      const a=steel(.3+(j*.21+t*.57)%1);
+      segment(a,add3(a,[0,-.053,0]),.022,.01,0xd4ffff);
+    }
+  }
   if(pose.measure){pose.measure.grip=grip;pose.measure.tip=add3(steel(1.525),mul3(up,.08*sc))}
   if(active&&!p.clash&&!pose.cinema){
     const size=spin?3.18:lunge?2.55:2.21;

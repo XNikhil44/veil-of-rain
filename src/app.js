@@ -56,7 +56,7 @@ function fit(){
     cam.z=ratio<1?5.6:-1.45;
   }
 }
-function resetKeys(){guard.reset();keys.clear();pad.x=pad.z=0;byId('pad').firstElementChild.style.transform=''}
+function resetKeys(){game.life.sense=false;guard.reset();keys.clear();pad.x=pad.z=0;byId('pad').firstElementChild.style.transform=''}
 function layout(keepInput=false){
   if(!keepInput)resetKeys();
   wasCinema=!!game.finisher;
@@ -74,6 +74,8 @@ function layout(keepInput=false){
   byId('listen').textContent=game.listening?'Stand':'Listen';
   byId('mute').hidden=game.listening;
   byId('tools').hidden=!['run','vista'].includes(mode)||(!hud&&!touchMode)||wasCinema;
+  byId('unhide').hidden=mode!=='vista'||hud;
+  if(mode==='vista'&&!hud)byId('tools').hidden=true;
   if(mode==='vista'){byId('bag').hidden=byId('mute').hidden=byId('pause').hidden=true;byId('listen').textContent=preview?'Exit':'Stand'}else byId('pause').hidden=false;
   byId('touch').hidden=!touchMode||mode!=='run'||game.listening||wasCinema;
   byId('health').hidden=game.quiet;
@@ -82,7 +84,7 @@ function layout(keepInput=false){
   byId('help').textContent=touchMode?'':game.quiet?'WASD Move　·　E Use　·　R Listen　·　I Map　·　H Hide HUD　·　Esc Pause':
     'WASD Move　·　J Slash　·　K Guard　·　Space Dodge　·　Q Tea　·　E Use　·　R Listen　·　I Map';
   for(let b of document.querySelectorAll('[data-action]'))
-    b.hidden=game.quiet&&['guard','hit','heal','thrust','moon'].includes(b.dataset.action);
+    b.hidden=game.quiet&&['guard','hit','heavy','heal','thrust','moon'].includes(b.dataset.action);
   const end=mode==='won'||mode==='dead';
   byId('options').hidden=end;byId('result').hidden=!end;
   byId('home').hidden=mode==='guide';
@@ -96,7 +98,11 @@ function layout(keepInput=false){
 }
 function message(text,seconds=2.4){note=text;expiry=game.time+seconds}
 function eventCue(type,x,z,n){
-  sound.cue(type,x-game.hero.x);
+  sound.cue(type,x-game.hero.x,n);
+  if(type==='warn'&&game.practice&&!game.parries)message('Tap guard when the arc turns cyan',.61);
+  if(type==='read')message('Rhythm read · Deflect or pierce the guard',1.04);
+  if(type==='phase')message(n+' · Watch the ground',1.65);
+  if(type==='passage'){cam.x=x;cam.z=z-2;game.life.fox.x=x-.9;game.life.fox.z=z}
   if(!game.finisher)burst(type,x,z,typeof n==='object'?n:null);
   if(type==='auto')message('Auto deflect  ·  Counter',.47);
   if(type==='evade')message('Perfect dodge  ·  Counter',.54);
@@ -109,11 +115,11 @@ function eventCue(type,x,z,n){
     message(game.practice?'Tap guard on cyan. E to leave.':'',1.6);
   }
   if(type==='clear'){fit();message(voices[n]+' restored'+(game.quiet?'':' · '+boons[n]),4)}
-  if(type==='story')message(n,7);
+  if(type==='story')message(n,6);
   if(type==='decide')openField(1);
   if(type==='victory'){fit();message(n+' · Victory',4)}
-  if(type==='stance')message(n?'Stone stance · More posture damage':'Reed stance · Full damage');
-  if(type==='challenge')message(n.npc+' · '+n.line+'  E again to duel the echo.',8);
+  if(type==='stance')message(forms[n]+' · '+['Fast footwork','Heavy punishes','Dodge counters','Precise deflections'][n]);
+  if(type==='challenge')message(n.npc+' · '+n.line+(touchMode?'  Use':'  E')+' again to duel the echo.',8);
   if(type==='practiceEnd'){if(trainingOnly){title();return}fit();message('Training complete')}
   if(type==='parry')message('Perfect parry  ·  Strike now',.69);
   if(type==='found')message(charms[n].name+'  ·  '+(game.equipped===n?'Equipped':'Added to pack'));
@@ -123,14 +129,14 @@ function eventCue(type,x,z,n){
 }
 function launch(quiet,saved=null,training=false){
   if(!ready)return;
-  preview=false;trainingOnly=training;vistaOpen=false;note='';expiry=0;sound.start();wasListening=false;game=journey(quiet,saved,eventCue);game.assist=byId('assist').checked;game.blood=!game.quiet&&byId('blood').checked;particles.length=0;
+  stopSession();preview=false;trainingOnly=training;vistaOpen=false;note='';expiry=0;sound.start();wasListening=false;game=journey(quiet,saved,eventCue);game.assist=byId('assist').checked;game.blood=!game.quiet&&byId('blood').checked;particles.length=0;
   hud=true;mode='run';applySettings();
   if(training){game.hero.x=dojo.x;game.hero.z=dojo.z;game.action('use')}
-  else message(quiet?'Follow the compass to a keeper. E to hear the clue.':'Five guardians stole the valley’s sounds. Find a bell.',4);
+  else message(quiet?'Find a keeper by following the compass. Use Echo to listen.':'Five guardians stole the valley’s sounds. Find a bell.',4);
   fit();cam.x=game.hero.x;cam.z=game.hero.z-2.2;layout();
 }
 function title(){
-  preview=false;trainingOnly=false;vistaOpen=false;mode='title';particles.length=0;game=journey();fit();layout();sound.air(0,3,false,game);
+  stopSession();preview=false;trainingOnly=false;vistaOpen=false;mode='title';particles.length=0;game=journey();fit();layout();sound.air(0,3,false,game);
 }
 function toggle(){
   switch(mode){
@@ -158,10 +164,10 @@ byId('resume').onclick=byId('pause').onclick=toggle;
 byId('home').onclick=title;
 byId('listen').onclick=()=>mode==='vista'?leaveView():down('listen',performance.now());
 byId('mute').onclick=()=>{muted=!muted;sync()};
-const map={KeyX:'stance',KeyC:'stealth',KeyW:'up',KeyA:'left',KeyS:'down',KeyD:'right',ArrowUp:'up',ArrowDown:'down',
+const map={KeyT:'heavy',KeyB:'sense',KeyX:'stance',KeyC:'stealth',KeyW:'up',KeyA:'left',KeyS:'down',KeyD:'right',ArrowUp:'up',ArrowDown:'down',
   ArrowLeft:'left',ArrowRight:'right',Space:'dodge',KeyJ:'hit',KeyK:'guard',KeyE:'use',KeyR:'listen',KeyQ:'heal',KeyF:'thrust',KeyL:'moon'};
 function movement(){
-  return {hold:guard.held(),run:keys.has('run')||game.life.running,x:keys.has('right')-keys.has('left')+pad.x,z:keys.has('down')-keys.has('up')+pad.z};
+  return {sense:keys.has('sense'),hold:guard.held(),run:keys.has('run')||game.life.running,x:keys.has('right')-keys.has('left')+pad.x,z:keys.has('down')-keys.has('up')+pad.z};
 }
 // Apply input on arrival. A slow display frame cannot move a late parry
 // backwards across the impact, or silently discard a tap between frames.
@@ -176,19 +182,21 @@ function advance(now){
 function down(key,time,source="keyboard"){
   if(mode!=='run'||game.finisher)return;
   advance(time);
-  if(['up','down','left','right'].includes(key))keys.add(key);
+  if(['sense','up','down','left','right'].includes(key))keys.add(key);
   else {
     if(key==='guard')guard.press(source);
     game.action(key,movement());
   }
 }
 addEventListener('keydown',e=>{
+  if(e.target?.id==='foxname'&&e.code!=='Escape')return;
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   if(!e.repeat&&(e.code==='KeyV'||e.code==='Escape')&&mode==='field'){closeField();return}
   if(!e.repeat&&e.code==='KeyV'&&['run','vista'].includes(mode)){openField();return}
   if(!e.repeat&&mode==='vista'&&['KeyR','Escape'].includes(e.code)){leaveView();return}
   if(!e.repeat&&mode==='photo'&&['KeyP','Escape'].includes(e.code)){exitPhoto();return}
   if(!e.repeat&&e.code==='KeyP'&&['run','vista'].includes(mode)){photo();return}
+  if(mode==='vista'&&e.code==='KeyH'&&!e.repeat){hud=!hud;layout();return}
   if(mode==='run'&&e.code.startsWith('Shift'))keys.add('run');
   if((e.code==='KeyI'||e.code==='Tab')&&['run','pack'].includes(mode)){
     e.preventDefault();if(!e.repeat)openPack();return;
@@ -223,6 +231,7 @@ function releaseGuard(e){
 scene.onpointerup=scene.onpointercancel=releaseGuard;
 for(let b of document.querySelectorAll('[data-action]')){
   b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);down(b.dataset.action,e.timeStamp,e.pointerId)};
+  if(b.dataset.action==='sense')b.onpointerup=b.onpointercancel=()=>keys.delete('sense');
   if(b.dataset.action==='guard')b.onpointerup=b.onpointercancel=releaseGuard;
 }
 const joystick=byId('pad');
@@ -260,7 +269,7 @@ function updateHud(){
     byId(id).style.opacity=b.style.opacity=(cd||p.energy<cost)?.55:1;
   }
   byId('tea').textContent='Tea × '+game.tea;
-  byId('count').textContent=game.life.trial?'RUSH · '+(game.life.round+1)+' / 5':game.practice?'Practice  ·  '+game.parries+' parries':game.stage+' / 5  ·  '+(game.life.stealth?'SNEAK':e?(game.life.stance?'STONE':'REED'):regionAt(p)?.name||'SOUNDS');
+  byId('count').textContent=game.life.trial?'RUSH · '+(game.life.round+1)+' / 5':game.practice?'Practice  ·  '+game.parries+' parries':game.stage+' / 5  ·  '+(game.life.stealth?'SNEAK':e?forms[game.life.stance].toUpperCase()+' · '+e.stage:regionAt(p)?.name||'SOUNDS');
   byId('place').textContent=e?b.boss:b?.name||'Valley at peace';
   byId('bossbar').hidden=!e;
   byId('interact').textContent=game.practice?'Leave':'Use';
@@ -270,7 +279,8 @@ function updateHud(){
     if(e.broken)line=game.practice?'Posture broken':dist(p,e)<3.9?'Strike to finish':'Move closer to finish';
     else if(e.guard)line='Guard  ·  Rainstep';
     else if(e.dash)line='Sidestep  ·  Moon Arc';
-    else if(e.wind)line=e.move==='quake'?'Shockwave  ·  Dodge':e.wind<=PARRY+(game.equipped===1?.035:0)?'Parry now':e.move+'  ·  Watch the arc';
+    else if(e.wind)line=e.move==='quake'?'Shockwave  ·  Dodge':e.wind<=guardWindow(game)?'Parry now':e.move+'  ·  Watch the arc';
+    else if(p.lock)line='Recovering';
     else line=game.practice?'E to leave   ·   No damage':p.riposte?'Counter now':'';
   }else if(b){
     const turn=nextTurn(p,b);
@@ -278,13 +288,19 @@ function updateHud(){
     line=arrow+'  '+Math.ceil(dist(p,b))+' m'+(turn!==b?'   ·   via bridge':'');
   }
   byId('distance').textContent=line;
-  const label=o?.type==='keeper'?(game.life.met.includes(o.i)&&!game.quiet&&!game.life.guardians.includes(o.i)?'Duel '+ward(o).boss:'Speak to '+o.npc):o?.type==='letter'?'Read '+o.name:o?.type==='stone'?o.name:o?.type==='camp'?'Rest at '+o.name:o===dojo?'Practise parries':charms.includes(o)?'Take '+o.name:springs.includes(o)?'Rest at spring':
+  const label=o?.type==='veil'?o.name:o?.type==='keeper'?(game.life.met.includes(o.i)&&!game.quiet&&!game.life.guardians.includes(o.i)?'Duel '+ward(o).boss:'Speak to '+o.npc):o?.type==='letter'?'Read '+o.name:o?.type==='stone'?o.name:o?.type==='camp'?'Rest at '+o.name:o===dojo?'Practise parries':charms.includes(o)?'Take '+o.name:springs.includes(o)?'Rest at spring':
     game.cleared.includes(shrines.indexOf(o))&&!game.quiet?'Rematch':'Ring bell';
   const near=!e&&o;
   byId('tip').textContent=near?(touchMode?'Use':'E')+'　·　'+label:'';
-  byId('notice').textContent=game.time<expiry?note:'';
+  const area=regionAt(p),r=game.life;
+  const clue=area&&!e&&!r.solved.includes(area.i)&&(game.quiet||area.i>=5)&&r.met.includes(area.i);
+  byId('notice').textContent=game.time<expiry?note:clue?tasks[area.i]+'  '+sealHint(game,area.i):
+    !game.stage&&game.time<40&&!o&&!e?(game.quiet?'Find a keeper · '+(touchMode?'Hold Echo':'Hold B')+' to listen':'Follow the compass · Ring a bell'):'';
+  byId('help').textContent=touchMode?'':e?'J Slash   ·   T Heavy   ·   K Guard   ·   Space Dodge   ·   X Stance   ·   Q Tea':
+    'WASD Move   ·   E Use   ·   Hold B Echo   ·   R Listen   ·   V Valley   ·   I Map';
 }
 function tick(now){
+  updateSession();
   let dt=last?clamp((now-last)/1000,0,.1):0;last=now;
   if(mode==='vista'||mode==='field'&&returnTo==='vista'){
     if(mode==='vista')game.life.elapsed+=dt;

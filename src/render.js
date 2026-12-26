@@ -1,7 +1,7 @@
 let frame;
 const particles=[];
 function burst(type,x,z,c){
-  let n={blood:14,clear:76,parry:28,auto:18,block:10,counter:18,break:29,evade:12,moon:16,thrust:10,riposte:22,found:34,cut:16,release:36,wound:14,dash:6}[type]||0;
+  let n={crush:42,awaken:83,heavy:9,blood:14,clear:76,parry:28,auto:18,block:10,counter:18,break:29,evade:12,moon:16,thrust:10,riposte:22,found:34,cut:16,release:36,wound:14,dash:6}[type]||0;
   for(let i=0;i<n;i++){
     const a=rand(0,tau),v=rand(1,5);
     if(type==='blood'){
@@ -30,7 +30,7 @@ function paint(ctx,game,cam,t,dt,still=false){
   const env=skyAt(game);
   windMeshes(game,t,cam,w,h,env,still);
   livingModels(game,still?0:t,cam,w,h);
-  const r=game.life;
+  const r=game.life;hero.sensing=r.sense;hero.wet=env.rain;
   Object.assign(hero,{robe:robes[r.outfit],weapon:r.weapon,stance:r.stance,sheathe:r.sheathe,stealth:r.stealth,running:r.run,resting:r.rest,windCloth:still?0:env.wind});
   for(let p of [...foes,hero]){
     const y=height(p.z)+.081;
@@ -124,7 +124,7 @@ function paint(ctx,game,cam,t,dt,still=false){
     }
     if(p.wind&&p.kind){
       let q=1-p.wind/p.duration,r=p.reach*P,a=PI/2-p.angle;
-      const b=p.arc,ready=p.wind<=(PARRY+(game.equipped===1?.035:0));
+      const b=p.arc,ready=p.wind<=guardWindow(game);
       const tint=p.move==='quake'?'#fd4922':ready?'#98ffff':'#ffac66';
       ellipse(x,y,r,'#f6482c',a-b,a+b,1.5);
       ellipse(x,y,r*q,tint,a-b,a+b,ready?3:1.7);
@@ -167,6 +167,7 @@ function paint(ctx,game,cam,t,dt,still=false){
     }else{ctx.fillStyle=p.color;ctx.fillRect(x,y,2,2)}
   }
   weatherPaint(ctx,game,t,still,env,at,glow,ellipse,w,h);
+  listenPaint(ctx,game,t,still,env,at,glow,ellipse,w,h);
   let shade=ctx.createRadialGradient(w*.5,h*.46,h*.22,w*.5,h*.46,h*.99);
   shade.addColorStop(0,'#03102100');shade.addColorStop(1,'#020814c7');
   ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);

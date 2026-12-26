@@ -2,7 +2,7 @@
 // sounds are synthesized at the moment of contact, with independent levels.
 const sound=(()=>{
   let ac,out,fx,bed,noise,filter,master=.75,rain=.8,effects=.64,mute=false;
-  let weatherGain,sceneGain,output,wet=.7;
+  let silence=0,weatherGain,sceneGain,output,wet=.7;
   const mix={rain:1,wind:.85,water:.8,fire:.8,chimes:.65,wild:.8,thunder:.48};
   const next={};
   const track=document.getElementById('rain');
@@ -51,6 +51,8 @@ const sound=(()=>{
     if(!ac)return;
     const env=g?skyAt(g):{rain:.54,wind:1,night:true},r=g?.life;
     const t=ac.currentTime,free=!g||r.ambient;
+    const hush=t<silence?.045:1;
+    bed.gain.setTargetAtTime(rain*hush,t,.085);
     const has=i=>free||activeVoice(g,i);
     const spring=closest({x,z},springs),camp=closest({x,z},camps);
     const river=min(...bridges.map(b=>abs(z-b))),near=dist({x,z},spring);
@@ -58,7 +60,8 @@ const sound=(()=>{
     const water=free||lake?1:clamp(1-min(river,near)/11);
     const sheltered=dist(camp,{x,z})<3;
     const strength=listening?.95:.66;
-    wet=env.snow?.1:env.rain;
+    wet=(env.snow?.1:env.rain)*(.93+.049*sin(t*.186)+.021*sin(t*.423));
+    if(g&&r.elapsed%77>67.8&&r.elapsed%77<68.05&&!g.arena)silence=t+.83;
     if(direct)track.volume=master*rain*wet*mix.rain;
     else weatherGain.gain.setTargetAtTime(wet*mix.rain,t,.55);
     const amounts=[has(2)?strength*water*mix.water:0,has(0)?strength*mix.wind*
@@ -143,12 +146,31 @@ const sound=(()=>{
     tone.connect(env).connect(p).connect(output);
     src.start(now);src.stop(now+span+.03);
   }
-  function cue(type,x=0){
+  function cue(type,x=0,info){
     if(!ac||mute)return;
     let pan=clamp(x/6,-.9,.9);
     const tap=(f,k,d)=>voice(f,f*.35,k,d,pan,0,true);
     switch(type){
-      case 'hearth':case 'foundPage':case 'victory':tap(623,.084,.36);voice(408,407,.055,1.5,pan);break;
+      case 'echo':{
+        const level=.075/(1+info.d*.14);
+        if(info.kind==='Whisper')voice(2200,645,.085,.77,pan,0,true);
+        else if(info.kind==='Paw')voice(510,279,.052,.41,pan);
+        else if(info.kind==='Wind')voice(1240,460,.083,.59,pan,0,true);
+        else for(let i=0;i<3;i++)voice(730,689,level/(1+i),.18,pan,i*(.05+.021*info.d));
+        break;
+      }
+      case 'read':case 'engage':voice(135,71,.12,.34,pan,0,true);voice(89,61,.042,.32,pan);break;
+      case 'snowStep':voice(2540,520,.12,.22,pan,0,true);break;
+      case 'mud':voice(430,100,.19,.21,pan,0,true);voice(374,677,.033,.083,pan,.08);break;
+      case 'heavy':voice(790,98,.15,.35,pan,0,true);break;
+      case 'crush':tap(360,.31,.24);break;
+      case 'phase':silence=ac.currentTime+.65;tap(154,.19,.75);break;
+      case 'pitch':case 'choir':{
+        const notes=type==='pitch'?[info]:verses[3];
+        notes.forEach((idx,k)=>{const f=[300,460,710][idx];voice(f,f*.997,.073,.83,pan,k*.61);voice(f*2.17,f*2.16,.018,.41,pan,k*.61)});
+        break;
+      }
+      case 'passage':case 'awaken':case 'hearth':case 'foundPage':case 'victory':tap(623,.084,.36);voice(408,407,.055,1.5,pan);break;
       case 'miss':tap(220,.07,.16);break;
       case 'tone':voice(710,713,.032,.86,pan);break;
       case 'splash':
@@ -170,7 +192,7 @@ const sound=(()=>{
         voice(872,871,.025,1.8,pan);voice(1749,1749,.012,1,pan,.036);break;
       case 'riposte':tap(1400,.17,.23);voice(250,62,.115,.27,pan);break;
       case 'wound':case 'cut':tap(1090,.26,.22);voice(180,63,.12,.22,pan);break;
-      case 'warn':voice(154,271,.044,.56,pan);break;
+      case 'warn':voice(3050,840,.07,.22,pan,0,true);voice(154,271,.044,.56,pan);break;
       case 'guard':tap(1300,.075,.12);break;
       case 'draw':case 'sheathe':
         tap(type==='draw'?3100:1550,.12,.42);

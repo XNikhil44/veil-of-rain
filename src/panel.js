@@ -1,5 +1,5 @@
 // Shared preferences, separate journeys. The sound garden never writes a campaign.
-const choices=['weather','light','season','difficulty','vista'];
+const choices=['weather','light','season','difficulty','vista','zoom'];
 const soundKeys=Object.keys(sound.mix);
 const prefs=read('garden',{});
 const gates={wind:0,fire:1,water:2,chimes:3,wild:4};
@@ -29,11 +29,11 @@ function showBook(){
   const safe=!game.arena&&!preview&&!trainingOnly;
   byId('region').textContent=preview?'Sound garden':env.area?.name||closest(p,camps).name;
   byId('objective').textContent=(preview?'All layers unlocked. Choose a vista and set your mix.':
-    game.stage===5?chapter(game):game.quiet?'Find a keeper, follow the stones, then ring the bell.':'Defeat guardians to restore the five sounds.')+
+    game.stage===5?chapter(game):game.quiet?'Find a keeper, solve their puzzle and ring the bell.':'Defeat guardians to restore the five sounds.')+
     '　'+String(floor(env.hour)).padStart(2,'0')+'h · '+(env.snow?'Snow':skies[env.weather]);
-  for(let [idx,k] of ['senses','diary','loadout'].entries()){
+  for(let [idx,k] of ['senses','diary','loadout','den'].entries()){
     byId(k).hidden=idx!==section;
-    byId(['audioTab','lifeTab','styleTab'][idx]).setAttribute('aria-pressed',String(idx===section));
+    byId(['audioTab','lifeTab','styleTab','denTab'][idx]).setAttribute('aria-pressed',String(idx===section));
   }
   for(let k of soundKeys){
     const locked=k in gates&&!activeVoice(game,gates[k]);
@@ -43,21 +43,26 @@ function showBook(){
   byId('rest').textContent=game.listening?'Stand':'Meditate';
   byId('view').disabled=!!game.arena;
   byId('view').textContent=returnTo==='vista'?'View scene':'Open vista';
+  byId('denTab').hidden=preview||!!game.arena;
+  byId('focusPanel').hidden=!!game.arena;
+  showDen();
   byId('lifeTab').hidden=byId('styleTab').hidden=preview;
   byId('awards').textContent=progress(game).map(([s,k])=>(k?'◆ ':'◇ ')+s).join('　');
   byId('voices').textContent=voices.map((s,i)=>(game.cleared.includes(i)?'◆ ':'◇ ')+s+' · '+shrines[i].name+(game.quiet?'':' · '+boons[i])).join('\n');
   const home=game.stage===5&&dist(p,camps[0])<3.1&&safe;
   byId('endChoice').hidden=!home||!!r.choice;
   byId('choicehint').textContent=r.choice?chapter(game):home?'Your choice will set the ending of this journey.':'Restore all five sounds, then return to Reed House.';
-  byId('pages').textContent='Letters  '+r.memories.length+'/9　 ·　 Echoes defeated  '+r.guardians.length+'/9\n'+
+  byId('pages').textContent='Puzzles  '+r.solved.length+'/9　 ·　 Letters  '+r.memories.length+'/9　 ·　 Echoes defeated  '+r.guardians.length+'/9\n'+
     sites.map((o,i)=>[r.met.includes(i)?o.npc+' · '+o.line:'',r.memories.includes(i)?o.name+' · '+o.letter:''].filter(Boolean).join('\n')).filter(Boolean).join('\n\n');
   byId('difficulty').disabled=!!game.arena;
   byId('outfit').selectedIndex=r.outfit;byId('weapon').selectedIndex=r.weapon;
   byId('outfit').disabled=!safe;
   byId('weapon').disabled=!safe||game.quiet||r.memories.length<2;
   for(let i=1;i<4;i++)byId('outfit').options[i].disabled=game.stage<[0,1,3,5][i];
-  byId('gearinfo').textContent='Robe colours unlock at 1, 3 and 5 bells. Find two letters for the ōdachi. Cycle '+(r.cycle+1)+'.';
-  byId('stance').textContent=r.stance?'Stone stance':'Reed stance';
+  byId('gearinfo').textContent='Robe colours unlock at 1, 3 and 5 bells. Collect 2–5 letters for each new weapon. Finish a focus session for the Jade robe. Cycle '+(r.cycle+1)+'.';
+  byId('stance').textContent=forms[r.stance]+' stance';
+  for(let i=1;i<=4;i++)byId('weapon').options[i].disabled=r.memories.length<i+1;
+  byId('outfit').options[4].disabled=!read('focusWins',0);
   byId('sneak').textContent=r.stealth?'Stand tall':'Sneak';
   byId('sprint').textContent=r.running?'Walk':'Run';
   byId('stance').disabled=game.quiet;
@@ -75,7 +80,7 @@ byId('valley').onclick=()=>openField();
 byId('journal').onclick=()=>{openPack();openField(1)};
 byId('back').onclick=closeField;
 byId('leave').onclick=title;
-for(const [i,k] of ['audioTab','lifeTab','styleTab'].entries())byId(k).onclick=()=>{section=i;showBook()};
+for(const [i,k] of ['audioTab','lifeTab','styleTab','denTab'].entries())byId(k).onclick=()=>{section=i;showBook()};
 for(const k of ['weapon','outfit'])byId(k).onchange=()=>{game.life[k]=byId(k).selectedIndex;checkpoint();showBook()};
 for(const [id,key] of [['stance','stance'],['sneak','stealth']])byId(id).onclick=()=>{game.action(key);showBook()};
 byId('sprint').onclick=()=>{game.life.running=!game.life.running;showBook()};
@@ -89,8 +94,9 @@ byId('view').onclick=()=>{
   mode='vista';hud=true;layout();
 };
 function leaveView(){
+  hud=true;
   if(preview){title();return}
-  mode='run';if(game.listening)game.action('listen');layout();
+  stopSession();hud=true;mode='run';if(game.listening)game.action('listen');layout();
 }
 function photo(){
   if(game.finisher)return;
@@ -124,5 +130,66 @@ byId('plus').onclick=()=>{
   const next={...old,cleared:[],tea:3,checkpoint:{x:0,z:3.25},life:{...r,cycle:r.cycle+1,guardians:[],choice:'',solved:[],clean:[],outfit:0}};
   if(!write('previousJourney',old)){message('Storage unavailable. Your journey was kept.');return}
   launch(false,next);checkpoint();
+};
+
+const furnishings=['table','stand','lanternHue','flowers','bed','scrolls'];
+function showDen(){
+  const r=game.life,home=dist(game.hero,camps[0])<3.1&&r.camps.includes(0);
+  byId('foxname').value=r.name;
+  byId('friend').textContent='Bond  '+r.bond+' / 6    ·    Berries  '+(r.memories.length-r.gifts.length)+'    ·    Pet and play once per valley day to deepen your bond.';
+  byId('storylines').textContent=memories.slice(0,floor(r.bond/2)).join('  ');
+  byId('houseHint').textContent=home?'Reed House · Arrange your porch and garden.':'Light the camp at Reed House to decorate your home.';
+  byId('furnish').hidden=!home;
+  furnishings.forEach((id,i)=>byId(id).selectedIndex=r.decor[i]);
+  byId('timer').textContent=sessionEnd?'Stop session':'Start session';
+}
+byId('foxname').onchange=()=>{
+  game.life.name=byId('foxname').value.trim().slice(0,16)||'Yuki';checkpoint();showDen();
+};
+for(const action of ['pet','feed','play','sleep'])byId(action).onclick=()=>{
+  const line=companion(game,action);
+  if(!line)return;
+  checkpoint();showBook();byId('friend').textContent=line;
+  if(game.life.mood>0&&action!=='sleep'&&!line.startsWith('Light')&&!line.startsWith('A berry')){mode='run';message(line,3);layout()}
+  if(action==='sleep'&&game.listening){mode='run';layout()}
+};
+furnishings.forEach((id,i)=>byId(id).onchange=()=>{
+  game.life.decor[i]=byId(id).selectedIndex;checkpoint();
+});
+let sessionEnd=0,sessionKind=0;
+function stopSession(){
+  sessionEnd=0;byId('session').hidden=true;byId('timer').textContent='Start session';
+}
+function updateSession(){
+  if(!sessionEnd)return;
+  const remaining=Math.ceil((sessionEnd-Date.now())/1000);
+  byId('session').hidden=!hud||mode!=='vista';
+  if(remaining>0){
+    byId('session').textContent=floor(remaining/60)+' : '+String(remaining%60).padStart(2,'0');
+    return;
+  }
+  const sleep=sessionKind===2||sessionKind===3;
+  stopSession();hud=true;
+  if(sleep){title();sound.stop();return}
+  if(sessionKind<2)write('focusWins',read('focusWins',0)+1);
+  sound.cue('tone');if(mode==='vista')openField();
+  byId('focusPanel').open=true;byId('focusInfo').textContent=sessionKind===4?'Break complete.':'Session complete · Jade robe unlocked.';
+}
+byId('timer').onclick=()=>{
+  if(sessionEnd){stopSession();return}
+  sessionKind=byId('duration').selectedIndex;
+  sessionEnd=Date.now()+[25,50,30,60,5][sessionKind]*60000;
+  byId('view').click();
+};
+byId('wall').onclick=()=>{byId('view').click();hud=false;layout()};
+byId('unhide').onclick=()=>{hud=true;layout()};
+byId('stash').onclick=()=>{
+  remember();const ok=write('preset'+byId('preset').selectedIndex,prefs);
+  byId('focusInfo').textContent=ok?'Weather, camera and sound mix saved.':'Storage unavailable.';
+};
+byId('recall').onclick=()=>{
+  const saved=read('preset'+byId('preset').selectedIndex,null);
+  if(saved){const level=game.life.difficulty;Object.assign(prefs,saved,{difficulty:level});applySettings();remember();showBook()}
+  byId('focusInfo').textContent=saved?'Mix restored.':'Save a mix in this slot first.';
 };
 applySettings();

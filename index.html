@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#07141b">
-<title>Veil of Rain · Living Rain</title>
+<title>Veil of Rain · Echoes of Rain</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,9 +14,9 @@
 <audio id="grove" loop preload="auto" src="assets/grove.mp3"></audio>
 <main id="title" class="screen">
   <div class="cover">
-    <div class="kicker"><svg viewBox="0 0 40 40" width="39" height="39" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M6 11Q20 15 34 11 M9 17H31 M14 13L12 29 M26 13L28 29 M20 13V17 M8 28H32 M14 32H26"/></svg> LIVING RAIN　/　0.2</div>
+    <div class="kicker"><svg viewBox="0 0 40 40" width="39" height="39" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M6 11Q20 15 34 11 M9 17H31 M14 13L12 29 M26 13L28 29 M20 13V17 M8 28H32 M14 32H26"/></svg> ECHOES OF RAIN　/　0.3</div>
     <h1>Veil <i>of</i> Rain</h1>
-    <p id="copy">Only rain remains. Five guardians hold the valley’s voices.<br>Free them with your blade or follow the white fox.</p>
+    <p id="copy">Only rain remains. Five guardians hold the valley’s voices.<br>Listen with the fox, or take up your blade.</p>
     <nav>
       <button disabled id="continue" hidden>Continue</button>
       <button disabled id="begin">Begin journey</button>
@@ -37,17 +37,18 @@
   <div id="arts" hidden><span id="flash">F · Rainstep</span><span id="crescent">L · Moon Arc</span></div>
   <div id="help"></div>
 </div>
-<div id="tools" hidden><button id="bag">Map</button><button id="valley">Valley</button><button id="listen">Listen</button><button id="mute" aria-label="Toggle audio">Sound on</button><button id="pause" aria-label="Pause">Ⅱ</button></div>
+<button id="unhide" hidden>Show controls</button><div id="session" hidden></div>
+<div id="tools"  hidden><button id="bag">Map</button><button id="valley">Valley</button><button id="listen">Listen</button><button id="mute" aria-label="Toggle audio">Sound on</button><button id="pause" aria-label="Pause">Ⅱ</button></div>
 <div id="touch" hidden>
   <div id="pad"><b></b></div>
-  <div id="actions"><button data-action="use" id="interact">Use</button><button data-action="heal">Tea</button><button data-action="thrust" id="touchf">Step</button><button data-action="moon" id="touchl">Arc</button><button data-action="guard">Guard</button><button data-action="dodge">Dodge</button><button data-action="hit" id="hitButton">Slash</button></div>
+  <div id="actions"><button id="senseHold" data-action="sense">Echo</button><button data-action="heavy">Heavy</button><button data-action="use" id="interact">Use</button><button data-action="heal">Tea</button><button data-action="thrust" id="touchf">Step</button><button data-action="moon" id="touchl">Arc</button><button data-action="guard">Guard</button><button data-action="dodge">Dodge</button><button data-action="hit" id="hitButton">Slash</button></div>
 </div>
 <section id="field" class="modal" hidden>
  <div class="panel book">
- <div class="caps">Veil of Rain　 /　 Living Rain</div>
+ <div class="caps">Veil of Rain　 /　 Echoes of Rain</div>
  <h2 id="region">Reed House</h2>
  <p id="objective"></p>
- <div class="booktabs"><button id="audioTab">Sound &amp; sky</button><button id="lifeTab">Chronicle</button><button id="styleTab">Sword &amp; trials</button></div>
+ <div class="booktabs"><button id="audioTab">Sound &amp; sky</button><button id="lifeTab">Chronicle</button><button id="styleTab">Blade</button><button id="denTab">Fox &amp; home</button></div>
  <div id="senses">
  <div class="twocol">
  <label>Weather<select id="weather"><option>Cycle</option><option>Drizzle</option><option>Storm</option><option>Fog</option><option>Clear</option><option>Snow</option></select></label>
@@ -64,6 +65,13 @@
 <label id="rowwild">Wildlife<input id="mixwild" type="range" min="0" max="100"></label>
 <label id="rowthunder">Thunder<input id="mixthunder" type="range" min="0" max="100"></label>
 
+ <details id="focusPanel"><summary>Focus, camera &amp; saved mixes</summary>
+ <label>Camera<select id="zoom"><option>Original</option><option>Close</option><option>Wide</option></select></label>
+ <label>Session<select id="duration"><option>Focus · 25 min</option><option>Study · 50 min</option><option>Sleep · 30 min</option><option>Sleep · 60 min</option><option>Break · 5 min</option></select></label>
+ <div class="line"><button id="timer">Start session</button><button id="wall">Wallpaper</button></div>
+ <label>Preset<select id="preset"><option>Mix 1</option><option>Mix 2</option><option>Mix 3</option></select></label>
+ <div class="line"><button id="stash">Save mix</button><button id="recall">Load mix</button></div>
+ <p id="focusInfo" role="status"></p></details>
  <div class="line"><button id="rest">Sit and listen</button><button id="view">Open vista</button><button id="photo">Photo mode</button></div>
  </div>
  <div id="diary" hidden>
@@ -73,11 +81,24 @@
   <div class="line" id="endChoice"><button id="stay">Keep the hearth</button><button id="free">Release the bells</button></div>
   <div id="pages"></div>
  </div>
+ <div id="den">
+ <label>Fox name<input id="foxname" maxlength="16" autocomplete="off"></label>
+ <p id="friend"></p>
+ <div class="line"><button id="pet">Pet</button><button id="feed">Feed berry</button><button id="play">Play</button><button id="sleep">Sleep</button></div>
+ <p id="storylines"></p><p id="houseHint"></p>
+ <div id="furnish" class="twocol">
+ <label>Table<select id="table"><option>Porch</option><option>East</option><option>West</option></select></label>
+ <label>Blade stand<select id="stand"><option>Empty</option><option>Steel</option><option>Gold</option></select></label>
+ <label>Lanterns<select id="lanternHue"><option>Amber</option><option>Mint</option><option>Rose</option></select></label>
+ <label>Garden<select id="flowers"><option>Moss</option><option>Wildflowers</option><option>Bloom</option></select></label>
+ <label>Fox bed<select id="bed"><option>None</option><option>Rust</option><option>Sea</option></select></label>
+ <label>Letters<select id="scrolls"><option>Stored</option><option>Ivory</option><option>Rose</option></select></label></div></div>
  <div id="loadout" hidden>
   <label>Difficulty<select id="difficulty"><option>Gentle</option><option>Wanderer</option><option>Relentless</option></select></label>
-  <label>Blade<select id="weapon"><option>Katana</option><option>Ōdachi</option></select></label>
-  <label>Robe<select id="outfit"><option>Midnight</option><option>River</option><option>Ember</option><option>Moon silk</option></select></label>
+  <label>Blade<select id="weapon"><option>Katana</option><option>Ōdachi</option><option>Twin blades</option><option>Spear</option><option>Tantō</option></select></label>
+  <label>Robe<select id="outfit"><option>Midnight</option><option>River</option><option>Ember</option><option>Moon silk</option><option>Jade</option></select></label>
   <p id="gearinfo"></p>
+  <p>Reed moves faster. Stone rewards heavy punishes. Mist extends dodge counters. Moon trades a shorter deflect window for more posture damage.</p>
   <div class="line"><button id="stance">Stance</button><button id="sneak">Sneak</button><button id="sprint">Run</button></div>
   <p>Press X to switch between damage and posture pressure. Sneak before ringing a bell to land an opening counter. The ōdachi has longer reach and slower recovery.</p>
   <div class="line"><button id="rush">Boss Rush</button><button id="nohit">No-hit rush</button><button id="plus">New Game+</button></div>
@@ -91,7 +112,7 @@
   <div class="packbody">
     <div class="mapbox"><div class="caps">Valley map　 /　 North ↑</div>
     <canvas width="500" height="620" id="mapview" aria-label="Select a landmark to set a waypoint"></canvas>
-    <div id="legend">◆ Bell　 ★ Charm　 ○ Spring　 † Practice　 △ Keeper　 ▣ Camp　 ▪ Stone</div></div>
+    <div id="legend">◆ Bell　 ★ Charm　 ○ Spring　 † Practice　 △ Keeper　 ▣ Camp　 ▪ Puzzle</div></div>
     <div class="gear"><div class="caps">Traveller’s pack</div>
     <h2 id="maplabel">Cedar Hollow</h2><p id="mapinfo"></p>
     <div id="bagtea"></div><div class="caps">Charms　 /　 Equip one</div>
@@ -105,7 +126,7 @@
   <div class="panel">
     <div class="caps">Veil of Rain</div><h2 id="heading">Pause</h2>
     <div id="options">
-      <p><b>V</b> opens the weather, gear and ambient mixer. <b>Shift</b> runs, <b>C</b> sneaks, <b>X</b> switches stance and <b>P</b> frames a photo. In Peaceful walk, visit the marked keeper and follow the stone clue. Ring bells with <b>E</b>. Tap guard on cyan to deflect or hold to block. Dodge red shockwaves. Fill the gold posture bar and strike to finish. <b>F</b> lunges through guards. <b>L</b> sweeps through sidesteps.</p>
+      <p><b>V</b> opens the weather, gear and ambient mixer. <b>Shift</b> runs, <b>C</b> sneaks, <b>X</b> switches stance and <b>P</b> frames a photo. In Peaceful walk, visit the marked keeper and solve the local puzzle. Hold <b>B</b> for Echo Sense. <b>T</b> delivers a heavy strike. Ring bells with <b>E</b>. Tap guard on cyan to deflect or hold to block. Dodge red shockwaves. Fill the gold posture bar and strike to finish. <b>F</b> lunges through guards. <b>L</b> sweeps through sidesteps.</p>
       <div class="rows">
         <div>Move <b>WASD / arrows</b></div><div>Slash <b>J / left click</b></div>
         <div>Dodge <b>Space</b></div><div>Guard <b>K / right click</b></div>

@@ -150,3 +150,15 @@ input[type=checkbox]{width:16px}
 @media(max-width:1120px){#tools{gap:4px}#tools button{font-size:9px;padding:6px}#mute{display:none}}
 @media(max-width:490px){#tools{max-width:51vw;flex-wrap:wrap;justify-content:flex-end}#tools button{font-size:8px;padding:5px}}
 @media(max-height:780px){.foot{display:none}}
+
+#session,#unhide{position:fixed;left:3vw;bottom:4vh;color:#fff2d9;background:#071b25bb;border:1px solid #bac7c94a;padding:9px 16px;font:15px Georgia}
+#unhide{opacity:.22}#unhide:hover,#unhide:focus-visible{opacity:1}
+#focusPanel{background:#172833;border:1px solid #49606b;margin:1rem 0;padding:.75rem}
+summary{color:var(--gold);cursor:pointer;font:15px Georgia}
+.book input[type=text],#foxname{padding:6px 9px;border:1px solid #658083;background:#10252b;color:var(--paper);font:16px Georgia;user-select:text}
+#storylines{font:italic 18px/1.6 Georgia;color:var(--gold)}
+.booktabs button{font-size:14px;min-width:5.6rem}
+#senseHold{border-color:#81fff0;color:#99fff7}
+#notice{font-size:clamp(14px,1.35vw,21px)}
+@media(max-width:550px){#actions{grid-template-columns:repeat(3,1fr)}#actions button{width:43px;height:43px}#pad{left:4vw}#notice,#tip:empty+#notice{bottom:29%;max-width:95vw}#tip{bottom:22%}}
+@media(max-height:550px){#actions{grid-template-columns:repeat(3,1fr)}#notice,#tip:empty+#notice{max-width:48vw;bottom:17%}}
