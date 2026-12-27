@@ -7,6 +7,13 @@ for(const m of html.matchAll(/ id="([^"]+)"/g)){
   nodes[m[1]]={options:Array.from({length:9},()=>({})), setAttribute(){},selectedIndex:0,style:{},firstElementChild:{style:{}},src:"data:audio/mpeg",play:async()=>{},pause(){},click(){this.onclick()}};
 }
 scene.setPointerCapture=()=>{};
+const simulateTouch=process.argv.includes('--touch');
+const actions=[...html.matchAll(/<button ([^>]*data-action="([^"]+)"[^>]*)>/g)].map(m=>{
+  const button=nodes[m[1].match(/id="([^"]+)"/)?.[1]]||{style:{}};
+  button.dataset={action:m[2]};button.setPointerCapture=()=>{};return button;
+});
+Object.assign(nodes.pad,{setPointerCapture(){},hasPointerCapture(){return true},
+  getBoundingClientRect:()=>({left:0,top:0,width:96,height:96})});
 state['veil.bells.valley']=JSON.stringify({quiet:false,cleared:[0]});
 nodes.scene=scene;nodes.mapview=createCanvas(500,620);nodes.charms.append=()=>{};nodes.charms.replaceChildren=()=>{};
 const param={setValueAtTime(){},setTargetAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}};
@@ -23,7 +30,7 @@ Object.assign(global,{listeners,confirm:()=>true,AudioContext,ImageData,location
   const canvas=createCanvas(1,1),get=canvas.getContext.bind(canvas);
   canvas.getContext=(k,opts)=>k==='webgl2'?null:get(k,opts);
   return canvas
- },getElementById:k=>nodes[k],querySelectorAll:()=>[],addEventListener(){}},HTMLElement:class{},innerWidth:1366,innerHeight:768,matchMedia:()=>({matches:false}),localStorage:{getItem:k=>state[k],setItem:(k,v)=>state[k]=v},requestAnimationFrame:fn=>next=fn,addEventListener:(k,f)=>listeners[k]=f,assert,nodes,scene,fs});
+ },getElementById:k=>nodes[k],querySelectorAll:q=>q==='[data-action]'?actions:[],addEventListener(){}},HTMLElement:class{},innerWidth:simulateTouch?390:1366,innerHeight:simulateTouch?844:768,matchMedia:()=>({matches:simulateTouch}),localStorage:{getItem:k=>state[k],setItem:(k,v)=>state[k]=v},requestAnimationFrame:fn=>next=fn,addEventListener:(k,f)=>listeners[k]=f,assert,nodes,scene,fs});
 const code=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n')
 new Function('nextFrame',code+`
 nextFrame();nextFrame();let now=performance.now();
@@ -32,6 +39,30 @@ function key(code){listeners.keydown({code,timeStamp:now,preventDefault(){}})}
 function up(code){listeners.keyup({code,timeStamp:now})}
 assert.ok(ready);assert.ok(!game.assist);assert.deepEqual(slots.journey.cleared,[0]);
 const campaignBefore=JSON.stringify(slots);
+if(touchMode){
+ const pointer=id=>({timeStamp:now,pointerId:id,preventDefault(){}});
+ const button=k=>document.querySelectorAll('[data-action]').find(b=>b.dataset.action===k);
+ nodes.pawtrail.click();play(2);
+ assert.ok(game.follow&&game.quiet&&game.life.fox.lead);
+ nodes.foxMenu.click();nodes.stayFox.click();play();assert.equal(game.life.fox.mode,'stay');
+ nodes.foxMenu.click();nodes.recallFox.click();play();assert.equal(game.life.fox.mode,'follow');
+ nodes.pad.onpointerdown({...pointer(1),clientX:90,clientY:48});play(2);
+ assert.ok(pad.x>.95&&game.hero.moving);
+ nodes.pad.onpointercancel();assert.equal(pad.x,0);
+ nodes.frameCheck.checked=true;play(7);assert.match(nodes.frameReadout.textContent,/FPS · p95/);
+ key('Escape');nodes.home.click();
+ innerWidth=844;innerHeight=390;listeners.resize();
+ nodes.train.click();play(2);
+ button('jump').onpointerdown(pointer(2));play(2);assert.ok(game.hero.lift>.5);
+ button('heavy').onpointerdown(pointer(3));assert.equal(game.hero.airMove,'tackle');play(5);
+ const shield=button('guard');
+ shield.onpointerdown(pointer(4));shield.onpointerdown(pointer(5));
+ shield.onpointercancel(pointer(4));assert.ok(guard.held());
+ shield.onpointerup(pointer(5));assert.ok(!guard.held());
+ assert.equal(JSON.stringify(slots),campaignBefore);
+ console.log('PASS simulated portrait fox orders, stick cancel, diagnostics, rotation, jump tackle, multi-touch guard and saves');
+ return;
+}
 nodes.duel.click();play();assert.ok(game.arena.reed&&game.district);
 const pressed={button:0,pointerId:4,pointerType:'mouse',timeStamp:now};
 scene.onpointerdown(pressed);assert.ok(game.hero.wind>0);scene.onpointerup(pressed);

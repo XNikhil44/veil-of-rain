@@ -127,6 +127,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   }
   function target(){
     if(state.arena)return state.arena;
+    if(life.fox.lead)return life.fox.lead;
     if(state.district)return Reed.goal(state);
     if(state.waypoint)return state.waypoint;
     if(quiet&&state.stage<5)return routeLife(state);
@@ -135,6 +136,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   }
   function nearby(){
     if(state.phase!=='road')return state.practice?dojo:null;
+    const dig=digSpot(state);if(dig)return dig;
     if(state.district)return Reed.nearby(state);
     const candidates=[...points,...markers].filter(o=>{
       if(o.type==='stone'&&(!quiet&&o.i<5||life.solved.includes(o.i)))return false;
@@ -165,7 +167,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
       Object.assign(h,{x:road.x,z:road.z,angle:road.angle,swim:false,vy:0,landing:0,ground:true});
       delete h.y;state.waypoint=road.waypoint;state.district=false;
     }
-    life.fox.x=h.x-.9;life.fox.z=h.z;
+    stopOuting(state);life.fox.paws=[];life.fox.x=h.x-.9;life.fox.z=h.z;
     emit('travel',h.x,h.z);emit('save',h.x,h.z);return true;
   }
   function districtUse(){
@@ -207,6 +209,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   }
   function use(){
     if(state.practice){finish();return}
+    if(!state.arena&&collectEcho(state,emit))return;
     if(state.district){if(!state.arena)districtUse();return}
     const o=nearby();if(!o)return;
     if(state.waypoint===o)state.waypoint=null;
@@ -241,6 +244,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     life.round=0;life.trial=name;state.tea=3;h.hp=100;begin(shrines[0]);return true;
   }
   function begin(o){
+    stopOuting(state);
     life.damage=0;state.listening=false;state.waypoint=null;
     if(life.trial||o.outpost){h.x=o.x;h.z=o.z+2}
     state.practice=o===dojo;
@@ -568,6 +572,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   function action(key,input={}){
     if(!['fight','road'].includes(state.phase))return;
     if(key==='travel'){travel();return}
+    if(key==='listen'&&!state.listening&&life.fox.mode!=='follow')stopOuting(state);
     if(key==='jump'){
       if(state.freeze||h.lock||h.heal||h.broken||h.stun||h.dash||h.wind||h.guard||h.clash||h.swim)return;
       state.listening=false;
@@ -658,7 +663,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   }
   function step(dt,keys={}){
     life.sense=!!keys.sense&&!state.finisher;
-    lifeStep(state,dt);
+    lifeStep(state,dt,emit);
     if(life.sense&&life.pulse>.87){
       life.pulse=0;
       for(const o of audible(state))emit('echo',o.x,o.z,{kind:o.kind,d:dist(h,o)});
@@ -752,5 +757,5 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if(e)followThrough(e,dt,ex,ez);
     if(state.waypoint&&state.waypoint.type!=='stone'&&dist(h,state.waypoint)<1.1)state.waypoint=null;
   }
-  return Object.assign(state,{travel,trial,step,action,save,equip,nearby,target});
+  return Object.assign(state,{order:cmd=>foxOrder(state,cmd,emit),travel,trial,step,action,save,equip,nearby,target});
 }

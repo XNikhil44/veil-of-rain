@@ -300,6 +300,7 @@ function actors(g,dynamic){
  }else{
    material=0;canes(game,p);
    const f=game.life.fox;
+   wildModels(game,t,o=>dist(p,o)<17);
    if(!game.arena&&land(f.x,f.z)>.05&&dist(f,p)<8)spiritFox(game,t);
  }
  material=6;

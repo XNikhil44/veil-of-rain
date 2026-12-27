@@ -1,12 +1,19 @@
-# Veil of Rain · Falling Steel v0.6
+# Veil of Rain · Pawprints in Rain v0.7
 
 The valley has gone quiet. Only the rain is left. Five guardians hold the sounds of the forest, and you can bring them back with a sword or with a little patience.
 
 ![The traveller and fox at the Reed Moon gate](assets/reed.jpg)
 
-## [Play v0.6 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+## [Play v0.7 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
 
-**Try the new combat** in 3D parry practice. Let the first two cuts pass, watch the return, then deflect the falling blade on cyan. Sidestep the red shoulder tackle or clear it at the top of your jump. The next low sweep gives you a chance to jump and counter. The practice spirit cannot kill you.
+Choose **Fox trail · 3D** to resume Peaceful walk with a trail already picked. Follow the little paw prints. If you stop, the fox turns and waits. Listen for two scratches, then walk up to the glint and press **E** or **Use**. Open **Fox** with **Z** and choose **Find a trail** for the next one.
+
+- Four keepsakes are in the valley and two are in Reed Moon. Travel with **G**. Select a collected keepsake in **Fox & home** to hear it again. Each path saves its collection separately.
+- Choose **Stay**, then press **O** or select **Whistle** to call the fox back. Try **Toss cone** on open ground. Watch the ears and tail as the fox picks it up and carries it back. The return count persists.
+- Try **Pet** or **Feed berry** while standing still. The traveller kneels and reaches for the fox. Move to interrupt. Reduce motion keeps the camera at its usual distance.
+- Approach deer slowly with **C**. Running scatters nearby birds. Watch for moths after dusk and listen for wet paw steps, wings and the fox breathing between showers.
+
+**Try combat** in 3D parry practice. Let the first two cuts pass, watch the return, then deflect the falling blade on cyan. Sidestep the red shoulder tackle or clear it at the top of your jump. The next low sweep gives you a chance to jump and counter. The practice spirit cannot kill you.
 
 | In combat | Keyboard | Touch |
 | --- | --- | --- |
@@ -19,6 +26,7 @@ Each combat jump costs 14 stamina. Choose one air move per jump and allow for it
 
 ### What changed
 
+- **v0.7** adds wildlife that reacts to movement and weather, fox commands, sound collecting and two Godot interaction tracks. Fighters transfer weight onto the lead leg and unwind during recovery. The new optional frame counter is in Controls & sound.
 - **v0.5.1 fixes** are included here. The duel camera eases through changes of direction and distance. Stereo cues rotate with the camera, soften behind you and fall off with distance. Crossed attacks now check both sword edges during the last 49 ms of their wind-ups. A clash stops both swings and costs both fighters posture. Only a timed guard earns a manual deflection.
 - **v0.6** adds jumps in both regions, attack and dodge options in the air, guardian leaps and a new practice sequence. Foot plants, terrain height, landing compression and trailing cloth drive the rig. Sliced bamboo tips, bounces and makes a sound where it falls. Both finishing takes use new footwork, a weapon drop, a kneeling reaction and a return to the scabbard.
 
@@ -160,7 +168,7 @@ Nine regions share a single continuous valley. The underground shrine is an outd
 
 ## Animation and modelling
 
-The [motion studio](forge/README.md) includes a Godot 4.8 scene for replaying, slowing and stepping through the two finishers. Blender 4.3.2 produces the original masks, armour, headgear and katana. Foot placement and swing weight respond to travel speed, direction and landing. The browser renderer uses the exported geometry and samples of fifteen cubic Godot animation tracks. The game runs without either editor.
+The [motion studio](forge/README.md) includes a Godot 4.8 scene for replaying, slowing and stepping through the two finishers. Blender 4.3.2 produces the original masks, armour, headgear and katana. Foot placement and swing weight respond to travel speed, direction and landing. The browser renderer uses the exported geometry and samples of seventeen cubic Godot animation tracks. The game runs without either editor.
 
 ## Build and test
 
@@ -173,9 +181,9 @@ node build.cjs
 
 The build bundles source, CSS and all three ambient tracks into **Veil-of-Rain.html**. Supply an unused output path to create a second copy. For optional local hosting run `python -m http.server 8000` in this directory and open [localhost](http://localhost:8000/).
 
-The optional integration check uses Node.js 24 and `@napi-rs/canvas`. After building, run `node tests/browser.cjs Veil-of-Rain.html` with that package installed. It executes the bundled scripts using a native canvas, a simulated DOM and stubbed Web Audio. It cannot assess sound quality, browser layout or touch latency.
+The optional integration check uses Node.js 24 and `@napi-rs/canvas`. After building, run `node tests/browser.cjs Veil-of-Rain.html` with that package installed. Repeat with `--touch` to exercise portrait and landscape touch handlers, including simultaneous guard presses and pointer cancellation. It executes the bundled scripts using a native canvas, a simulated DOM and stubbed Web Audio. It cannot assess sound quality, browser layout or touch latency.
 
-- `src/living.js` manages the sky, fox, stories and puzzles. `src/places.js` and `src/weather.js` draw their models and effects.
+- `src/living.js` manages the sky, stories and puzzles. `src/wild.js` manages animal behaviour, dry paths, fox commands and keepsakes. `src/places.js` and `src/weather.js` draw their models and effects.
 - `src/panel.js` controls preferences and trials. `src/vista.js` renders the four perspective meditation scenes.
 - `src/valley.js` defines locations, routes, charms and guardian moves.
 - `src/world.js` bakes seeded 3D terrain into colour and depth buffers.

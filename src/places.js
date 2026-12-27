@@ -56,43 +56,132 @@ function places(){
   }
 }
 function spiritFox(game,t){
-  const f=game.life.fox,a=f.angle,coat=game.stage>=3?0xd8fff8:0xf4edd7;
-  const k=f.sleep?.62:1,base=(game.district?Reed.land(f.x,f.z):height(f.z))+.09+(game.life.mood&&game.life.emotion==='♪'?.44*abs(sin(t*7)):0);
-  const point=(x,y,z)=>[f.x+x*cos(a)+z*sin(a),base+y*k,f.z+z*cos(a)-x*sin(a)];
-  function link(p,q,r,l,c){bone(point(...p),point(...q),r,l,c,6)}
-  link([0,.34,-.23],[0,.4,.22],.169,.174,coat);
+  const r=game.life,f=r.fox,a=f.angle,s=f.sit,k=f.curl;
+  const coat=game.stage>=3?0xd8fff8:0xffefd0,mark=0xcc442f,tip=game.stage?0x74eedd:0xe87e42;
+  const run=clamp(f.speed/4),phase=f.walk,breath=.014*sin(t*3);
+  const jump=(r.mood&&r.emotion==='♪'?.29:0)*abs(sin(t*7));
+  const floorY=foxLand(game,f.x,f.z)+.047;
+  const point=(x,y,z)=>[f.x+x*cos(a)+z*sin(a),floorY+y+jump,f.z+z*cos(a)-x*sin(a)];
+  const link=(p,q,u,v,c,n=6)=>bone(point(...p),point(...q),u,v,c,n);
+  const back=.361-.194*s-.161*k+.039*run*abs(sin(phase));
+  const chest=.408+.026*s-.242*k+breath+.031*run*cos(phase*2);
+  const ca=cos(f.head),sa=sin(f.head);
+  const neck=chest+.14-.267*f.nose-.135*k+.05*f.contact;
+  const head=([x,y,z])=>[ca*x+sa*z,neck+y,.278+ca*z-sa*x];
+  const h=(u,v,b,c,col,n=6)=>link(head(u),head(v),b,c,col,n);
+  if(!game.district||floorY>.16)cone(f.x,floorY-.019,f.z,.33,.32,.007,0x252339,10,.75);
+  link([0,back,-.23],[0,chest,.177],.164,.178,coat,9);
+  link([0,chest+.01,.16],[0,neck-.015,.29],.182,.137,coat,8);
+  link([0,chest-.1,.225],[0,chest+.082,.235],.09,.185,0xfffbeb);
+  link([0,chest+.049,.21],[0,chest+.092,.229],.167,.17,mark,9);
+  if(r.bond>=2)link([0,chest+.02,.396],[0,chest-.04,.396],.042,.03,0xffbf41);
   for(const j of [-1,1]){
     for(const q of [-1,1]){
-      const stride=sin(f.walk)*j*q;
-      link([j*.095,.31,q*.16],[j*.117,.046+.082*max(stride,0),q*.23+stride*.126],.078,.044,coat);
+      const stride=sin(phase)*j*q*run*(1-k);
+      const hip=[.099*j,q>0?chest:back,.174*q];
+      const lift=.106*max(0,j*q*cos(phase))*run+(f.dig>0&&f.dig<.85&&q>0?.12*max(0,j*sin(t*24)):0);
+      const foot=[.106*j,.032+lift,q*.23+stride*.172+.114*s+.15*k];
+      const elbow=lerp3(hip,foot,.53);elbow[2]-=q*(.072+.035*run);
+      link(hip,elbow,.078,.061,coat);
+      link(elbow,foot,.057,.034,0x9f502e);
+      link(foot,add3(foot,[0,0,.076]),.044,.031,ink);
     }
-    link([j*.098,.57,.31],[j*.143,.79,.28],.087,.009,0xf78a69);
+    const ear=.025*sin(t*2.5+j)+.055*f.ears+.065*max(0,sin(t*4+j))**17;
+    h([j*.092,.064,0],[j*(.143-ear*.35),.258+ear,-.075],.093,.011,coat,5);
+    h([j*.092,.078,.043],[j*(.138-ear*.35),.232+ear,-.047],.061,.004,0xcb5c47,5);
+    h([j*.107,-.041,.082],[j*.218,-.101,.023],.085,.008,coat,5);
   }
-  link([0,.46,.26],[0,.535,.398],.201,.156,coat);
-  link([0,.49,.39],[0,.467,.57],.126,.043,coat);
-  for(const j of [-1,1])link([j*.101,.54,.442],[j*.124,.57,.43],.038,.022,ink);
-  for(let j=0;j<(game.stage===5?3:1);j++){
-    const sway=(j===0?0:j===1?.22:-.22)+sin(t*3)*.11;
-    link([0,.37,-.18],[sway,.45,-.57],.084,.148,coat);
-    link([sway,.45,-.57],[sway*1.51,.68,-.74],.144,.027,game.stage?0x81ffda:0xfea983);
+  h([0,-.015,-.073],[0,0,.121],.168,.135,coat,9);
+  h([0,-.037,.093],[0,-.052,.282],.108,.042,0xfff9dc);
+  h([0,-.042,.271],[0,-.049,.308],.049,.027,ink);
+  const blink=k>.2||f.contact>.47||sin(t*1.52)>.994;
+  for(const j of [-1,1]){
+    h([j*.071,.018,.151],[j*.113,.036,.124],blink?.009:.026,.013,ink);
+    if(!blink)h([j*.074,.025,.174],[j*.09,.031,.16],.009,.007,0xffb73c);
+    h([j*.103,-.014,.132],[j*.143,-.013,.086],.013,.006,mark);
+  }
+  // A travelling wave through the tail lags behind the hips at each joint.
+  for(let i=0;i<(game.stage===5?3:1);i++){
+    let prev=[0,back,-.18];
+    for(let j=1;j<=8;j++){
+      const u=j/8,wave=sin(t*(3+5*f.happy)-u*1.8);
+      const bend=(i===0?0:i===1?.37:-.37)+wave*(.12+.22*f.happy);
+      const p=[u*bend*(1-k)+k*.34*sin(PI*u),back+(.37*u*u-.14*run*u+.079*sin(u*PI))* (1-k),-.18-.69*u+.11*u*u+.99*k*u];
+      const size=v=>.024+.108*sin(PI*v)**.64;
+      link(prev,p,size(u-.125),size(u),j>5?tip:coat);
+      prev=p;
+    }
+  }
+  if(f.toy){
+    const b=f.toy,v=clamp((b.age-.28)/.7);
+    const x=b.start.x+(b.x-b.start.x)*v,z=b.start.z+(b.z-b.start.z)*v;
+    const p=b.carried?point(...head([0,-.104,.27])):[x,(b.height??foxLand(game,x,z)+.71)*(1-v)+(foxLand(game,b.x,b.z)+.08)*v+3.9*v*(1-v)+.12*max(0,sin((b.age-.98)*15))*Number(b.age>.98&&b.age<1.19),z];
+    bone(p,add3(p,[.074,.11,.045]),.089,.041,0x97441d,7);
+    bone(p,add3(p,[-.116,.07,.006]),.04,.006,0xffc044,5);
+  }
+  if(f.lead&&f.dig>.85){
+    const o=f.lead,y=foxLand(game,o.x,o.z)+1.07+.07*sin(t*3);
+    cone(o.x,y,o.z,.13,0,.18,0xffe189,5);cone(o.x,y-.18,o.z,0,.13,.18,0x75ffd9,5);
   }
 }
+function wildModels(g,t,visible){
+  if(g.arena)return;
+  const r=g.life,f=r.fox,env=skyAt(g);
+  for(const b of r.flocks){
+    if(b.district!==g.district||b.flight===1||!visible(b))continue;
+    for(let j=0;j<3;j++){
+      const u=b.flight,fly=clamp(u*9),a=2.4*j+.65;
+      const x=b.x+cos(a)*(.48+u*5.5),z=b.z+sin(a)*(.48+u*5.5);
+      const y=foxLand(g,b.x,b.z)+.163+u*(3+j*.96)+.09*abs(sin(5*t+j))*fly;
+      const pt=(i,h,k)=>[x+i*cos(a)+k*sin(a),y+h,z+k*cos(a)-i*sin(a)];
+      const wing=sin(31*t+j)*fly;
+      bone(pt(0,0,-.11),pt(0,.016,.074),.053,.083,0x825044,5);
+      bone(pt(0,.061,.048),pt(0,.082,.12),.065,.05,ink,5);
+      bone(pt(0,.08,.152),pt(0,.066,.216),.038,.006,gold,4);
+      for(const q of [-1,1]){
+        tri(pt(.033*q,.046,.06),pt(.04*q,0,-.156),pt(q*(.078+.23*fly),.23*wing,.015),0xd6d1ba);
+        bone(pt(q*.034,-.022,.044),pt(q*.039,-.135,.056),.013,.009,ink,4);
+      }
+    }
+  }
+  for(const p of f.paws)if(visible(p)&&(env.snow||env.rain>.2||f.lead)){
+    const age=r.elapsed-p.t,w=.054*clamp((4-age)/2);
+    const x=p.x+.112*p.j*cos(p.a),z=p.z-.112*p.j*sin(p.a);
+    cone(x,foxLand(g,x,z)+.042,z,w,w,.007,f.lead?0xffc563:0x4b5360,5);
+  }
+  if(env.night||env.hour===18)for(let j=0;j<16;j++){
+    const a=j*2.41+t*.16,x=(g.district?0:2)+sin(a)*(1.4+j*.27),z=(g.district?10:1)+cos(a)*3;
+    if(visible({x,z})){
+      const y=foxLand(g,x,z)+.91+.36*sin(t*1.4+j);
+      const size=.023+.014*sin(t*3+j);
+      bone([x,y,z],[x,y+.043,z],size,.014,0xffec86,4);
+    }
+  }
+}
+
 function floatingLight(j,t){
   const lake=sites[2];
   return {x:lake.x-3.2+j*1.21+.16*sin(t*.7+j),z:lake.z-3+.83*sin(j*3.8+t*.25),y:.17+.058*sin(t*2+j)};
 }
 function livingModels(g,t,cam,w,h){
   const r=g.life,visible=o=>abs(cam.x-o.x)<w/P/2+2&&abs(cam.z-o.z)<h/P+3;
-  lifeDetails(g,t,visible);
+  lifeDetails(g,t,visible);wildModels(g,t,visible);
   if(visible(r.fox))spiritFox(g,t);
   if(visible(sites[2]))for(let j=0;j<6;j++){
     const o=floatingLight(j,t);
     lantern(o.x,o.z,o.y,.59,false);
   }
   for(const a of sites)if(visible(a)&&!g.arena){
-    const z=a.z,x=a.x+1.2*r.shelter[a.i],c=r.met.includes(a.i)?0x94dfda:0xc7824f;
+    const env=skyAt(g),walk=(1-r.shelter[a.i])*clamp((dist(g.hero,a)-2)/3);
+    const z=a.z+.43*walk*sin(t*.48+a.i),x=a.x+1.2*r.shelter[a.i]+walk*.86*cos(t*.48+a.i),c=r.met.includes(a.i)?0x94dfda:0xc7824f;
     cone(x,.07,z,.31,.19,.96,c);cone(x,1,z,.22,.16,.34,0x2a263c);
     cone(x,1.29,z,.45,0,.21,c);
+    for(const j of [-1,1]){
+      const side=x+.235*j;
+      bone([x+.14*j,.94,z],[side,.65,z+.14],.118,.097,c);
+      bone([side,.65,z+.14],[side,.64+.042*sin(t*3),z+.215],.079,.057,0xf3bb8a);
+    }
+    if(env.night||env.storm)lantern(x+.33,z+.26,.24,.32,false);
     if(a.kind==='garden')for(let j=0;j<4;j++)cone(x+2*sin(j*2+t*.4),.93+sin(t+j)*.28,z+2*cos(j*2),.14,.07,.3,0x97ffec);
   }
   if(!g.arena)for(const a of ruins)if(!r.memories.includes(a.i)&&visible(a)){
@@ -127,14 +216,15 @@ function lifeDetails(g,t,visible){
     }
   }
   for(const a of r.deer)if(visible(a)){
-    const z=a.z,x=a.x,c=0xbe774a,bounce=a.flee?.15*abs(sin(t*12)):0;
+    const z=a.z,x=a.x,c=0xbe774a,bounce=a.flee?.15*abs(sin(a.phase)):0;
     const pt=(u,y,v)=>[x+cos(a.a)*u+sin(a.a)*v,y+bounce,z+cos(a.a)*v-sin(a.a)*u];
     bone(pt(0,.73,-.39),pt(0,.81,.33),.23,.19,c,6);
-    bone(pt(0,.76,.28),pt(0,1.28,.5),.15,.1,c,6);
-    bone(pt(0,1.32,.44),pt(0,1.26,.72),.14,.08,0xd79758,6);
+    const brow=1.28-.93*a.graze,reach=.5+.28*a.graze;
+    bone(pt(0,.76,.28),pt(0,brow,reach),.15,.1,c,6);
+    bone(pt(0,brow+.04,reach-.06),pt(0,brow-.02-.19*a.graze,reach+.22),.14,.08,0xd79758,6);
     for(let j of [-1,1]){
-      bone(pt(.06*j,1.39,.47),pt(.21*j,1.55,.41),.06,.015,c,5);
-      for(let k of [-1,1])bone(pt(.12*j,.73,k*.31),pt(.15*j,.03,k*.35+(a.flee?.19*sin(t*14)*k*j:0)),.062,.028,0x753e30,5);
+      bone(pt(.06*j,brow+.11,reach-.03),pt(.21*j,brow+.27,reach-.09),.06,.015,c,5);
+      for(let k of [-1,1])bone(pt(.12*j,.73,k*.31),pt(.15*j,.03,k*.35+(.19*clamp(a.speed/3)*sin(a.phase)*k*j)),.062,.028,0x753e30,5);
     }
   }
   if(visible(sites[2]))for(let j=0;j<7;j++){

@@ -108,14 +108,14 @@ function createLife(h,saved){
     puzzle:Array(9).fill(0),tiles:sites.map((_,i)=>i===5?[1,2,1]:i===1?[1,0,1]:[0,0,0]),carry:-1,
     name:String(s.name||'Yuki').slice(0,16),bond:clamp(s.bond||0,0,6),gifts:validList(s.gifts,9),petDay:s.petDay??-1,playDay:s.playDay??-1,
     decor:[0,0,0,0,0,0].map((v,i)=>clamp(s.decor?.[i]|0,0,2)),sense:false,pulse:0,prints:[],rainwater:0,
-    shelter:Array(9).fill(0),deer:[[-6,-12],[24,-34],[-27,-62]].map(([x,z])=>({x,z,a:0})),birds:0,emotion:'',mood:0,
+    shelter:Array(9).fill(0),birds:0,emotion:'',mood:0,
     fox:{x:h.x-.92,z:h.z+.28,angle:PI,walk:0},
     zones:[],slow:0,sheathe:1,stealth:false,run:false,running:false,rest:0,ambient:false,
     difficulty:1,trial:'',round:0,damage:0,best:s.best||0,guardians:validList(s.guardians,9)};
-  return r;
+  wildState(r,s);return r;
 }
 function storeLife(r){
-  const keys=['name','bond','gifts','decor','petDay','playDay','elapsed','camps','memories','met','solved','clean','cycle','choice','stance','weapon','outfit','best','guardians'];
+  const keys=['keepsakes','fetches','name','bond','gifts','decor','petDay','playDay','elapsed','camps','memories','met','solved','clean','cycle','choice','stance','weapon','outfit','best','guardians'];
   return Object.fromEntries(keys.map(k=>[k,Array.isArray(r[k])?[...r[k]]:r[k]]));
 }
 function chapter(g){
@@ -133,28 +133,17 @@ function onLake(h){
   const lake=sites[2];
   return ((h.x-lake.x)/5.5)**2+((h.z-lake.z+3)/3.08)**2<1;
 }
-function lifeStep(g,dt){
+function lifeStep(g,dt,emit=()=>{}){
   const r=g.life,h=g.hero,f=r.fox;
   r.elapsed+=dt;r.pulse+=dt;r.mood=max(0,r.mood-dt);
   r.birds=g.arena?min(4,r.birds+dt):max(0,r.birds-dt);
-  for(const a of r.deer){
-    const d=dist(a,h);a.flee=d<4;
-    if(a.flee){a.a=facing(h,a);a.x=clamp(a.x+sin(a.a)*dt*5,-40,40);a.z=clamp(a.z+cos(a.a)*dt*4,-69,6)}
-  }
+  const env=skyAt(g);
+  if(!g.arena)wildlife(g,dt,env,emit);
+  if(!g.arena||!g.district)foxStep(g,dt,env,emit);
   r.sheathe=clamp(r.sheathe+dt*(h.wind?-1/max(.03,h.windTime*.62):g.arena||h.swing||h.guard||h.blocking||h.chain?-9:3));
   r.rest=clamp(r.rest+dt*(g.listening?3:-5));
   r.slow=max(0,r.slow-dt);
-  if(g.district){
-    // The fox waits on the shore while the traveller swims or climbs.
-    if(!h.swim&&h.y>0&&h.y<3){
-      const a=facing(f,h),d=dist(f,h);
-      if(d>9){f.x=h.x-.9;f.z=h.z}
-      else if(d>1.45){const s=min(d-1.45,dt*7.8);f.x+=sin(a)*s;f.z+=cos(a)*s;f.walk+=s*4;f.angle=a}
-      else f.walk=0;
-    }
-    return;
-  }
-  const env=skyAt(g),camp=closest(h,camps);
+  if(g.district)return;
   for(let i=0;i<9;i++)r.shelter[i]=clamp(r.shelter[i]+dt*(env.storm?1:-1));
   r.rainwater=clamp(r.rainwater+dt*(env.rain>.4?.055:-.016));
   if(env.snow&&(!r.prints.length||dist(f,r.prints.at(-1))>.48)){
@@ -166,21 +155,6 @@ function lifeStep(g,dt){
       r.ripples=[...(r.ripples||[]).slice(-3),{x:h.x,z:h.z,t:r.elapsed}];
     }
   }
-  let target={x:h.x-.95*cos(h.angle)-1.15*sin(h.angle),z:h.z+.95*sin(h.angle)-1.15*cos(h.angle)};
-  const loot=closest(h,ruins.filter(b=>!r.memories.includes(b.i)));
-  f.sleep=g.listening;f.alert=!!g.arena;f.find=false;f.shelter=false;
-  if(g.arena)target={x:g.arena.x-4.4,z:g.arena.z+2};
-  else if(g.listening)target={x:h.x+.82,z:h.z+.45};
-  else if(!r.mood&&loot&&dist(h,loot)<5.9){target=loot;f.find=true}
-  else if(!r.mood&&env.rain>.4&&dist(h,camp)<5.3){target={x:camp.x+1.45,z:camp.z-1};f.shelter=true}
-  if(r.mood&&r.emotion==='♪'&&!g.arena)target={x:camp.x+1.5*sin(r.elapsed*4),z:camp.z+1.5*cos(r.elapsed*4)};
-  if(g.listening&&r.decor[4]&&dist(h,camps[0])<3.1)target={x:4.3,z:2.58};
-  if(crossing(h.z)&&!g.arena)target={x:h.x+.43,z:h.z+.96};
-  const a=facing(f,target),d=dist(f,target),stride=min(d,dt*(d>3?8.9:5.7),dt*d*6);
-  if(d>13){f.x=h.x;f.z=h.z+.6}
-  else if(d>.08){f.angle=a;f.x+=sin(a)*stride;f.z+=cos(a)*stride;f.walk+=stride*3.9}
-  else if(g.arena)f.angle=facing(f,h);
-  else f.walk=0;
 }
 function fieldUse(g,o,emit){
   const r=g.life,h=g.hero,i=o.i;
@@ -293,7 +267,11 @@ const memories=[
 function companion(g,action){
   const r=g.life,p=g.hero,day=floor(r.elapsed/360),camp=closest(p,camps);
   const home=dist(p,camps[0])<3.1,lit=dist(p,camp)<3.1&&r.camps.includes(camp.i);
-  if(g.arena||r.ambient)return '';
+  r.fox.accepted=false;
+  if(g.arena||r.ambient||g.phase!=='road')return '';
+  if(p.swim||p.ground===false||g.district&&(p.y>3||!dryPaws(g,p.x,p.z)))return 'Return to open ground first.';
+  if(p.dash||p.wind||p.swing||p.heal)return 'Let your stance settle first.';
+  if(g.district&&(action==='sleep'||action==='play'))return 'Return to a valley camp first.';
   let gain=false;
   if(action==='pet'){
     gain=r.petDay!==day;r.petDay=day;r.emotion='♥';
@@ -310,7 +288,12 @@ function companion(g,action){
     g.hero.hp=g.hero.energy=100;g.tea=3;r.emotion='z';
     if(!g.listening)g.action('listen');
   }
-  r.mood=5;
+  stopOuting(g);
+  if(action!=='sleep'&&g.listening)g.action('listen');
+  if(action==='pet'||action==='feed'){
+    p.vx=p.vz=0;p.moving=false;r.fox.act=action;
+  }
+  r.fox.accepted=true;r.mood=5;
   if(gain)r.bond=min(6,r.bond+1);
   return r.name+(action==='sleep'?' wakes beside you at dawn.':action==='play'?' bounds around the fire.':action==='feed'?' takes a berry.':' leans into your hand.')+(gain?'  ♥ '+r.bond+'/6':'');
 }

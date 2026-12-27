@@ -5,7 +5,7 @@ const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const context=vm.createContext({ImageData:class{
   constructor(w,h){this.data=new Uint8ClampedArray(w*h*4)}
 }});
-for(const name of ['valley','world','living','game','../forge/armour','../forge/moves','rig','cinema','places','weather','render']){
+for(const name of ['valley','world','living','wild','game','../forge/armour','../forge/moves','rig','cinema','places','weather','render']){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8'),context,{filename:name+'.js'});
 }
 const {journey,shrines,bridges,fords,charms,springs,dojo,STEP}=vm.runInContext(
@@ -226,7 +226,7 @@ test('cinematic cue order survives a long frame and the guard window stays at 15
 });
 test('Godot tracks and Blender meshes have finite coordinates and valid indices',()=>{
   const {motions,armour,motion}=vm.runInContext('({motions,armour,motion})',context);
-  assert.equal(Object.keys(motions).length,15);
+  assert.equal(Object.keys(motions).length,17);
   for(const [key,track] of Object.entries(motions)){
     assert.equal(track.length%3,0);
     assert.ok(track.length>=363);

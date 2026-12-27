@@ -162,3 +162,22 @@ summary{color:var(--gold);cursor:pointer;font:15px Georgia}
 #notice{font-size:clamp(14px,1.35vw,21px)}
 @media(max-width:550px){#actions{grid-template-columns:repeat(3,1fr)}#actions button{width:43px;height:43px}#pad{left:4vw}#notice,#tip:empty+#notice{bottom:29%;max-width:95vw}#tip{bottom:22%}}
 @media(max-height:550px){#actions{grid-template-columns:repeat(3,1fr)}#notice,#tip:empty+#notice{max-width:48vw;bottom:17%}}
+
+#tools #foxMenu{color:#ffdea0;border-color:#d9b4789c}
+.foxhead{display:flex;align-items:center;gap:16px;margin-top:16px;padding:10px 12px;background:linear-gradient(105deg,#29404b,#1c313900);border-left:2px solid #e4b67c}
+.foxhead small,.soundshelf small{color:#ffdfaf}
+#hearts{color:#faa981;font-size:20px;letter-spacing:4px}
+#foxname{font:16px Georgia;color:#f7ecd9;background:#0b1920;border:1px solid #658086;padding:6px;width:min(190px,59%)}
+.soundshelf{margin:14px 0;padding:12px;border:1px solid #62797761;background:#0d1f28}
+#collection{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#collection button{color:#91eed7;padding:7px 4px}
+#collection button:disabled{color:#cfdae1}
+#den .commands button{border-color:#b79b68;color:#f4deb3}
+#den .commands button:hover,#collection button:enabled:hover{background:#384f55}
+#den .line button{min-width:90px}
+@media(max-width:540px){#collection{grid-template-columns:1fr 1fr}#den .line{display:grid;grid-template-columns:1fr 1fr}.foxhead svg{width:47px;height:47px}#tools{max-width:57vw}}
+
+#frameReadout{position:fixed;top:18vh;left:3vw;background:#091722dc;color:#bcf0e0;font:12px monospace;padding:6px}
+.foxhead svg{stroke:none}
+@media(max-height:760px){nav button{padding-top:.26em;padding-bottom:.26em}.foot{display:none}}
+@media(max-height:520px){nav{grid-template-columns:1fr 1fr;column-gap:20px}nav button{font-size:15px}nav .minor{margin:0}}

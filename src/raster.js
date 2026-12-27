@@ -110,6 +110,10 @@ function raster(canvas,overlay,geo){
     r*=shade;g*=shade;b*=shade;
     if(a[i+1]<0&&!grass){r=.04;g=.24;b=.27}
    }
+   if(!light&&cam.day<1){
+    const dusk=(1-cam.day)*(k===5?.58:1);
+    r*=1-.42*dusk;g*=1-.31*dusk;b*=1-.12*dusk;
+   }
    let tint=pixel(r*255*(light||cr)*(1-fog)+fogR*fog,g*255*(light||cg)*(1-fog)+fogG*fog,b*255*(light||cb)*(1-fog)+fogB*fog);
    face(x0,y0,inv,xB,yB,inv1,xC,yC,inv2,tint,k===1);
   }
@@ -142,7 +146,7 @@ function raster(canvas,overlay,geo){
   }
   cam=camera(g,W,H);cam.district=g.game.district;F=cam.forwardV;R=cam.rightV;U=cam.upV;f=cam.scaleV[1]*H*.5;
   [ex,ey,ez]=cam.eye;[fogR,fogG,fogB]=cam.fog.map(x=>x*255);sky=g.sky;t=g.time;
-  let key=[ex,ey,ez,...F,f,sky].map(x=>round(x*2000)).join();
+  let key=[ex,ey,ez,...F,f,sky,round(cam.day*12)].map(x=>round(x*2000)).join();
   if(key!==last){
    depth.fill(0);skybox();
    for(let c of ground){

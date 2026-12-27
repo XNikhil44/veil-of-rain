@@ -2,7 +2,7 @@ const uniformSource=`
 uniform vec3 eye,hero,rightV,forwardV,upV;
 uniform vec2 wake;
 uniform vec2 scaleV,sizeV;
-uniform float T,mode,weather;
+uniform float T,mode,weather,day;
 uniform vec3 fog,lightDir;
 uniform vec3 rings[6],warm[4];
 `;
@@ -125,6 +125,7 @@ void main(){
  vec3 shaded=mix(c*vec3(.49,.55,.73),c*vec3(1.32,1.08,.84),lit);
  if(weather==1.)shaded=mix(c*vec3(.39,.56,.68),c*vec3(.86,1.,1.04),lit*.73);
  if(weather==2.)shaded=mix(c*vec3(.23,.27,.44),c*vec3(.44,.55,.84),lit);
+ shaded*=mix(vec3(.49,.62,.86),vec3(1.),day);
  if(kind==5)shaded=mix(shaded,c,.37);
  if(kind==5&&P.y<-.14)shaded=mix(shaded,vec3(.01,.19,.2),min(1.,-P.y*1.55));
  if((color.r>.83&&color.g>.53&&color.b<.57&&kind==0)||kind==6)shaded=c*1.2;
@@ -163,16 +164,19 @@ void main(){
  float storm=step(.5,weather);
  vec3 upper=weather==0.?vec3(.14,.31,.50):weather==1.?vec3(.055,.14,.19):vec3(.015,.031,.121);
  vec3 horizon=weather==0.?vec3(1.,.695,.446):fog*1.24;
+ upper=mix(vec3(.018,.044,.125),upper,day);
+ horizon=mix(vec3(.23,.31,.47),horizon,day);
  vec3 sky=mix(horizon,upper,smoothstep(-.04,.73,h));
  vec2 uv2=d.xz/(h+.07)*vec2(.65,1.2)+T*.007;
  float cloud=field(uv2+field(uv2)*.55);
- sky=mix(sky,mix(vec3(.91,.53,.36),fog,storm),smoothstep(.41,.76,cloud)*.63);
+ sky=mix(sky,mix(vec3(.91,.53,.36),fog,storm),smoothstep(.41,.76,cloud)*(.17+.46*day));
  if(weather!=1.){
   vec3 glow=weather==0.?vec3(1.,.68,.27):vec3(.33,.48,.83);
+  glow=mix(vec3(.31,.5,.86),glow,day);
   sky+=glow*(exp(-radius*6.)*.72+exp(-radius*22.)*.46);
   sky=mix(sky,vec3(1.,1.,.93),1.-smoothstep(.048,.052,radius));
  }
- if(weather==2.&&hash(floor(d.xy*465.))>.998&&h>.18)sky+=.68;
+ if((day<.27||weather==2.)&&hash(floor(d.xy*465.))>.998&&h>.18)sky+=.68;
  for(int i=0;i<3;i++){
   float j=float(i),m=field(vec2(d.x*3.7+j*5.,d.z*4.+7.*j));
   float hill=.035+m*(.44-.08*j)-.036*j-.15*exp(-abs(a-.34)*4.);

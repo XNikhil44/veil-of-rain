@@ -49,7 +49,7 @@ function showBook(){
   byId('rest').textContent=game.listening?'Stand':'Meditate';
   byId('view').disabled=!!game.arena||game.district;
   byId('view').textContent=returnTo==='vista'?'View scene':'Open vista';
-  byId('denTab').hidden=preview||!!game.arena||game.district;
+  byId('denTab').hidden=preview||!!game.arena||returnTo==='vista';
   byId('focusPanel').hidden=!!game.arena;
   showDen();
   byId('lifeTab').hidden=byId('styleTab').hidden=preview;
@@ -148,24 +148,52 @@ byId('plus').onclick=()=>{
 
 const furnishings=['table','stand','lanternHue','flowers','bed','scrolls'];
 function showDen(){
-  const r=game.life,home=dist(game.hero,camps[0])<3.1&&r.camps.includes(0);
+  const r=game.life,home=!game.district&&dist(game.hero,camps[0])<3.1&&r.camps.includes(0);
   byId('foxname').value=r.name;
-  byId('friend').textContent='Bond  '+r.bond+' / 6    ·    Berries  '+(r.memories.length-r.gifts.length)+'    ·    Pet and play once per valley day to deepen your bond.';
+  const f=r.fox,left=keepsakes.filter(o=>!r.keepsakes.includes(o.i)&&game.district===o.district);
+  const state=f.act?'Happy':f.sleep?'Asleep':f.mode==='stay'?'Waiting':f.lead?'Tracking':f.toy?'Playing':f.shelter?'Under cover':'By your side';
+  byId('foxMood').textContent=r.name+'  ·  '+state;
+  byId('hearts').textContent='♥'.repeat(floor(r.bond))+'♡'.repeat(6-floor(r.bond));
+  byId('friend').textContent='Bond '+r.bond+'/6   ·   '+(r.memories.length-r.gifts.length)+' berries   ·   '+r.fetches+' cones returned. Pet and play once each valley day to grow closer.';
+  byId('stayFox').disabled=f.mode==='stay';
+  byId('play').hidden=byId('sleep').hidden=game.district;
+  byId('seekFox').disabled=!left.length;
+  byId('echoCount').textContent='Pocket sounds   ·   '+r.keepsakes.length+' / 6';
+  byId('echoHint').textContent=left.length?'Find a trail and follow '+r.name+'. Pick up the glint after the digging stops. Select a find to hear it again.':r.keepsakes.length===6?'Six little sounds, safe in your pocket. Select one to listen.':'Try the other side of Reed Pass for more trails.';
+  for(const o of keepsakes){
+    const b=byId('echo'+o.i),found=r.keepsakes.includes(o.i);
+    b.disabled=!found;b.textContent=found?'▷ '+o.name:'◇ '+(o.district?'Reed Moon':'Valley');
+  }
   byId('storylines').textContent=memories.slice(0,floor(r.bond/2)).join('  ');
   byId('houseHint').textContent=home?'Reed House · Arrange your porch and garden.':'Light the camp at Reed House to decorate your home.';
-  byId('furnish').hidden=!home;
+  byId('houseHint').hidden=game.district;byId('furnish').hidden=!home;
   furnishings.forEach((id,i)=>byId(id).selectedIndex=r.decor[i]);
   byId('timer').textContent=sessionEnd?'Stop session':'Start session';
 }
 byId('foxname').onchange=()=>{
   game.life.name=byId('foxname').value.trim().slice(0,16)||'Yuki';checkpoint();showDen();
 };
+byId('foxMenu').onclick=()=>{if(!game.arena&&!preview&&mode==='run')openField(3)};
+for(const o of keepsakes)byId('echo'+o.i).onclick=()=>{
+  if(!game.life.keepsakes.includes(o.i))return;
+  sound.cue('keepsake',0,o.i);byId('echoHint').textContent=o.name+' · '+o.line;
+};
+function orderFox(cmd){
+  const text=game.order(cmd);
+  if(!text)return;
+  if(mode==='field'){
+    if(!game.life.fox.accepted){byId('friend').textContent=text;return}
+    closeField();
+  }
+  message(text,2.4);
+}
+for(const [id,cmd] of [['recallFox','call'],['stayFox','stay'],['fetchFox','fetch'],['seekFox','seek']])
+  byId(id).onclick=()=>orderFox(cmd);
 for(const action of ['pet','feed','play','sleep'])byId(action).onclick=()=>{
   const line=companion(game,action);
   if(!line)return;
-  checkpoint();showBook();byId('friend').textContent=line;
-  if(game.life.mood>0&&action!=='sleep'&&!line.startsWith('Light')&&!line.startsWith('A berry')){mode='run';message(line,3);layout()}
-  if(action==='sleep'&&game.listening){mode='run';layout()}
+  if(!game.life.fox.accepted){byId('friend').textContent=line;return}
+  checkpoint();mode='run';message(line,2.6);layout();
 };
 furnishings.forEach((id,i)=>byId(id).onchange=()=>{
   game.life.decor[i]=byId(id).selectedIndex;checkpoint();

@@ -1,0 +1,248 @@
+// Pawprints. Only collected keepsakes persist. An interrupted outing can
+// always be started again, independently of campaign objectives and combat RNG.
+const keepsakes=[
+ ['Cedar cone',-3.3,-1.25,'A squirrel hid this in the seam of your old sandal.'],
+ ['River shell',-12.4,-17.7,'Under the shell you hear the ferry rope pulling tight.'],
+ ['Reed whistle',7.3,-37.6,'A child has carved two tiny ears into the stem.'],
+ ['Snow bell',5.6,-62.7,'A bell from a red collar. It still rings under the snow.'],
+ ['Koi scale',-4.6,8.4,'A flash of amber, carried all the way from the shallows.'],
+ ['Tile charm',7,10.7,'Two paw prints dried in clay before the roof was fired.']
+].map(([name,x,z,line],i)=>({name,x,z,line,i,district:i>=4,type:'keepsake'}));
+function wildState(r,s){
+  r.keepsakes=validList(s.keepsakes,keepsakes.length);
+  r.fetches=clamp(s.fetches|0,0,9999);
+  r.deer=[[-4,-4],[-6,-13],[24,-34],[-27,-62],[12,-58]].map(([x,z],i)=>
+    ({x,z,home:{x,z},a:i,phase:i*2,speed:0,alarm:0,graze:0}));
+  r.flocks=[[-1.5,1],[-8,-17],[10,-39],[32,-35],[-32,-14],[6,-64],[-2,10],[5,8]]
+    .map(([x,z],i)=>({x,z,district:i>=6,flight:0,away:0}));
+  Object.assign(r.fox,{speed:0,sit:0,curl:0,ears:0,nose:0,happy:0,head:0,pause:0,
+    mode:'follow',act:'',clock:0,contact:0,paws:[],lastStep:0,attention:0,lead:null});
+}
+function stopOuting(g){
+  const r=g.life,f=r.fox;
+  Object.assign(f,{mode:'follow',lead:null,route:null,toy:null,act:'',contact:0,clock:0,pause:0,dig:0});
+  r.mood=0;g.hero.affection=null;g.hero.throwing=0;
+}
+function foxLand(g,x,z){return g.district?Reed.land(x,z):height(z)}
+function dryPaws(g,x,z){
+  if(g.district)return hypot(x,z)<28.8&&Reed.land(x,z)>.08&&Reed.roof(x,z)<0;
+  return x>-40.8&&x<40.8&&z>-69.9&&z<6.9&&(!crossing(z)||fords.some(u=>abs(x-u)<1.42));
+}
+function beside(p,right,forward){
+  return {x:p.x+right*cos(p.angle)+forward*sin(p.angle),z:p.z-right*sin(p.angle)+forward*cos(p.angle)};
+}
+// Route around the lake and occupied lots only when a command is given.
+// Smooth the grid path to straight, traversable stretches between bends.
+function clearTrail(g,a,b){
+  const n=Math.ceil(dist(a,b)*4);
+  for(let i=1;i<=n;i++)if(!dryPaws(g,a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return false;
+  return true;
+}
+function reedTrail(g,from,goal){
+  if(clearTrail(g,from,goal))return [goal];
+  const open=[from],seen=new Set();
+  for(let k=0;k<open.length;k++){
+    const p=open[k];
+    if(dist(p,goal)<1.5&&clearTrail(g,p,goal)){
+      const route=[goal];
+      for(let n=p;n.prev;n=n.prev)if(!clearTrail(g,n.prev,route[0]))route.unshift(n);
+      return route;
+    }
+    for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]){
+      const q={x:round(p.x)+dx,z:round(p.z)+dz,prev:p},key=q.x*64+q.z;
+      if(seen.has(key)||!clearTrail(g,p,q))continue;
+      seen.add(key);open.push(q);
+    }
+  }
+  return null;
+}
+function foxOrder(g,cmd,emit=()=>{}){
+  const r=g.life,h=g.hero,f=r.fox;
+  f.accepted=false;
+  if(g.phase!=='road'||r.ambient||g.arena)return '';
+  if(h.swim||h.ground===false||g.district&&(h.y>3||!dryPaws(g,h.x,h.z)))return 'Return to open ground first.';
+  if(h.wind||h.swing||h.dash||h.heal)return 'Let your stance settle first.';
+  let mark,toy,route;
+  if(cmd==='seek'){
+    mark=closest(h,keepsakes.filter(o=>o.district===g.district&&!r.keepsakes.includes(o.i)));
+    if(mark&&g.district){
+      route=reedTrail(g,h,mark);
+      if(!route)return 'Swim back to the mainland to find this trail.';
+    }
+    if(!mark)return r.keepsakes.length===6?'All six sounds are home.':'Try the other side of Reed Pass.';
+  }
+  if(cmd==='fetch'){
+    for(const a of [.55,-.55,0,1.45,-1.45,PI]){
+      const end=beside({...h,angle:h.angle+a},0,4.75);
+      if([.2,.4,.6,.8,1].every(k=>dryPaws(g,h.x+(end.x-h.x)*k,h.z+(end.z-h.z)*k))){
+        toy={...end,start:beside(h,.26,.3),age:0,carried:false};break;
+      }
+    }
+    if(!toy)return 'Find a wider patch of dry ground.';
+  }
+  if(g.listening)g.action('listen');
+  stopOuting(g);
+  f.waiting=false;f.accepted=true;f.mode=cmd;f.lead=mark;f.toy=toy;f.route=route;
+  if(route&&!clearTrail(g,f,route[0]))route.unshift({x:h.x,z:h.z});
+  if(cmd==='stay')f.anchor={x:f.x,z:f.z};
+  if(cmd==='call'){f.mode='follow';f.pause=4.5;emit('whistle',h.x,h.z)}
+  else emit('yip',f.x,f.z);
+  return cmd==='call'?r.name+' is coming back.':cmd==='stay'?r.name+' will wait here.':
+    cmd==='seek'?'Follow '+r.name+' and listen for a scratch.':'Bring it back, '+r.name+'!';
+}
+function digSpot(g){
+  const f=g.life.fox;
+  return f.lead&&f.dig>=.85&&dist(g.hero,f.lead)<1.95?f.lead:null;
+}
+function collectEcho(g,emit){
+  const o=digSpot(g);
+  if(!o)return false;
+  const r=g.life;
+  if(!r.keepsakes.includes(o.i))r.keepsakes.push(o.i);
+  stopOuting(g);r.fox.pause=3;r.mood=2.8;r.emotion='◆';
+  emit('keepsake',o.x,o.z,o.i);emit('story',o.x,o.z,o.name+' · '+o.line);
+  emit('save',o.x,o.z);return true;
+}
+function wildlife(g,dt,env,emit){
+  const r=g.life,h=g.hero,t=r.elapsed;
+  if(!g.district)for(const a of r.deer){
+    const d=dist(a,h),danger=d<(h.swing||h.dash?7:h.stealth?1.55:h.moving?4.8:2.6);
+    if(danger&&!a.alarm)emit('hoof',a.x,a.z);
+    a.alarm=danger?1.65:max(0,a.alarm-dt);a.flee=!!a.alarm;
+    const home=dist(a,a.home)>5,graze=!a.flee&&!home&&sin(t*.62+a.home.x)>.04;
+    const aim=a.flee?facing(h,a):home?facing(a,a.home):a.home.z+.91*sin(t*.33);
+    a.a=turnTo(a.a,aim,dt*(a.flee?12:2));
+    a.speed+=((a.flee?5.1:home?1.73:graze?0:.54)-a.speed)*(1-Math.exp(-dt*6));
+    a.graze+=(Number(graze)-a.graze)*(1-Math.exp(-dt*5));
+    const x=a.x+dt*a.speed*sin(a.a),z=a.z+dt*a.speed*cos(a.a);
+    if(dryPaws(g,x,z)&&!crossing(z)&&dist({x,z},a.home)<12){a.x=x;a.z=z}
+    else a.a+=PI*dt;
+    a.phase+=a.speed*dt*3.6;
+  }
+  for(const b of r.flocks)if(b.district===g.district){
+    const d=dist(h,b);
+    if(d<(h.stealth?1.15:r.run||h.swing||h.dash?5:2.1)||env.storm){
+      if(!b.away&&b.flight<.2&&d<9)emit('flutter',b.x,b.z);
+      b.away=3.3;
+    }else b.away=max(0,b.away-dt);
+    b.flight=clamp(b.flight+dt*(b.away?.72:-.37));
+  }
+}
+function foxStep(g,dt,env,emit){
+  const r=g.life,h=g.hero,f=r.fox,t=r.elapsed;
+  const d=dist(f,h),close=d<1.6,camp=closest(h,camps);
+  const easeBy=(key,to,k)=>f[key]+=(to-f[key])*(1-Math.exp(-dt*k));
+  const wait=g.district&&(h.swim||h.y>3||!dryPaws(g,h.x,h.z));
+  f.pause=max(0,f.pause-dt);f.attention=max(0,f.attention-dt);
+  f.alert=!!g.arena;f.find=f.shelter=f.sleep=false;
+  let target=beside(h,-.87,-1.05),sit=false,happy=false,sniff=false,face=false;
+  if(f.act&&(h.moving&&hypot(h.vx,h.vz)>.5||h.swing||h.wind||h.ground===false||g.listening))stopOuting(g);
+  if(f.act){
+    const point=beside(h,.34,.87);
+    if(!dryPaws(g,point.x,point.z))h.angle+=dt*6;
+  }
+  if(f.alert)target={x:g.arena.x-4.35,z:g.arena.z+2};
+  else if(wait||f.mode==='stay'){
+    target=wait?f:f.anchor;sit=true;face=true;
+  }else if(g.listening){
+    target=!g.district&&r.decor[4]&&dist(h,camps[0])<3.1?{x:4.3,z:2.58}:beside(h,.83,-.23);
+    f.sleep=true;
+  }else if(f.act){
+    target=beside(h,.34,.87);face=true;
+    if(dist(f,target)<.12){
+      const prev=f.clock;f.clock+=dt;happy=true;sit=true;
+      if(prev<.57&&f.clock>=.57)emit(f.act==='feed'?'nibble':'fur',f.x,f.z);
+      if(prev<1.42&&f.clock>=1.42)emit('foxBreath',f.x,f.z);
+      if(f.clock>2.45){f.act='';f.pause=2.4}
+    }
+  }else if(f.toy){
+    const b=f.toy,prev=b.age;b.age+=dt;
+    if(prev<.28){
+      const [side,up,reach]=motion('toss',min(.28,b.age)/.6);
+      b.start=beside(h,side,reach);b.height=foxLand(g,h.x,h.z)+up;
+      if(b.age>=.28)emit('toss',h.x,h.z);
+    }
+    if(prev<.98&&b.age>=.98)emit('coneLand',b.x,b.z);
+    target=b.age<.24?f:b.carried?beside(h,.4,.88):b;
+    happy=true;
+    if(!b.carried&&b.age>=.98&&dist(f,b)<.32){
+      b.carried=true;emit('snuffle',b.x,b.z);
+    }else if(b.carried&&dist(f,h)<1.26){
+      r.fetches=min(9999,r.fetches+1);stopOuting(g);f.pause=2.6;r.mood=2;r.emotion='♥';
+      emit('yip',f.x,f.z);emit('story',h.x,h.z,r.name+' brought the cone back.  ·  '+r.fetches+' returned');
+      emit('save',h.x,h.z);
+    }
+  }else if(f.lead){
+    const o=f.lead,at=dist(f,o)<.35;
+    if(at){
+      const old=f.dig;f.dig+=dt;sniff=true;target=o;f.find=true;
+      if(old<.12&&f.dig>=.12||old<.51&&f.dig>=.51)emit('scratch',o.x,o.z);
+      if(old<.85&&f.dig>=.85)emit('yip',o.x,o.z);
+      if(f.dig>.9){sit=true;face=true;sniff=false}
+    }else if(d>5.4||f.waiting&&d>3.2){
+      f.waiting=true;target=f;face=true;sit=true;
+    }else{
+      f.waiting=false;sniff=true;
+      if(f.route){
+        while(f.route.length>1&&dist(f,f.route[0])<.12&&clearTrail(g,f,f.route[1]))f.route.shift();
+        target=f.route[0];
+      }else target=nextTurn(f,o);
+    }
+  }else if(f.pause){
+    target=beside(h,.75,.44);face=true;happy=true;
+  }else if(!g.district){
+    const loot=closest(h,ruins.filter(b=>!r.memories.includes(b.i)));
+    if(r.mood&&r.emotion==='♪'){target={x:camp.x+1.5*sin(t*4),z:camp.z+1.5*cos(t*4)};happy=true}
+    else if(loot&&dist(h,loot)<5.9){target=loot;f.find=true;sniff=true}
+    else if(env.rain>.4&&dist(h,camp)<5.3){target={x:camp.x+1.45,z:camp.z-1};f.shelter=true;sit=true}
+    else if(crossing(h.z))target={x:h.x+.38,z:h.z+.61};
+    else if(!h.moving){sit=true;face=true}
+  }
+  // On leaving water the fox rejoins on the new shore. Never run
+  // along the bottom of the lake or through a house.
+  if(g.district&&!wait&&!g.arena&&f.mode!=='stay'&&d>1.1){
+    const shallow=[.25,.5,.75].some(k=>!dryPaws(g,h.x+(f.x-h.x)*k,h.z+(f.z-h.z)*k));
+    if(shallow||!dryPaws(g,f.x,f.z)){
+      f.x=h.x;f.z=h.z;f.paws=[];
+      if(f.lead){
+        f.route=reedTrail(g,h,f.lead);
+        if(!f.route)stopOuting(g);
+        return;
+      }
+    }
+  }
+  if(d>13&&!wait&&f.mode!=='stay'&&!f.alert){
+    f.x=h.x;f.z=h.z;f.paws=[];f.waiting=false;
+  }
+  const gap=dist(f,target),a=gap>.11?facing(f,target):face||f.alert?facing(f,h):f.angle;
+  f.angle=turnTo(f.angle,a,1-Math.exp(-dt*(f.act?19:11)));
+  easeBy('speed',gap<.06?0:min(gap*5.5,gap>3?8.6:f.lead?3.85:5.5),13);
+  let step=min(gap,f.speed*dt);
+  if(step>0){
+    const x=f.x+step*sin(a),z=f.z+step*cos(a);
+    if(dryPaws(g,x,z)){f.x=x;f.z=z}
+    else if(!g.district&&crossing(z)){
+      const bridge=closest(f,fords.map(x=>({x,z})));
+      f.x+=clamp(bridge.x-f.x,-step,step);
+    }else step=0;
+  }
+  f.walk+=step*4.75;
+  if(step&&floor(f.walk/PI)!==f.lastStep){
+    f.lastStep=floor(f.walk/PI);
+    if(d<6&&!f.alert&&f.lastStep%2===0)emit('paw',f.x,f.z,env.snow?'snow':env.rain>.3?'wet':'dry');
+    f.paws.push({x:f.x,z:f.z,t,a:f.angle,j:f.lastStep%2?1:-1});
+  }
+  while(f.paws.length>16||f.paws.length&&t-f.paws[0].t>4)f.paws.shift();
+  if(!f.attention&&!h.moving&&close&&!f.alert&&!f.sleep&&!f.act){
+    f.attention=9+2*sin(t);emit('snuffle',f.x,f.z);
+  }
+  easeBy('sit',sit&&gap<.18?1:0,8);
+  easeBy('curl',f.sleep&&gap<.24?1:0,4);
+  easeBy('nose',sniff?1:0,8);easeBy('happy',happy?1:0,6);
+  easeBy('ears',f.alert?1:f.sleep?-.8:0,9);
+  easeBy('head',clamp(atan2(sin(facing(f,h)-f.angle),cos(facing(f,h)-f.angle)),-.63,.63)*(face||close?1:0),9);
+  const u=clamp(f.clock/2.45);
+  f.contact=f.act?clamp(u*4)*clamp((1-u)*4):0;
+  h.affection=f.act&&f.contact?{u,fox:f,feed:f.act==='feed',y:foxLand(g,f.x,f.z)}:null;
+  h.throwing=f.toy&&f.toy.age<.6?f.toy.age/.6:0;
+}

@@ -49,3 +49,12 @@ End with “If the game disappeared tomorrow, would you download it again? Why?�
 3. In a Warden duel, try a posture finish and a health finish. Check both takes with blood disabled and with reduced motion on. Note the frame of any lost grip or foot slide.
 4. Turn the camera half a turn near the water with headphones at low volume. Listen for the change of side, the delay between a bamboo cut and its fall, and whether the rain masks a leap cue.
 5. Record browser, device, frame rate and input method separately. Simulated fights cannot measure display latency or listening comfort.
+
+## Pawprints in Rain v0.7 on physical devices
+
+Use a fresh browser profile for each run. Test Safari on iPhone and Chrome on Android with a real touch screen. Include a desktop with keyboard and headphones. Record the model, OS, browser version, display refresh rate, audio output and power-saving mode. These checks remain open until performed on hardware.
+
+1. Enable **Show device FPS and frame times** in Controls & sound. In **Fox trail · 3D**, allow 15 seconds for warm-up. Note FPS, p95 frame time and render size during rain, a sprint and a duel. The local display samples up to 120 animation frame intervals. It cannot measure end-to-end touch latency.
+2. Use the stick, turn the camera, open Fox and try Stay and Whistle. Rotate the device with the panel open. Verify that each collected sound and the close control are reachable. Pick up a sound and reopen the game to check the save.
+3. With low-volume headphones, compare paw steps, the cone landing, the two scratches and the fox breathing against the rain. Try again on the speaker. Confirm that muted play still shows the glint and that Reduce motion avoids the close camera move.
+4. In practice, hold movement while jumping and tackling, then guard and release. Interrupt a held input by switching apps. Confirm movement and guard release on return. Repeat after ten minutes and note any heat-related slowdown. For input latency use a high-speed recording of the finger and screen together and record the capture frame rate.

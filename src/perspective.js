@@ -1,8 +1,20 @@
 function camera(g,w,h){
- let p=g.p,r=g.yaw,b=g.pitch,d=g.zoom,sw=sin(r),cw=cos(r),sb=sin(b),cb=cos(b);
+ let p=g.p,r=g.yaw,b=g.pitch,d=g.zoom;
+ const close=!g.duel&&p.affection&&!g.still?ease(p.affection.u/.3)*(1-ease((p.affection.u-.69)/.31)):0;
+ if(close){
+   r=turnTo(r,PI-p.angle-1.29,close);
+   b+=(.249-b)*close;
+ }
+ const sw=sin(r),cw=cos(r),sb=sin(b),cb=cos(b);
  let R=[cw,0,sw],F=[sw*cb,-sb,-cw*cb],U=[sw*sb,cb,-cw*sb];
  let focus=[p.x,max(p.y+.99,.47),p.z];
  if(g.focusY!==undefined)focus[1]=g.focusY;
+ if(!g.duel&&p.affection&&!g.still){
+   const amount=close;
+   const fox=p.affection.fox;
+   focus=lerp3(focus,[fox.x,p.y+.68,fox.z],amount*.59);
+   d+=(min(d,2.56)-d)*amount;
+ }
  if(g.duel){
    focus=g.lock||lerp3(focus,[g.e.x,g.e.y+1,g.e.z],.46);
    const span=dist(g.p,g.e);
@@ -15,7 +27,7 @@ function camera(g,w,h){
  let eye=sub3(focus,mul3(F,d));
  let f=1.82*(w<h?w/h*1.14:1)*(1-.06*g.pace);
  return {eye,rightV:R,forwardV:F,upV:U,scaleV:[f*h/w,f],sizeV:[w,h],
-  T:g.time,wake:[p.cloth?.x||0,p.cloth?.z||0],hero:[p.x,p.y,p.z],weather:g.sky,lightDir:[.42,.56,-1],
+  T:g.time,day:g.day??1,wake:[p.cloth?.x||0,p.cloth?.z||0],hero:[p.x,p.y,p.z],weather:g.sky,lightDir:[.42,.56,-1],
   fog:[[.914,.658,.498],[.43,.586,.611],[.242,.31,.475]][g.sky],
   rings:Array.from({length:6},(_,i)=>g.waves[i]?[g.waves[i].x,g.waves[i].z,g.waves[i].t]:[0,0,-10]).flat()};
 }
@@ -234,7 +246,7 @@ const thirdPerson=(()=>{
    }else lock=framing=undefined;
    const contact=g.contact;
    sparks=sparks.filter(v=>g.time-v.t<.57);
-   const view={...lens,lock,framing,game:g,p,e,sky,duel:!!enemy,still,focusY:focus,
+   const view={...lens,day:g.district?1:env.daylight,lock,framing,game:g,p,e,sky,duel:!!enemy,still,focusY:focus,
      pace:still?0:p.lean,time:g.time,bits:g.reeds.bits,sparks,tracks,waves,
      touch:contact?{...contact,y:contact.y+floor(contact.x,contact.z)}:null};
    if(render.software)render(view,ctx);

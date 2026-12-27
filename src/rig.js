@@ -99,6 +99,8 @@ function actor(p,t,seated=false,contact=null,pose={}){
   const sc=big?1.2:enemy?1.09:1, a=p.angle,phase=p.walk||0;
   const lift=pose.lift??(p.lift||0), floorY=(pose.floor??(height(p.z)+.085))+lift;
   const swing=p.swing?clamp(1-p.swing/.21):0;
+  const affection=pose.cinema||enemy?null:p.affection;
+  const [kneel,leanIn,stroke]=affection?motion('pet',affection.u):[0,0,0];
   const charge=p.wind?clamp(1-p.wind/(enemy?p.duration:p.windTime)):0;
   const side=enemy?(p.turn%2?1:-1):p.combo===2?-1:1;
   const active=!!p.swing,ready=p.blocking||p.guard>0,down=p.broken>0||seated;
@@ -125,20 +127,25 @@ function actor(p,t,seated=false,contact=null,pose={}){
   const swim=!!pose.swim;
   const breathing=.009*sin(t*3.15+(enemy?.83:0));
   const flinch=p.hurt?sin(PI*clamp(p.hurt/(enemy?.105:.26))):0;
+  // Weight moves onto the lead foot before impact and unwinds into the
+  // recovery. The pivot follows the planted leg and leaves input timing alone.
+  const weight=path?(active?1-ease(swing/.76):ease((charge-.55)/.45)):0;
+  const pivot=.064*weight*side;
   const drive=pose.drive??(dodge[0]*cos(slip)+(active?.18*(1-swing):-.07*charge+.25*ease((charge-.7)/.3))-.18*flinch);
   const sit=seated?(pose.cinema?1:p.resting??1):0,run=pose.cinema?0:p.lean??(p.running&&p.moving?1:0);
-  const bend=pose.bend??(down?.35*(seated?sit:1):p.stun?.18:dodge[2]*.64+run*.19+brace*.073+(flight?.[2]??air*.16)+landed*.26+dive*.46+(swim?.63:0));
-  const turnLag=path||p.clash||ready?0:p.twist||0;
+  const bend=pose.bend??(leanIn+(down?.35*(seated?sit:1):p.stun?.18:dodge[2]*.64+run*.19+brace*.073+(flight?.[2]??air*.16)+landed*.26+dive*.46+(swim?.63:0)));
+  const recovery=path?ease(swing)*sin(swing*PI):0;
+  const turnLag=path||p.clash||ready?-.14*side*recovery:p.twist||0;
   const yaw=pose.yaw??((path?.[5]||0)+turnLag-.155*stride+.046*across-.22*brace+drag*.26*sin(slip)+.21*flinch);
-  const drop=pose.drop??(down?.39*(seated?sit:1):dodge[1]+.068*brace+.071*(active?1-ease(swing/.36):charge)+.04*abs(stride)+.171*landed+.06*air+.072*dive+breathing+.038*flinch);
-  const sway=.042*cos(phase)*gaitWeight*(1-air);
+  const drop=pose.drop??(kneel+(down?.39*(seated?sit:1):dodge[1]+.068*brace+.071*(active?1-ease(swing/.36):charge)+.04*abs(stride)+.171*landed+.06*air+.072*dive+breathing+.038*flinch));
+  const sway=.042*cos(phase)*gaitWeight*(1-air)+pivot;
   const base=[p.x+sway*cos(a),floorY-(p.stealth?.155:0),p.z-sway*sin(a)];
   const dir=(u,v,w)=>[u*cos(a)+w*sin(a),v,w*cos(a)-u*sin(a)];
   const at=(u,v,w)=>add3(base,mul3(dir(u,v,w),sc));
   const torso=(u,v,w)=>{
     let y=v-.81;
     let f=w*cos(yaw)-u*sin(yaw);
-    return at(u*cos(yaw)+w*sin(yaw)+y*(across*.085+.35*drag*sin(slip)),.81-drop+y*cos(bend)-f*sin(bend),
+    return at(u*cos(yaw)-pivot*clamp(y/.1)/sc+w*sin(yaw)+y*(across*.085+.35*drag*sin(slip)),.81-drop+y*cos(bend)-f*sin(bend),
       f*cos(bend)+y*sin(bend)+drive*y);
   };
   const robe=p.hurt?0xe88961:enemy?p.color:p.robe||0x284263;
@@ -153,7 +160,9 @@ function actor(p,t,seated=false,contact=null,pose={}){
       const step=pose.feet?.[j]?.[0]??(swingFoot*ahead+sit*.31+j*(.126+.21*drag*cos(slip)+air*.18+.104*brace+(pose.step||0)+.1*(active?1-recover:charge)));
       const raise=pose.feet?.[j]?.[1]??(gait[1]*gaitWeight*(1-air)*(1+run*.55)+(flight?flight[j===1?0:1]:fold*(j===1?.34:.16)));
       const sideFoot=.15*j+across*swingFoot*.78+j*.17*drag*abs(sin(slip));
-      const foot=at(sideFoot,.096+raise,step),hip=at(.126*j,.84-drop,.02);
+      const foot=at(sideFoot-pivot,.096+raise,step),hip=at(.126*j,.84-drop,.02+.052*weight);
+      const heel=weight*(side!==j?.056:0);
+      foot[1]+=heel;
       const planted=!pose.cinema&&p.feet?.[j];
       if(planted){
         foot[0]+=(planted.x-foot[0])*planted.weight;
@@ -165,10 +174,14 @@ function actor(p,t,seated=false,contact=null,pose={}){
       foot[1]+=adjust(foot[0],foot[2]);
       const sole=(y,w)=>{
         const pt=add3(foot,mul3(dir(0,y,w),sc));
-        pt[1]+=adjust(pt[0],pt[2])-adjust(foot[0],foot[2])-w*fold*.47;
+        pt[1]+=adjust(pt[0],pt[2])-adjust(foot[0],foot[2])-w*fold*.47-w*heel*4.7;
         return pt;
       };
       const knee=joint(hip,foot,dir((.24+sit*1.22)*j,0,1),.446*sc);
+      if(kneel&&j<0){
+        const planted=at(-.18,.102,.137);
+        for(let i=0;i<3;i++)knee[i]+=(planted[i]-knee[i])*ease(kneel/.34);
+      }
       if(pose.collapse&&j<0){
         const sunk=at(-.19,.108,.055);
         for(let i=0;i<3;i++)knee[i]+=(sunk[i]-knee[i])*pose.collapse;
@@ -253,10 +266,12 @@ function actor(p,t,seated=false,contact=null,pose={}){
   const long=pose.cinema||enemy?1:[1,1.27,.76,1.57,.51][p.weapon]||1;
   if(!pose.cinema&&!enemy&&!bind&&!active&&!p.wind&&!ready&&p.stance)
     blade=[blade,dir(-.13,.93,.345),dir(-.69,-.31,.65),dir(.18,.42,.89)][p.stance];
+  // Slide the scabbard back along the sash as the traveller kneels.
+  const tuck=affection?.fox.contact*.41||0;
   if(sheathed){
-    grip=lerp3(grip,torso(-.29,.87,.31),sheathed);
+    grip=lerp3(grip,torso(-.29,.87,.31-tuck),sheathed);
     blade=norm3(lerp3(blade,dir(-.19,-.29,-.945),sheathed));
-    if(!pose.edgeOnly)segment(torso(-.33,.82,.12),torso(-.51,.46,-1.15*long),.051,.036,ink);
+    if(!pose.edgeOnly)segment(torso(-.33,.82,.12-tuck),torso(-.51,.46,-1.15*long-tuck),.051,.036,ink);
   }
   if(pose.edgeOnly)return [add3(grip,mul3(blade,.16*sc)),add3(add3(grip,mul3(blade,1.525*sc*long)),[0,.08*sc,0])];
   const held=grip,heldAxis=blade;
@@ -280,8 +295,17 @@ function actor(p,t,seated=false,contact=null,pose={}){
       if(pose.cinema&&j<0)fist=lerp3(fist,torso(-.33,.83,.14),ease(sheathed*2));
       fist=lerp3(fist,torso(.315*j,.69+.21*run+.25*air,.084-.38*j*stride),pose.relax??sheathed);
     }
+    if(affection&&j>0){
+      const f=affection.fox,q=affection.feed?.54:.29+stroke;
+      const touch=[f.x+q*sin(f.angle),affection.y+(affection.feed?.58:.777)+.013*sin(t*3),f.z+q*cos(f.angle)];
+      const hand=ease(affection.u/.26)*(1-ease((affection.u-.73)/.27));
+      fist=lerp3(fist,touch,hand);
+      if(affection.feed&&affection.u<.49)segment(fist,add3(fist,[0,.082,0]),.061,.035,0xec402f);
+    }
+    if(!pose.cinema&&p.throwing&&j>0)fist=torso(...motion('toss',p.throwing));
     if(swim)fist=torso(j*(.5+.28*sin(phase)),1.28+.2*cos(phase),.57*cos(phase));
-    let elbow=joint(shoulder,fist,dir(j*.76,-1,-.26),.367*sc);
+    const spread=.76+.19*brace+.082*weight;
+    let elbow=joint(shoulder,fist,dir(j*spread,-1,-.26+.23*weight),.367*sc);
     segment(shoulder,elbow,.123,pose.travel?.149:.114,pose.travel?0xe6d7ba:robe);
     segment(elbow,fist,pose.travel?.15:.103,.064,pose.travel?0xf3ebd6:cloth);
     segment(lerp3(elbow,fist,.64),lerp3(elbow,fist,.76),.084,.083,trim);
@@ -290,7 +314,7 @@ function actor(p,t,seated=false,contact=null,pose={}){
   const transverse=norm3(cross3(blade,abs(blade[1])>.96?[0,0,1]:[0,1,0]));
   const up=cross3(transverse,blade);
   if(sheathed>.77){
-    segment(grip,torso(-.24,1.0,.65),.037,.034,ink);
+    segment(grip,torso(-.24,1.0,.65-tuck),.037,.034,ink);
     segment(grip,steel(.032),.078,.076,gold);
   }
   if(sheathed<.98)dress('katana',(x,y,z)=>add3(steel(z),add3(mul3(transverse,x*sc),mul3(up,y*sc))),

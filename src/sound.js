@@ -185,6 +185,34 @@ const sound=(()=>{
     };
     const tap=(f,k,d)=>voice(f,f*.35,k,d,pan,0,true);
     switch(type){
+      case 'whistle':
+        voice(847,1420,.031,.38,pan);voice(1132,914,.021,.3,pan,.19);break;
+      case 'paw':
+        voice(info==='snow'?2800:1230,361,.029,.102,pan,0,true);
+        voice(info==='wet'?1490:612,280,.018,.093,pan,.068,true);break;
+      case 'snuffle':case 'foxBreath':
+        voice(1870,590,.045,.38,pan,0,true);
+        voice(650,1480,.023,.28,pan,.17,true);break;
+      case 'yip':
+        voice(610,950,.036,.16,pan);voice(950,403,.029,.16,pan,.082);
+        voice(1604,840,.028,.19,pan,.012,true);break;
+      case 'fur':case 'nibble':
+        for(let j=0;j<3;j++)voice(type==='fur'?1740:3230,620,.039,type==='fur'?.45:.12,pan,j*(type==='fur'?.36:.16),true);
+        break;
+      case 'scratch':case 'toss':case 'coneLand':
+        tap(type==='coneLand'?413:1740,.067,.22);
+        voice(1240,403,.036,.17,pan,.074,true);break;
+      case 'flutter':case 'hoof':
+        for(let j=0;j<5;j++)voice(type==='hoof'?371:1630,201,.053/(1+j*.29),.24,pan,j*.12,true);
+        break;
+      case 'keepsake':{
+        const hz=[441,926,1220,1739,782,547][info];
+        voice(hz,hz*(info===2?1.39:.97),.069,info===3?2.41:.87,pan);
+        voice(hz*2.04,hz*1.98,.023,1.23,pan,.03);
+        for(let i=0;i<4;i++)voice([2400,804,1260,3270,1608,551][info],360,
+          .056/(1+i*.55),[.17,.66,.59,.09,.33,.21][info],pan,i*.15,true);
+        break;
+      }
       case 'echo':{
         const level=.075/(1+info.d*.14);
         if(info.kind==='Whisper')voice(2200,645,.085,.77,pan,0,true);
