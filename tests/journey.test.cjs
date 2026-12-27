@@ -410,3 +410,22 @@ test('fox, berry consumption and home arrangements persist without repeat feedin
   const r=journey(true,g.save()).life;
   assert.equal(r.name,'Hoshi');assert.equal(r.bond,3);assert.equal(r.gifts.length,1);assert.equal(r.decor[4],1);
 });
+test('crossed blades converge at the spark and the edge path is continuous at impact',()=>{
+ const sample=vm.runInContext(`(()=>{
+   target={triangle(){}};
+   const meet={x:0,y:1.31,z:0};
+   const blades=[{x:0,z:-.95,angle:0},{x:0,z:.95,angle:PI,kind:'warden',color:0xa66244}].map(p=>{
+     const measure={};actor({...p,clash:.08},0,false,meet,{measure,floor:0});
+     const v=sub3(measure.tip,measure.grip),d=sub3([0,meet.y,0],measure.grip);
+     return {miss:hypot(...cross3(v,d))/hypot(...v),length:hypot(...v),depth:hypot(...d)};
+   });
+   const jump=['heavy','thrust','moon',null].map(art=>{
+     const p={art,windTime:.065};
+     const a=cutPath(p,1,-.00001),b=cutPath(p,1,.00001);
+     return max(...a.map((v,i)=>abs(v-b[i])));
+   });
+   return {blades,jump};
+ })()`,context);
+ for(const blade of sample.blades){assert.ok(blade.miss<.04);assert.ok(blade.depth<blade.length)}
+ assert.ok(sample.jump.every(v=>v<.003));
+});

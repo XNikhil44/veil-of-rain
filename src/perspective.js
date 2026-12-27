@@ -3,7 +3,11 @@ function camera(g,w,h){
  let R=[cw,0,sw],F=[sw*cb,-sb,-cw*cb],U=[sw*sb,cb,-cw*sb];
  let focus=[p.x,max(p.y+.99,.47),p.z];
  if(g.focusY!==undefined)focus[1]=g.focusY;
- if(g.duel){focus=lerp3(focus,[g.e.x,g.e.y+1,g.e.z],.32);d=max(d,5.3)}
+ if(g.duel){
+   focus=g.lock||lerp3(focus,[g.e.x,g.e.y+1,g.e.z],.46);
+   const span=dist(g.p,g.e);
+   d=max(d,4.84,(span+2.1)*.61*max(1,min(1.46,h/w)));
+ }
  for(let q=.64;q<d;q+=.14){
   const [x,y,z]=sub3(focus,mul3(F,q));
   if((g.game.district?max(Reed.roof(x,z),Reed.floorAt(x,z),0):height(z))>y-.21){d=max(.61,q-.18);break}
@@ -15,10 +19,40 @@ function camera(g,w,h){
   fog:[[.914,.658,.498],[.43,.586,.611],[.242,.31,.475]][g.sky],
   rings:Array.from({length:6},(_,i)=>g.waves[i]?[g.waves[i].x,g.waves[i].z,g.waves[i].t]:[0,0,-10]).flat()};
 }
+// Store nearby triangles together once. Cull entire boxes in camera space,
+// with independent bounds for the upside-down reflection pass.
+function clusters(batch){
+ const cells=new Map(),a=batch.a;
+ for(let i=0;i<batch.n;i+=24){
+   const key=floor(a[i]/9)*100+floor(a[i+2]/9);
+   if(!cells.has(key))cells.set(key,{indices:[],lo:[Infinity,Infinity,Infinity],hi:[-Infinity,-Infinity,-Infinity]});
+   const c=cells.get(key);c.indices.push(i);
+   for(let j=i;j<i+24;j+=8)for(let k=0;k<3;k++){
+     c.lo[k]=min(c.lo[k],a[j+k]);c.hi[k]=max(c.hi[k],a[j+k]);
+   }
+ }
+ const sorted=new Float32Array(batch.n);
+ let offset=0;
+ const runs=[];
+ for(const {lo,hi,indices} of cells.values()){
+   const start=offset/8;
+   for(const i of indices)for(let j=i;j<i+24;j++)sorted[offset++]=a[j];
+   const [x,y,z]=lerp3(lo,hi,.5);
+   runs.push({x,y,z,r:hypot(...sub3(hi,lo))*.5+.7,start,count:offset/8-start});
+ }
+ batch.a=sorted;
+ return runs;
+}
+function visible(cell,cam,mirror){
+ const x=cell.x-cam.eye[0],y=(mirror?-cell.y:cell.y)-cam.eye[1],z=cell.z-cam.eye[2];
+ const dot=v=>v[0]*x+v[1]*y+v[2]*z,d=dot(cam.forwardV);
+ return d+cell.r>0&&abs(dot(cam.rightV))*cam.scaleV[0]<d+cell.r*(1+cam.scaleV[0])
+   &&abs(dot(cam.upV))*cam.scaleV[1]<d+cell.r*(1+cam.scaleV[1]);
+}
 function renderer(canvas,overlay,geo){
  const {scenery,actors}=geo;
  const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:false});
- if(!gl)return raster(canvas,overlay,geo);
+ if(!gl)return Object.assign(raster(canvas,overlay,geo),{software:true});
  const scene=scenery(),dynamic=new Batch(64000);
  function program(v,f){
   let p=gl.createProgram();
@@ -47,12 +81,21 @@ function renderer(canvas,overlay,geo){
   for(let k=0;k<3;k++){
    gl.enableVertexAttribArray(k);gl.vertexAttribPointer(k,k===2?2:3,gl.FLOAT,false,32,12*k)
   }
+  const runs=!moving&&batch.n>24000?clusters(batch):null;
   if(!moving)gl.bufferData(gl.ARRAY_BUFFER,batch.values(),gl.STATIC_DRAW);
   gl.bindVertexArray(null);
-  return (upload=false)=>{
+  return (upload=false,cam=null,mirror=false)=>{
    gl.bindVertexArray(vao);
    if(upload){gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,batch.values(),gl.DYNAMIC_DRAW)}
-   gl.drawArrays(gl.TRIANGLES,0,batch.n/8);
+   if(!runs||!cam){gl.drawArrays(gl.TRIANGLES,0,batch.n/8);return}
+   let first=0,count=0;
+   for(const c of runs){
+     if(visible(c,cam,mirror)){
+       if(!count)first=c.start;
+       count+=c.count;
+     }else if(count){gl.drawArrays(gl.TRIANGLES,first,count);count=0}
+   }
+   if(count)gl.drawArrays(gl.TRIANGLES,first,count);
   }
  }
  let fixed=mesh(scene.fixed),grass=mesh(scene.meadow),water=mesh(scene.water),cast=mesh(dynamic,true);
@@ -75,7 +118,7 @@ function renderer(canvas,overlay,geo){
  let shadows=buffer(2048,2048,true),mirror=buffer(480,270,false);
  function begin(b){gl.bindFramebuffer(gl.FRAMEBUFFER,b.f);gl.viewport(0,0,b.w,b.h);gl.clear(gl.DEPTH_BUFFER_BIT)}
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
- let shadowReady=false;
+ let shadowReady=false,reflected=null,mirrorTime=0;
  function render(g){
   let w=canvas.width,h=canvas.height,cam=camera(g,w,h);actors(g,dynamic);
   // Feed the four closest lanterns to the fragment shader, in world space.
@@ -86,14 +129,20 @@ function renderer(canvas,overlay,geo){
    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,shadows.tex);
   }
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,null);
+  // Refresh water at half rate during a stationary duel, and immediately
+  // on camera motion. Upload the moving mesh exactly once in either case.
+  let upload=true;
   function pass(b,mode){
    begin(b);const u={...cam,sizeV:[b.w,b.h],mode,depthTex:1,reflection:0};
    gl.bindVertexArray(null);use(sky,u);gl.drawArrays(gl.TRIANGLES,0,3);
-   use(world,u);fixed();cast(mode===1);
+   use(world,u);fixed(false,cam,mode===1);cast(upload);upload=false;
   }
-  pass(mirror,1);
+  if(!reflected||g.time<mirrorTime||g.time-mirrorTime>=1/30||g.sky!==reflected.weather||
+     cam.eye.some((v,i)=>abs(v-reflected.eye[i])>.025)||cam.sizeV[0]!==reflected.sizeV[0]){
+    pass(mirror,1);reflected=cam;mirrorTime=g.time;
+  }
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,mirror.tex);
-  pass({w,h,f:null},0);grass();
+  pass({w,h,f:null},0);grass(false,cam);
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);water();gl.disable(gl.BLEND);
   effects(g,overlay,cam,scene.lights);
  }
@@ -104,11 +153,12 @@ function renderer(canvas,overlay,geo){
 // Only the camera eases. Inputs are converted into world axes at event time.
 const thirdPerson=(()=>{
  const cache=[],lens={yaw:0,pitch:.22,zoom:4.75,wait:0};
- let focus,owner,lastDistrict,sparks=[],tracks=[],waves=[],drag=null;
+ let lock,focus,owner,lastDistrict,sparks=[],tracks=[],waves=[],drag=null;
  function active(g){return !!(g.district||g.follow)}
  function reset(g){
-   owner=g;lastDistrict=g.district;focus=undefined;sparks=[];tracks=[];waves=[];
+   owner=g;lastDistrict=g.district;lock=focus=undefined;sparks=[];tracks=[];waves=[];
    Object.assign(lens,{yaw:0,pitch:.22,zoom:4.75,wait:0});
+   if(g.foes[0]){lens.yaw=PI-facing(g.hero,g.foes[0])+1.13;lens.pitch=.35}
  }
  function event(g,type,x,z,contact){
   if(!active(g))return;
@@ -121,10 +171,10 @@ const thirdPerson=(()=>{
     tracks.push({x:x+cos(p.angle)*offset,z:z-sin(p.angle)*offset,a:p.angle,t});
     if(tracks.length>32)tracks.shift();
   }
-  const count={parry:46,auto:22,cut:11,block:12,counter:17,awaken:42,riposte:23,break:31}[type]||0;
+  const count={blood:g.blood?17:0,split:19,chip:12,parry:46,auto:22,cut:11,block:12,counter:17,awaken:42,riposte:23,break:31}[type]||0;
   for(let i=0;i<count;i++){
     const a=i*2.4,k=1+i%7*.76;
-    sparks.push({x,y:(contact?.y||1.13)+(g.district?Reed.land(x,z):height(z)),z,
+    sparks.push({kind:type==='split'?'chip':type,x,y:(contact?.y||1.13)+(g.district?Reed.land(x,z):height(z)),z,
       vx:k*sin(a),vy:sin(i*1.91)*3.2+1.6,vz:k*cos(a),t});
   }
  }
@@ -143,6 +193,10 @@ const thirdPerson=(()=>{
      cache[idx]={canvas,air,render:renderer(canvas,air,terrain(g.district))};
    }
    const {canvas,air,render}=cache[idx];
+   if(render.software&&ctx.canvas.height>306){
+     const ratio=ctx.canvas.width/ctx.canvas.height;
+     ctx.canvas.height=round(min(306,554/ratio));ctx.canvas.width=round(ctx.canvas.height*ratio);
+   }
    if(canvas.width!==ctx.canvas.width||canvas.height!==ctx.canvas.height){
      canvas.width=air.width=ctx.canvas.width;canvas.height=air.height=ctx.canvas.height;
    }
@@ -155,22 +209,35 @@ const thirdPerson=(()=>{
    const sky=g.district?g.reeds.sky:env.snow?2:env.rain>.16?1:0;
    const k=still?1:1-Math.exp(-dt*8);
    if(enemy&&lens.wait<=0){
-     lens.pitch+=((.41-lens.pitch)*k*.55);
+     lens.pitch=abs(lens.pitch-.35)<.001?.35:lens.pitch+(.35-lens.pitch)*k*.55;
    }
    if(lens.wait>0)lens.wait-=dt;
-   else if(enemy)lens.yaw=turnTo(lens.yaw,PI-facing(hero,enemy)+.98,k*.69);
+   else if(enemy&&!hero.dash&&!enemy.dash){
+     const target=PI-facing(hero,enemy)+1.13;
+     const gap=turnTo(lens.yaw,target,1)-lens.yaw;
+     if(abs(gap)>.032)lens.yaw+=clamp(gap*k*.65,-dt*3.5,dt*3.5);
+   }
    const aim=max(p.y+.99,.47);
    focus=focus===undefined||abs(focus-aim)>2?aim:focus+(aim-focus)*k;
+   if(abs(focus-aim)<.002)focus=aim;
+   if(e){
+     const centre=lerp3([p.x,focus,p.z],[e.x,e.y+1,e.z],.46);
+     if(!lock||still||hypot(...sub3(lock,centre))>2)lock=centre;
+     else for(let i=0;i<3;i++)if(abs(centre[i]-lock[i])>.034)lock[i]+=(centre[i]-lock[i])*k;
+   }else lock=undefined;
    const contact=g.contact;
    sparks=sparks.filter(v=>g.time-v.t<.57);
-   const view={...lens,game:g,p,e,sky,duel:!!enemy,still,focusY:focus,
+   const view={...lens,lock,game:g,p,e,sky,duel:!!enemy,still,focusY:focus,
      pace:still?0:p.lean,time:g.time,bits:g.reeds.bits,sparks,tracks,waves,
      touch:contact?{...contact,y:contact.y+floor(contact.x,contact.z)}:null};
-   render(view);
-   ctx.drawImage(canvas,0,0);ctx.drawImage(air,0,0);
+   if(render.software)render(view,ctx);
+   else{
+     render(view);
+     ctx.drawImage(canvas,0,0);ctx.drawImage(air,0,0);
+   }
    particles.length=0;
  }
- function start(e){drag={x:e.clientX,y:e.clientY,id:e.pointerId,moved:false}}
+ function start(e){drag={x:e.clientX,y:e.clientY,id:e.pointerId,primary:e.button===0,moved:false}}
  function move(e){
    if(e.pointerId!==drag?.id||!drag)return;
    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
@@ -179,7 +246,7 @@ const thirdPerson=(()=>{
  }
  function release(e){
    if(!drag||drag.id!==e.pointerId)return false;
-   const tap=!drag.moved;drag=null;return tap&&e.pointerType==='mouse';
+   const tap=drag.primary&&!drag.moved;drag=null;return tap&&e.pointerType==='mouse';
  }
  return {active,draw,event,reset,moveInput,lens,start,move,release,turn};
 })();

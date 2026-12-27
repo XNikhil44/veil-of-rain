@@ -31,7 +31,15 @@ function play(n=1){for(let i=0;i<n;i++)nextFrame(now+=80)}
 function key(code){listeners.keydown({code,timeStamp:now,preventDefault(){}})}
 function up(code){listeners.keyup({code,timeStamp:now})}
 assert.ok(ready);assert.ok(!game.assist);assert.deepEqual(slots.journey.cleared,[0]);
-nodes.train.click();play();assert.ok(game.practice);key('KeyE');play();assert.equal(mode,'title');
+const campaignBefore=JSON.stringify(slots);
+nodes.duel.click();play();assert.ok(game.arena.reed&&game.district);
+const pressed={button:0,pointerId:4,pointerType:'mouse',timeStamp:now};
+scene.onpointerdown(pressed);assert.ok(game.hero.wind>0);scene.onpointerup(pressed);
+game.phase='dead';play();nodes.resume.click();play();assert.equal(game.phase,'fight');
+game.reeds.won=true;play();assert.equal(mode,'won');nodes.resume.click();play();
+assert.ok(game.arena.reed&&!game.reeds.won);key('Escape');nodes.home.click();
+assert.equal(JSON.stringify(slots),campaignBefore);
+nodes.train.click();play();assert.ok(game.practice&&game.follow);key('KeyE');play();assert.equal(mode,'title');
 nodes.garden.click();play();
 key('KeyV');nodes.zoom.selectedIndex=1;nodes.zoom.onchange();nodes.stash.click();
 nodes.zoom.selectedIndex=2;nodes.zoom.onchange();nodes.recall.click();assert.equal(game.life.zoom,1);
@@ -89,7 +97,7 @@ key('KeyV');nodes.styleTab.click();nodes.plus.click();play();
 assert.equal(game.life.cycle,1);assert.equal(game.stage,0);assert.equal(game.life.choice,'');
 assert.equal(read('previousJourney',{}).cleared.length,5);assert.equal(read('peaceful',{}).cleared.length,5);
 key('Escape');nodes.home.click();nodes.reed.click();play();
-assert.ok(game.district);key('KeyN');play();assert.equal(game.reeds.sky,1);
+assert.ok(game.district);key('KeyJ');play(3);assert.ok(game.canes.some(b=>b.cut));key('KeyN');play();assert.equal(game.reeds.sky,1);
 key('KeyI');assert.equal(mode,'pack');nodes.closepack.click();key('KeyV');nodes.reedHome.click();play();
 key('Escape');nodes.home.click();nodes.continue.click();play();assert.ok(game.district);
 Object.assign(game.hero,{x:0,z:-18,y:.83});game.action('use');play();

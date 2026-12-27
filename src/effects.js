@@ -1,8 +1,8 @@
-function effects(g,canvas,c,lights){
+function effects(g,canvas,c,lights,composite=false){
  const land=g.game.district?Reed.land:(x,z)=>height(z);
  const roof=g.game.district?Reed.roof:()=>-50;
  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,t=g.time;
- ctx.clearRect(0,0,w,h);
+ if(!composite)ctx.clearRect(0,0,w,h);
  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
  function projectPoint(a){
   const d=sub3(a,c.eye),z=dot(d,c.forwardV);

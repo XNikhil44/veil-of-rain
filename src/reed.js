@@ -82,8 +82,39 @@ function vertical(g,dt,emit){
 function foot(p,sky){
  return p.y<0?'splash':p.y>3&&roof(p.x,p.z)>0||p.y>land(p.x,p.z)+.03?'wood':sky===2?'snowStep':'foot';
 }
+// Each trip seeds the same gate and forest. Cuts live only for that visit.
+function grove(){
+ const stems=[];
+ function plant(x,z){
+  const i=stems.length;
+  stems.push({x,z,y:land(x,z),h:4.7+1.8*sin(i*7.8),r:.089+.017*cos(i*4),cut:null});
+ }
+ for(const pair of [[-.69,10.48],[.72,10.36],[-1.48,9.8],[1.63,9.45],[-1.3,8.9],[1.74,8.57]])plant(...pair);
+ for(let i=0;i<96;i++){
+  const x=-24+12*((i*.618034)%1),z=-14+25*((i*.37191)%1);
+  if(land(x,z)>.24&&path(x,z)>.86&&x*x+z*z<800)plant(x,z);
+ }
+ return stems;
+}
+function slice(g,emit){
+ const p=g.hero,reach=[2.02,2.45,1.66,2.89,1.23][g.life.weapon];
+ const side=p.combo===2?-1:1;
+ let hits=0;
+ for(const b of g.canes){
+  const dx=b.x-p.x,dz=b.z-p.z,d=hypot(dx,dz);
+  const lateral=dx*cos(p.angle)-dz*sin(p.angle),ahead=dx*sin(p.angle)+dz*cos(p.angle);
+  if(b.cut||d>reach+b.r||ahead<.17||abs(lateral)>ahead*1.62)continue;
+  if(p.art==='heavy'&&abs(lateral)>.48)continue;
+  const y=p.y+1.04-b.y+side*lateral*.29;
+  if(y<.17||y>b.h-.3)continue;
+  b.cut={t:g.time,y,a:p.angle-side*.68+lateral*.2,side};
+  if(!hits++)emit('split',b.x,b.z,{y});
+  else emit('chip',b.x,b.z,{y});
+ }
+ return hits;
+}
 function atGate(p){
  Object.assign(p,{x:0,z:11.8,y:land(0,11.8),angle:PI,vy:0,vx:0,vz:0,ground:true,grace:0,jumpBuffer:0,swim:false,landing:0});
 }
-return {land,path,roof,houses,floorAt,bells,warden,court,gatePoint,nearby,goal,move,jump,vertical,foot,atGate,ring};
+return {grove,slice,land,path,roof,houses,floorAt,bells,warden,court,gatePoint,nearby,goal,move,jump,vertical,foot,atGate,ring};
 })();

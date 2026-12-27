@@ -69,3 +69,47 @@ test('dodge exit can buffer guard but an early tap cannot cancel dodge',()=>{
  g.action('guard');assert.equal(g.hero.guard,0);play(g,6);
  assert.equal(g.hero.dash,0);assert.ok(g.hero.guard>0&&g.hero.guard<=.15)
 });
+test('a swing cuts both gate canes once, ignores stems behind, and resets on re-entry',()=>{
+ const cues=[],g=journey(false,null,t=>cues.push(t));
+ g.travel();
+ const behind={...g.canes[0],z:g.hero.z+.7};g.canes.push(behind);
+ g.action('hit');play(g,12);
+ assert.equal(g.canes.filter(c=>c.cut).length,2);
+ assert.equal(behind.cut,null);
+ assert.notEqual(g.canes[0].cut.y,g.canes[1].cut.y);
+ play(g,50);g.action('hit');play(g,15);
+ assert.equal(cues.filter(t=>t==='split').length,1);
+ g.travel();g.travel();assert.ok(g.canes.every(c=>!c.cut));
+ const q=area(true);q.action('hit');play(q,20);
+ assert.ok(q.canes.every(c=>!c.cut));
+});
+test('a sideways dodge moves off the attack line while facing the attacker',()=>{
+ const g=area(false);at(g,Reed.court);g.action('use');
+ const p=g.hero,e=g.foes[0];g.action('dodge',{x:1});play(g,19);
+ assert.ok(p.x>1.4);
+ assert.ok(Math.cos(Math.atan2(e.x-p.x,e.z-p.z)-p.angle)>.93);
+});
+test('a return cut can be deflected twice or interrupted by an immediate counter',()=>{
+ for(const counter of [false,true]){
+   const g=area(false);at(g,Reed.court);g.action('use');
+   const e=g.foes[0];e.z=g.hero.z-1.79;
+   Object.assign(e,{move:'cut',wind:.04,duration:.71,follow:true});
+   g.action('guard');play(g,6);
+   assert.equal(g.parries,1);assert.equal(e.reply,true);
+   if(counter){
+     g.action('hit');play(g,32);
+     assert.ok(!e.reply&&!e.wind&&e.hp<e.maxHp);
+   }else{
+     for(let i=0;i<120&&(!e.wind||e.wind>.08);i++)play(g,1);
+     assert.equal(e.move,'reply');g.action('guard');play(g,12);
+     assert.equal(g.parries,2);assert.equal(g.hero.hp,100);
+   }
+ }
+});
+test('the Warden court leaves space for a full dry backstep',()=>{
+ const g=area(false);at(g,Reed.court);g.action('use');
+ const start=g.hero.z;g.action('dodge');play(g,26);
+ assert.ok(g.hero.z>start+2.25);
+ play(g,60,{z:1});
+ assert.ok(Reed.land(g.hero.x,g.hero.z)>.15);
+});

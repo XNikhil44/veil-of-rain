@@ -25,14 +25,13 @@ function raster(canvas,overlay,geo){
  }
  let ground=partition(scene.fixed),field=partition(scene.meadow);
  function frame(){
-  let a=canvas.width/canvas.height;
-  H=round(min(canvas.height,306,554/a));W=round(H*a);
+  W=canvas.width;H=canvas.height;
   image=ctx.createImageData(W,H);rgb=new Uint32Array(image.data.buffer);depth=new Float32Array(W*H);
   still=new Uint32Array(W*H);stillZ=new Float32Array(W*H);grain=new Int8Array(W*H);
   for(let i=0;i<grain.length;i++)grain[i]=rand(-6,6);
   last='';
  }
- const small=document.createElement('canvas'),sctx=small.getContext('2d');
+
  function skybox(){
   let horizon=clamp(H*.5+F[1]*f/max(.001,U[1]),-1500,H);
   let hi=[0x334563,0x1a333f,0x101735][sky],lo=[0xffb971,0x91a6a5,0x556184][sky];
@@ -77,11 +76,11 @@ function raster(canvas,overlay,geo){
    }
   }
  }
- function batch(a,n,grass=false){
+ function batch(a,n,grass=false,stride=24){
   const rx=R[0],rz=R[2],fx=F[0],fy=F[1],fz=F[2],ux=U[0],uy=U[1],uz=U[2];
   const hh=H*.5,hw=W*.5,limit=hw/f,playerZ=(cam.hero[0]-ex)*fx+(cam.hero[1]+.92-ey)*fy+(cam.hero[2]-ez)*fz;
   let cr=[1.19,.75,.43][sky],cg=[1.03,.88,.54][sky],cb=[.85,.95,.88][sky];
-  for(let i=0;i<n;i+=24){
+  for(let i=0;i<n;i+=stride){
    let x=a[i]-ex,y=a[i+1]-ey,z=a[i+2]-ez,k=a[i+6];
    let d=x*fx+y*fy+z*fz,m=x*rx+z*rz;
    if(d<-.9||abs(m)>d*limit+(grass?.69:5.9)||grass&&(d<1.39||d>24))continue;
@@ -137,13 +136,13 @@ function raster(canvas,overlay,geo){
    }
   }
  }
- return function draw(g){
-  if(!image||W!==round(H*canvas.width/canvas.height)){
-   frame();small.width=W;small.height=H;
+ return function draw(g,out=ctx){
+  if(!image||W!==canvas.width||H!==canvas.height){
+   frame();
   }
   cam=camera(g,W,H);cam.district=g.game.district;F=cam.forwardV;R=cam.rightV;U=cam.upV;f=cam.scaleV[1]*H*.5;
   [ex,ey,ez]=cam.eye;[fogR,fogG,fogB]=cam.fog.map(x=>x*255);sky=g.sky;t=g.time;
-  let key=[ex,ey,ez,...F,f,sky].join();
+  let key=[ex,ey,ez,...F,f,sky].map(x=>round(x*2000)).join();
   if(key!==last){
    depth.fill(0);skybox();
    for(let c of ground){
@@ -156,10 +155,12 @@ function raster(canvas,overlay,geo){
   for(let c of field){
    let x=c.x-ex,z=c.z-ez;
    if(x*x+z*z>540||x*F[0]+z*F[2]<-5||abs(x*R[0]+z*R[2])>(x*F[0]+z*F[2]+6)*W/(2*f)+4)continue;
-   batch(c.v,c.v.length,true);
+   const d=x*x+z*z;batch(c.v,c.v.length,true,d>225?96:d>100?48:24);
   }
   actors(g,dynamic);batch(dynamic.a,dynamic.n);lake();
-  sctx.putImageData(image,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(small,0,0,canvas.width,canvas.height);
-  effects(g,overlay,cam,scene.lights);
+  // The CSS pixel-art surface already scales to the window. Composite
+  // effects here to avoid two full-size canvas copies on CPU devices.
+  out.putImageData(image,0,0);
+  out.save();effects(g,out.canvas,cam,scene.lights,true);out.restore();
  }
 }

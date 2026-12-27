@@ -200,6 +200,13 @@ const sound=(()=>{
         voice(type==='wood'?204:110,79,.044,.113,pan);
         if(type==='foot')voice(2200,740,.039,.12,pan,.037,true);
         break;
+      case 'split':
+        tap(4100,.19,.064);
+        voice(865,478,.082,.13,pan,.014);
+        voice(390,273,.063,.22,pan,.033);
+        voice(1960,680,.065,.52,pan,.11,true);
+        voice(287,134,.062,.18,pan,.78,true);
+        break;
       case 'bamboo':
         voice(413,399,.025,.34,pan);voice(890,744,.009,.23,pan,.028);
         break;

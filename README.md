@@ -1,18 +1,24 @@
-# Veil of Rain · Reed Moon v0.4
+# Veil of Rain · Cutting Rain v0.5
 
 The valley has gone quiet. Only the rain is left. Five guardians hold the sounds of the forest, and you can bring them back with a sword or with a little patience.
 
 ![The traveller and fox at the Reed Moon gate](assets/reed.jpg)
 
-## Play v0.4
+## [Play v0.5 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
 
-Choose **Code → Download ZIP** on the main branch. Extract the ZIP and open **index.html**. All graphics, scripts and ambience are included. The [earlier hosted demo](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site) is a separate deployment.
+Choose **Code → Download ZIP** on the main branch. Extract the ZIP and open **index.html**. All graphics, scripts and ambience are included.
+
+- **Warden duel · 3D** starts a rainy, full-health rematch with a temporary character. Retry or return to the title without changing either campaign save.
+- **3D parry practice** starts a harmless sparring session. Tap K on cyan, then J to counter. A double cut can come back after the first deflection. Counter immediately to interrupt the reply or wait and deflect the second beat. Space alone retreats, while a movement key plus Space dodges in that direction.
+- **Reed Moon · 3D** starts facing a small stand of bamboo. Press J or tap Slash at the gate. More stems grow around the western grove. Cuts persist for that visit. Leave and return to reset them. Peaceful walk leaves them undisturbed.
+
+The sword path now drives the short edge trail, grip, elbow reach and shoulder rotation. Both fighters align to a common contact point on a deflection. The software renderer draws directly to the pixel canvas. WebGL culls groups of scenery outside the camera and can reuse water reflections between stationary frames.
 
 Choose **Reed Moon · 3D** to visit the lakeside district in your Journey slot. From Journey or Peaceful walk, press **G** or use **Valley → Visit Reed Moon** outside combat. Return with G or interact at the entrance. Your current weapon, stance, charms, tea and campaign progress travel with you. Continue returns to the district entrance if you last saved there. The original valley checkpoint stays available.
 
 - Swim to the island, walk west to the bamboo grove and climb the wooden stairs in the eastern village. Run and jump between roof ridges to reach the northeast bell. Use **E** to ring each bell. The three bells together add four stamina per second in both areas of the current slot.
 - The **Warden of the Reeds** offers an optional duel on the north bank in Journey. Watch for a second cut below half health. The original five guardian victories remain separate. Peaceful walk has no Warden duel.
-- Press **Y** to switch between the original view and third-person exploration in the main valley, including guardian fights. In Reed Moon, Y switches between follow and elevated views. Drag to look around. Use the wheel to zoom. The compass and movement turn with the camera.
+- Press **Y** to switch between the original view and third-person exploration in the main valley, including guardian fights. In Reed Moon, Y switches between follow and elevated views. Drag to look around. In combat, hold the middle mouse button to orbit. Left mouse attacks on press while locked on. Use the wheel to zoom. The compass and movement turn with the camera.
 - In Reed Moon, use **Shift** to run, **U** to jump, **N** for dusk, rain or snow and **I** for the district map. On touch, push the stick to its edge to run. The Valley panel has weather and return controls. **Space** remains dodge and **L** stays Moon Arc across both areas.
 - The 3D camera uses WebGL 2 when available. The software renderer has simpler water, lighting and grass. Low-power devices may run more smoothly in the original view. The new map has a boundary and some decorative objects are passable.
 
@@ -21,7 +27,7 @@ Choose **Reed Moon · 3D** to visit the lakeside district in your Journey slot. 
 - **Sound garden** unlocks all audio layers for a listening session. Press **V** or tap **Valley**. Try Red bridge, Night and Drizzle, then set the seven sliders by ear. You can also choose Maple pond, Bamboo pool or Bell court. This mode never writes campaign progress.
 - **Peaceful walk** starts with the white fox. Follow the compass to a keeper, press **E** for a clue and solve the local puzzle. Hold **B** or the touch Echo button to reveal the source of a sound. Use the visual clues if you play muted. Then return to the marked bell. Each sound has its own seal. You can explore in any order.
 - **Journey** takes you to a bell for a duel. After you win, the sound and its combat benefit stay with you. You can rematch a guardian. A keeper also offers an optional echo duel on a second interaction.
-- **Parry practice** puts you in a harmless fight. Tap **K** when the arc turns cyan, then **J** when the blades spark. Press **E** to leave.
+- **3D parry practice** puts you in a harmless fight. Tap **K** when the arc turns cyan, then **J** when the blades spark. Press **E** to leave.
 
 ## The five lost sounds
 

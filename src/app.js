@@ -96,9 +96,9 @@ function layout(keepInput=false){
   byId('options').hidden=end;byId('result').hidden=!end;
   byId('home').hidden=mode==='guide';
   byId('heading').textContent={pause:'Shelter',guide:'How to play',dead:'Lost in the rain',won:'The veil lifts'}[mode]||'';
-  byId('resume').textContent={pause:'Resume',guide:'Back',won:'Keep exploring',dead:'Retry duel'}[mode]||'';
+  byId('resume').textContent={pause:'Resume',guide:'Back',won:trainingOnly?'Duel again':'Keep exploring',dead:'Retry duel'}[mode]||'';
   if(end){
-    byId('result').textContent=mode==='won'?chapter(game):'The bell is still calling. Retry the duel with full health.';
+    byId('result').textContent=mode==='won'?(trainingOnly?'Warden defeated · '+game.parries+' deflections. Your journey save is untouched.':chapter(game)):'The bell is still calling. Retry the duel with full health.';
   }
   last=0;lag=0;simLast=0;
   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
@@ -109,14 +109,15 @@ function eventCue(type,x,z,n){
   if(type==='travel'){
     thirdPerson.reset(game);fit();layout();
     cam.x=game.hero.x;cam.z=game.hero.z-2;particles.length=0;
-    message(game.district?'Reed Moon  ·  Swim to the island, find the grove and cross the roofs.':'Back in the valley',3.1);
+    message(game.district&&!game.quiet?(touchMode?'Tap Slash to slice the bamboo':'J · Cut the bamboo   /   Drag · Look around'):game.district?'Reed Moon  ·  Swim to the island, find the grove and cross the roofs.':'Back in the valley',3.1);
   }
   thirdPerson.event(game,type,x,z,n);
   if(type==='warn'&&game.practice&&!game.parries)message('Tap guard when the arc turns cyan',.61);
+  if(type==='returnCut')message(touchMode?'Return cut · Deflect again or counter':'Return cut · K again or J to counter',.48);
   if(type==='read')message('Rhythm read · Deflect or pierce the guard',1.04);
   if(type==='phase')message(n+' · Watch the ground',1.65);
   if(type==='passage'){cam.x=x;cam.z=z-2;game.life.fox.x=x-.9;game.life.fox.z=z}
-  if(!game.finisher)burst(type,x,z,typeof n==='object'?n:null);
+  if(!game.finisher&&!thirdPerson.active(game))burst(type,x,z,typeof n==='object'?n:null);
   if(type==='auto')message('Auto deflect  ·  Counter',.47);
   if(type==='evade')message('Perfect dodge  ·  Counter',.54);
   if(type==='counter')message('Turned aside  ·  Watch the reply',.42);
@@ -145,7 +146,7 @@ function launch(quiet,saved=null,training=false){
   if(!ready)return;
   stopSession();preview=false;trainingOnly=training;vistaOpen=false;note='';expiry=0;sound.start();wasListening=false;game=journey(quiet,saved,eventCue);game.assist=byId('assist').checked;game.blood=!game.quiet&&byId('blood').checked;particles.length=0;
   hud=true;mode='run';applySettings();
-  if(training){game.hero.x=dojo.x;game.hero.z=dojo.z;game.action('use')}
+  if(training){game.follow=true;game.hero.x=dojo.x;game.hero.z=dojo.z;game.action('use')}
   else message(quiet?'Find a keeper by following the compass. Use Echo to listen.':'Five guardians stole the valley’s sounds. Find a bell.',4);
   fit();cam.x=game.hero.x;cam.z=game.hero.z-2.2;layout();
 }
@@ -162,18 +163,27 @@ function toggle(){
       if(b.reed){
         game=journey(false,s,eventCue);game.travel();applySettings();sync();particles.length=0;
         Object.assign(game.hero,{x:0,z:-18,y:Reed.land(0,-18)});
-        game.action('use');mode='run';fit();layout();return;
+        game.action('use');thirdPerson.reset(game);mode='run';fit();layout();return;
       }
       if(retry){launch(false,slots.journey);game.trial(retry);fit();cam.x=game.hero.x;cam.z=game.hero.z;return}
       if(b.outpost){launch(false,s);game.hero.x=sites[b.i].x;game.hero.z=sites[b.i].z;game.action('use');return}
       launch(false,s);game.hero.x=b.x;game.hero.z=b.z+2;
       cam.x=b.x;cam.z=b.z+3;game.action('use');return;
     }
-    case 'won':game.phase='road';mode='run';sound.start();break;
+    case 'won':if(trainingOnly){quickDuel();return}game.phase='road';mode='run';sound.start();break;
     default:return;
   }
   layout();
 }
+function quickDuel(){
+  if(!ready)return;
+  launch(false);trainingOnly=true;
+  game.travel();game.reeds.sky=1;
+  Object.assign(game.hero,{x:0,z:-18,y:Reed.land(0,-18)});
+  game.action('use');thirdPerson.reset(game);
+  message(touchMode?'Guard on cyan · Slash to counter':'K on cyan · J to counter · Space to dodge',2.1);
+}
+byId('duel').onclick=quickDuel;
 byId('begin').onclick=()=>launch(false,slots.journey);
 byId('reed').onclick=()=>{if(ready){launch(false,slots.journey);game.travel()}};
 function switchCamera(){
@@ -263,7 +273,10 @@ addEventListener('keyup',e=>{
 });
 scene.oncontextmenu=e=>e.preventDefault();
 scene.onpointerdown=e=>{
-  if(mode==='run'&&thirdPerson.active(game)&&e.button===0){
+  // Lock-on frees the primary mouse button for a strike on press.
+  // Outside combat, a short click and a camera drag still share that button.
+  if(mode==='run'&&thirdPerson.active(game)&&
+      (e.button===1||e.button===0&&(!game.arena||e.pointerType!=='mouse'))){
     scene.setPointerCapture(e.pointerId);thirdPerson.start(e);return;
   }
   if(mode==='run'&&e.pointerType==='mouse'&&[0,2].includes(e.button)){
@@ -337,7 +350,7 @@ function updateHud(){
     else if(e.dash)line='Sidestep  ·  Moon Arc';
     else if(e.wind)line=e.move==='quake'?'Shockwave  ·  Dodge':e.wind<=guardWindow(game)?'Parry now':e.move+'  ·  Watch the arc';
     else if(p.lock)line='Recovering';
-    else line=game.practice?'E to leave   ·   No damage':p.riposte?'Counter now':'';
+    else line=p.riposte?'Counter now':game.practice?'E to leave   ·   No damage':'';
   }else if(b){
     const turn=game.district?b:nextTurn(p,b);
     const arrow=['↑','↗','→','↘','↓','↙','←','↖'][(round((atan2(turn.x-p.x,p.z-turn.z)-(thirdPerson.active(game)?thirdPerson.lens.yaw:0))*4/PI)%8+8)%8];
@@ -351,7 +364,8 @@ function updateHud(){
     byId('count').textContent='REED MOON  ·  '+total+'/3  ·  '+['Dusk','Rain','Snow'][game.reeds.sky];
   }
   const near=!e&&o;
-  byId('tip').textContent=near?(touchMode?'Use':'E')+'　·　'+(!game.district?label:o===Reed.court?'Challenge the Warden':o===Reed.gatePoint?'Return to valley':'Ring '+o.name):'';
+  const cutting=game.district&&!game.quiet&&!e&&game.canes.some(c=>!c.cut&&dist(c,p)<2.1);
+  byId('tip').textContent=cutting?(touchMode?'Slash · Cut bamboo':'J · Cut bamboo'):near?(touchMode?'Use':'E')+'　·　'+(!game.district?label:o===Reed.court?'Challenge the Warden':o===Reed.gatePoint?'Return to valley':'Ring '+o.name):'';
   const area=regionAt(p),r=game.life;
   const clue=area&&!e&&!r.solved.includes(area.i)&&(game.quiet||area.i>=5)&&r.met.includes(area.i);
   byId('notice').textContent=game.time<expiry?note:game.district?(!e&&b?.name==='Roof stairs'?'Climb the stairs, then run and jump from each ridge.':''):clue?tasks[area.i]+'  '+sealHint(game,area.i):
@@ -379,8 +393,8 @@ function tick(now){
       if(game.listening!==wasListening){wasListening=game.listening;layout(true)}
       byId('listen').hidden=game.phase!=='road';
       sound.air(p.x,p.z,game.listening,game);
-      if(game.phase==='dead'||game.phase==='ending'){
-        mode=game.phase==='ending'?'won':'dead';layout();
+      if(game.phase==='dead'||game.phase==='ending'||trainingOnly&&game.reeds.won){
+        mode=game.phase==='dead'?'dead':'won';layout();
       }else if(!game.finisher)updateHud();
     }
     if(mode==='run'&&thirdPerson.active(game)&&!game.finisher)thirdPerson.draw(ctx,game,clock,dt,byId('still').checked);
@@ -390,7 +404,7 @@ function tick(now){
 }
 fit();layout();
 requestAnimationFrame(()=>requestAnimationFrame(()=>{
-  landscape();ready=true;byId('reed').disabled=false;byId('begin').disabled=byId('quiet').disabled=false;
+  landscape();ready=true;byId('duel').disabled=byId('reed').disabled=false;byId('begin').disabled=byId('quiet').disabled=false;
   byId('train').disabled=byId('garden').disabled=byId('continue').disabled=false;
   byId('status').textContent='Headphones recommended　·　V opens the sound mixer in game';
   tick(performance.now());

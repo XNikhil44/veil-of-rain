@@ -143,10 +143,6 @@ function districtScene(light=false){
   for(let j=0;j<5;j++)cone(x,y+s*(.26+.183*j),z,s*(.37-.046*j),.08,s*.54,0x213c34,7);
  }
  for(let [x,z,s] of [[-4.8,6.3,1.18],[6.8,5.4,.94],[-7,-15,1.4],[5,-18,1],[-5,17,1.4],[7,18,1.47],[15,11,.8],[-12,12,1.1],[17,-15,1.4],[-18,-17,1.4],[27,3,1.5],[-20,6,1]])maple(x,z,s);
- for(let i=0;i<(light?49:76);i++){
-  let x=rand(-24,-12),z=rand(-14,11);
-  if(path(x,z)>1.52&&land(x,z)>.21)bamboo(x,z);
- }
  for(let i=0;i<160;i++){
   let a=rnd()*tau,x=cos(a)*12.51,z=sin(a)*10.2-6;
   if(abs(x)>1.86)rock(x,land(x,z)-.18,z,rand(.22,.88),pick([0x514e51,0x444442,0x71645a]));
@@ -222,6 +218,65 @@ function mainland(light){
  for(let z of bridges)quad([-50,0,z-4],[50,0,z-4],[50,0,z+4],[-50,0,z+4],0x245462);
  return {fixed,meadow,water,lights:pointsOfLight};
 }
+// Both halves share an oblique cut plane. Rotate the released section
+// around its base, then drop the broken end and let it settle on the slope.
+function canes(game,p){
+ const time=game.time;
+ for(const b of game.canes||[]){
+  const d2=(p.x-b.x)**2+(p.z-b.z)**2;
+  if(d2>36*36)continue;
+  const {x,y,z,h,r,cut}=b;
+  const age=cut?time-cut.t:0;
+  const green=shade(0x538442,.92+.21*sin(17*x));
+  if(d2>13*13&&!cut){
+    cone(x,y,z,r,r*.72,h,green,5);
+    tri([x,y+h-1,z],[x+.13,y+h,z],[x+1.28,y+h+.41,z],0x517b34);
+    continue;
+  }
+  const dx=cut?sin(cut.a):0,dz=cut?cos(cut.a):1;
+  const rotate=age<.78?1.57*(age/.78)**2:
+    PI/2-.13*abs(sin((age-.78)*17))*Math.exp(-7*(age-.78));
+  const shift=.48*(1-Math.exp(-age*4));
+  const drop=cut?min(cut.y-r,7*max(0,age-.4)**2):0;
+  const co=cos(rotate),si=sin(rotate);
+  function point(u,v,w,loose){
+    if(!loose)return [x+u,y+v,z+w];
+    const along=u*dx+w*dz,span=v-cut.y;
+    const offset=shift+span*si+along*(co-1);
+    const X=x+u+offset*dx,Z=z+w+offset*dz;
+    return [X,max(land(X,Z)+.013,y+cut.y-drop+span*co-along*si),Z];
+  }
+  function tube(lo,hi,loose){
+    let prev,tip,inner;
+    const wall=loose?lo:hi,centre=point(0,wall,0,loose);
+    for(let i=0;i<=7;i++){
+      const a=i*tau/7,u=cos(a)*r,w=sin(a)*r,slope=cut?.53*u*cut.side:0;
+      const A=point(u,lo+(loose?slope:0),w,loose);
+      const B=point(u,hi+(loose?0:slope),w,loose);
+      const hole=point(u*.67,wall+slope*.67,w*.67,loose);
+      if(i){
+        quad(prev,A,B,tip,shade(green,.97+.32*sin(a)));
+        if(cut){
+          quad(loose?prev:tip,loose?A:B,hole,inner,0xffe397);
+          tri(inner,hole,centre,0x453923);
+        }
+      }
+      prev=A;tip=B;inner=hole;
+    }
+    for(let j=.46;j<hi-.08;j+=.69)if(j>lo+.08)
+      bone(point(0,j,0,loose),point(0,j+.037,0,loose),r*1.09,r*1.09,0xabc16b,5);
+    if(hi===h)for(let j=0;j<13;j++){
+      const a=j*2.4+x,k=h-.32-(j%3)*.46,s=.88+.37*cos(j+x);
+      const A=point(0,k,0,loose),B=point(s*cos(a),k+.45,s*sin(a),loose);
+      const C=point(s*.53*cos(a),k+.43+.046*sin(time*3+a),s*.53*sin(a),loose);
+      tri(A,C,B,j%3?0x5b913b:0x8eae42);
+    }
+  }
+  tube(-.03,cut?cut.y:h,false);
+  if(cut&&age<4.5)tube(cut.y,h,true);
+ }
+}
+
 function actors(g,dynamic){
  batch=dynamic;batch.n=0;let t=g.time;
  material=5;
@@ -241,6 +296,7 @@ function actors(g,dynamic){
    }
    for(let i of game.cleared){let b=shrines[i];cone(b.x,3.14,b.z,.22,0,.54,0x83f9dc)}
  }else{
+   material=0;canes(game,p);
    const f=game.life.fox;
    if(!game.arena&&land(f.x,f.z)>.05&&dist(f,p)<8)spiritFox(game,t);
  }
@@ -293,6 +349,12 @@ function actors(g,dynamic){
  material=6;
  for(let b of g.sparks){
   let dt=t-b.t,A=[b.x+b.vx*dt,b.y+b.vy*dt-7*dt*dt,b.z+b.vz*dt];
+  if(b.kind==='blood'||b.kind==='chip'){
+   if(A[1]<land(A[0],A[2]))continue;
+   const w=b.kind==='chip'?.035:.046;
+   tri(A,add3(A,[w,-w,w]),add3(A,[-b.vx*.04,-b.vy*.053,-b.vz*.04]),b.kind==='chip'?0xffdc8b:0x9c1425);
+   continue;
+  }
   tri(A,add3(A,[.022,.024,.022]),add3(A,[-b.vx*.035,-(b.vy-14*dt)*.035,-b.vz*.035]),dt<.24?0xfffca9:0xff7d29);
  }
  if(district)for(let [i,b] of bells.entries())if(g.bits&(1<<i)){

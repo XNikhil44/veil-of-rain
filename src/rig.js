@@ -58,6 +58,30 @@ function bone(a,b,r,s,color,n=6){
     prev=A;tip=B;
   }
 }
+// Sample the same sword path at impact (time 0) and along its trail.
+// Units are seconds, radians and metres in the actor's local frame.
+// Each key stores blade yaw, pitch, grip XYZ and shoulder twist.
+function cutPath(p,side,time){
+  const span=p.kind?p.duration||.48:p.windTime||.061;
+  const overhead=p.art==='heavy'||p.move==='heavy'||p.move==='quake';
+  const thrust=p.art==='thrust'||p.move==='rush';
+  const sweep=p.move==='sweep'||p.art==='moon';
+  const low=p.combo===2||p.move==='reply',s=side;
+  const rest=[1.08,-.21,.26,1.09,.38,0];
+  const load=thrust?[.24,.05,.25,1.01,.15,.37]:
+    overhead?[.34*s,1.42,.08*s,1.67,.27,.18*s]:
+    [s*1.68,low?-.59:sweep?-.18:.64,.24*s,low?.91:1.28,.24,.51*s];
+  const through=[0,thrust?.025:overhead?-.13:low?.055:-.048,0,low?1:1.12,thrust?.65:.55,-.065*s];
+  const end=thrust?[.02,.08,.03,1.19,.67,-.35]:
+    overhead?[-.18*s,-.48,-.1*s,.87,.47,-.27*s]:
+    [-s*(sweep?2.12:1.54),low?.66:sweep?.08:-.46,-.24*s,low?1.41:.94,.29,-.63*s];
+  const mixKey=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+  const release=min(span*.69,overhead?.153:.114);
+  if(time < -release)return mixKey(rest,load,ease((time+span)/max(.001,min(.24,span-release))));
+  if(time<0)return mixKey(load,through,(1+time/release)**2);
+  if(time<.101)return mixKey(through,end,1-(1-time/.101)**2);
+  return mixKey(end,rest,ease((time-.108)/.102));
+}
 function actor(p,t,seated=false,contact=null,pose={}){
   const enemy=!!p.kind,big=['warden','monk'].includes(p.kind);
   const sc=big?1.2:enemy?1.09:1, a=p.angle,phase=p.walk||0;
@@ -66,35 +90,35 @@ function actor(p,t,seated=false,contact=null,pose={}){
   const charge=p.wind?clamp(1-p.wind/(enemy?p.duration:p.windTime)):0;
   const side=enemy?(p.turn%2?1:-1):p.combo===2?-1:1;
   const active=!!p.swing,ready=p.blocking||p.guard>0,down=p.broken>0||seated;
-  const lunge=p.art==='thrust'&&(active||p.wind);
   const spin=(p.move==='sweep'||p.art==='moon')&&(active||p.wind);
   const cycle=(phase/tau)%1;
   const dodge=p.dash?motion('dodge',1-p.dash/.205):[0,0,0];
-  const swingClip=spin?'spin':'follow',windClip=p.move==='heavy'?'heavy':'cut';
-  const sword=motion(active?swingClip:windClip,active?swing:charge);
+  const clock=active?.21-p.swing:-p.wind;
+  const path=!pose.cinema&&(active||p.wind)?cutPath(p,side,clock):null;
+  const slip=enemy?p.side||0:(p.dodgeDir??a)-a;
+  const brace=pose.cinema?0:p.brace??(ready?1:0);
   // Lead with the hips, then let the blade settle back into neutral.
   const follow=ease(swing/.24),recover=ease((swing-.57)/.43);
-  const thrustWeight=lunge?(active?1-recover:ease(charge/.63)):0;
   const gaitWeight=pose.cinema||seated?0:p.gait??(p.moving?1:0);
   const stride=sin(phase)*gaitWeight,drag=dodge[0]/.38;
   const air=pose.air||0,landed=pose.landing||0;
   const across=clamp(((p.vx||0)*cos(a)-(p.vz||0)*sin(a))/5,-1,1);
-  const ahead=enemy?1:clamp(((p.vx||0)*sin(a)+(p.vz||0)*cos(a))/4,-1,1);
+  const ahead=clamp(((p.vx||0)*sin(a)+(p.vz||0)*cos(a))/4,-1,1);
   const swim=!!pose.swim;
   const breathing=.009*sin(t*3.15+(enemy?.83:0));
   const flinch=p.hurt?sin(PI*clamp(p.hurt/(enemy?.105:.26))):0;
-  const drive=pose.drive??(dodge[0]+(active?(.28*follow-.1)*(1-swing):-.1*charge)-.18*flinch);
+  const drive=pose.drive??(dodge[0]*cos(slip)+(active?.18*(1-swing):-.07*charge+.25*ease((charge-.7)/.3))-.18*flinch);
   const sit=seated?(pose.cinema?1:p.resting??1):0,run=pose.cinema?0:p.lean??(p.running&&p.moving?1:0);
-  const bend=pose.bend??(down?.35*(seated?sit:1):p.stun?.18:dodge[2]+run*.19+air*.17+landed*.18+(swim?.63:0));
-  const yaw=pose.yaw??(side*sword[2]-.155*stride+.046*across);
-  const drop=pose.drop??(down?.39*(seated?sit:1):dodge[1]+.071*(active?1-ease(swing/.36):charge)+.04*abs(stride)+.105*landed+.06*air+breathing+.038*flinch);
+  const bend=pose.bend??(down?.35*(seated?sit:1):p.stun?.18:dodge[2]*.64+run*.19+brace*.073+air*.17+landed*.18+(swim?.63:0));
+  const yaw=pose.yaw??((path?.[5]||0)-.155*stride+.046*across-.22*brace+drag*.26*sin(slip)+.21*flinch);
+  const drop=pose.drop??(down?.39*(seated?sit:1):dodge[1]+.068*brace+.071*(active?1-ease(swing/.36):charge)+.04*abs(stride)+.105*landed+.06*air+breathing+.038*flinch);
   const base=[p.x,floorY-(p.stealth?.155:0),p.z];
   const dir=(u,v,w)=>[u*cos(a)+w*sin(a),v,w*cos(a)-u*sin(a)];
   const at=(u,v,w)=>add3(base,mul3(dir(u,v,w),sc));
   const torso=(u,v,w)=>{
     let y=v-.81;
     let f=w*cos(yaw)-u*sin(yaw);
-    return at(u*cos(yaw)+w*sin(yaw)+y*across*.085,.81-drop+y*cos(bend)-f*sin(bend),
+    return at(u*cos(yaw)+w*sin(yaw)+y*(across*.085+.35*drag*sin(slip)),.81-drop+y*cos(bend)-f*sin(bend),
       f*cos(bend)+y*sin(bend)+drive*y);
   };
   const robe=p.hurt?0xe88961:enemy?p.color:p.robe||0x284263;
@@ -105,9 +129,9 @@ function actor(p,t,seated=false,contact=null,pose={}){
   for(let j of [-1,1]){
     const gait=gaitWeight?motion('stride',(cycle+(j<0?.5:0))%1):[0,0,0];
     const swingFoot=gait[0]*gaitWeight*(1+run*.32);
-    const step=swingFoot*ahead+sit*.31+j*(.126+.21*drag+air*.18+(pose.step||0));
+    const step=swingFoot*ahead+sit*.31+j*(.126+.21*drag*cos(slip)+air*.18+.104*brace+(pose.step||0)+.1*(active?1-recover:charge));
     const raise=gait[1]*gaitWeight*(1+run*.55)+max(0,j*lift*.3)+air*(j===1?.28:.14);
-    const sideFoot=.15*j+across*swingFoot*.58;
+    const sideFoot=.15*j+across*swingFoot*.78+j*.17*drag*abs(sin(slip));
     const foot=at(sideFoot,.096+raise,step),hip=at(.126*j,.84-drop,.02);
     const knee=joint(hip,foot,dir((.24+sit*1.22)*j,0,1),.446*sc);
     segment(hip,knee,.142,.115,cloth);
@@ -166,40 +190,28 @@ function actor(p,t,seated=false,contact=null,pose={}){
     if(p.kind==='monk')for(let i=0;i<10;i++)
       segment(torso(.31*sin(i),1.26,.31*cos(i)),torso(.31*sin(i),1.37,.31*cos(i)),.063,.062,gold);
   }
-  // The blade settles into the target over the last 22% of the wind-up.
-  const prep=ease(charge/.5)*(1-ease((charge-.76)/.24));
-  const mirror=side<0?2.16*(active?ease((swing-.58)/.42):1-ease(charge/.25)):0;
-  let angle=pose.blade??(p.wind||active?side*sword[0]+mirror:ready?-.59:1.08);
-  let pitch=pose.pitch??(p.wind||active?sword[1]:ready?.93:p.stun||down?-.71:-.21);
-  if(!pose.cinema&&lunge){
-    angle=1.08-1.055*thrustWeight;
-    pitch=-.21+.22*thrustWeight;
-  }
-  const hand=pose.hand??[.12+.16*sin(angle),1.09+(ready?.1:0)+.18*prep,.38+.12*follow*(1-recover)+.115*thrustWeight];
-  // Move the grip and edge along the wind-up, then settle into guard.
-  // Bind and cinematic poses still solve to the shared contact point.
-  if(!pose.hand&&!pose.cinema&&!p.clash){
-    const load=sin(PI*charge);
-    hand[0]+=side*(.115*load-.165*sin(PI*swing));
-    hand[1]+=(p.move==='heavy'||p.art==='heavy'?.25:.062)*load-.066*sin(PI*swing);
-    hand[2]+=.086*sin(PI*swing)-.11*load;
-  }
+  const hand=pose.hand??(path?path.slice(2,5):[.26-.33*brace,1.09+.063*brace,.38+.06*brace]);
   let grip=torso(...hand);
-  let blade=dir(sin(angle)*cos(pitch),sin(pitch),cos(angle)*cos(pitch));
-  if(contact&&p.clash){
-    const k=pose.bind??1;
-    grip=lerp3(grip,torso(.23,enemy?1.33:.98,.33),k);
-    blade=norm3(lerp3(blade,norm3(sub3([contact.x,contact.y,contact.z],grip)),k));
+  const axis=(angle,pitch)=>dir(sin(angle)*cos(pitch),sin(pitch),cos(angle)*cos(pitch));
+  let blade=axis(pose.blade??path?.[0]??(1.08-1.85*brace),
+    pose.pitch??path?.[1]??(p.stun||down?-.71:-.21+1.13*brace));
+  const bind=pose.bind??(p.clash?1:ease((p.bind||0)/.116)*(active?0:1-ease(charge)));
+  if(contact&&bind){
+    const high=enemy!==!!contact.counter;
+    grip=lerp3(grip,torso(high?.24:-.25,high?1.42:.94,.36),bind);
+    const line=sub3([contact.x,contact.y,contact.z],grip);
+    // Compensate for the slight upward curve of the forged cutting edge.
+    if(!pose.cinema)line[1]-=.08*(hypot(...line)/(1.525*sc))**2;
+    blade=norm3(lerp3(blade,norm3(line),bind));
   }
   if(pose.aim){
     const aimed=norm3(sub3(pose.aim,grip));
     blade=norm3(lerp3(blade,aimed,pose.aimWeight));
   }
-  const sheathed=pose.cinema||enemy?0:clamp(p.sheathe||0);
+  const sheathed=pose.cinema||enemy||active||bind?0:clamp(p.sheathe||0);
   const long=pose.cinema||enemy?1:[1,1.27,.76,1.57,.51][p.weapon]||1;
-  if(!pose.cinema&&!enemy&&!p.clash&&!active&&!p.wind&&!ready&&p.stance)
+  if(!pose.cinema&&!enemy&&!bind&&!active&&!p.wind&&!ready&&p.stance)
     blade=[blade,dir(-.13,.93,.345),dir(-.69,-.31,.65),dir(.18,.42,.89)][p.stance];
-  if(p.art==='heavy'&&p.wind)blade=dir(.15,.98,.14);
   if(sheathed){
     grip=lerp3(grip,torso(-.29,.87,.31),sheathed);
     blade=norm3(lerp3(blade,dir(-.19,-.29,-.945),sheathed));
@@ -237,18 +249,18 @@ function actor(p,t,seated=false,contact=null,pose={}){
     }
   }
   if(pose.measure){pose.measure.grip=grip;pose.measure.tip=add3(steel(1.525),mul3(up,.08*sc))}
-  if(active&&!p.clash&&!pose.cinema){
-    const size=spin?3.18:lunge?2.55:2.21;
-    const length=clamp(swing*8)*clamp((1-swing)*2.35);
-    const tint=enemy?0xff734d:p.focus?0xffd387:spin?0xe2abff:0x81f6ff;
-    if(lunge&&!pose.cinema){
-      for(let j of [-1,1])tri(at(0,1.17,3.21),at(j*.16,1.06,.64),at(0,1.18,.87),tint);
-    }else for(let i=0;i<24;i++){
-      const v=angle-i*.107*side*length,u=v-.11*side*length;
-      const pt=(r,d)=>at(d*sin(r),1.12+pitch+i*.013,d*cos(r));
-      const width=.146*length*(1-i/24);
-      quad(pt(v,size),pt(u,size),pt(u,size-width),pt(v,size-width),tint);
-      quad(pt(v,size),pt(u,size),pt(u,size+.042),pt(v,size+.042),0xfffce8);
+  // Reconstruct a short swept edge even on displays that miss a render frame.
+  if(path&&!bind&&clock>-.047&&clock<.155&&sheathed<.1){
+    const tint=enemy?0xff9956:p.focus?0xffd387:spin?0xe2abff:0xa3e8ff;
+    let edge=add3(steel(1.525),mul3(up,.08*sc)),inside=steel(1.41);
+    const tail=min(.083,clock+(enemy?p.duration||.48:p.windTime||.061));
+    for(let i=1;i<=10;i++){
+      const u=i/10,v=cutPath(p,side,clock-tail*u);
+      const d=axis(v[0],v[1]),hand=torso(v[2],v[3],v[4]);
+      const point=add3(hand,mul3(d,1.525*sc*long));point[1]+=.08*sc;
+      const inset=add3(point,mul3(d,-.166*sc*(1-u)));
+      quad(edge,point,inset,inside,i<3?0xfffdeb:shade(tint,1-.53*u));
+      edge=point;inside=inset;
     }
   }
 }

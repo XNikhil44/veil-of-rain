@@ -141,7 +141,7 @@ function lifeStep(g,dt){
     const d=dist(a,h);a.flee=d<4;
     if(a.flee){a.a=facing(h,a);a.x=clamp(a.x+sin(a.a)*dt*5,-40,40);a.z=clamp(a.z+cos(a.a)*dt*4,-69,6)}
   }
-  r.sheathe=clamp(r.sheathe+dt*(g.arena||h.wind||h.swing||h.guard||h.blocking?-7:3));
+  r.sheathe=clamp(r.sheathe+dt*(h.wind?-1/max(.03,h.windTime*.62):g.arena||h.swing||h.guard||h.blocking||h.chain?-9:3));
   r.rest=clamp(r.rest+dt*(g.listening?3:-5));
   r.slow=max(0,r.slow-dt);
   if(g.district){
