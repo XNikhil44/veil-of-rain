@@ -181,3 +181,50 @@ summary{color:var(--gold);cursor:pointer;font:15px Georgia}
 .foxhead svg{stroke:none}
 @media(max-height:760px){nav button{padding-top:.26em;padding-bottom:.26em}.foot{display:none}}
 @media(max-height:520px){nav{grid-template-columns:1fr 1fr;column-gap:20px}nav button{font-size:15px}nav .minor{margin:0}}
+
+/* The Sixth Voice */
+#theatre{position:fixed;inset:0;display:flex;align-items:safe center;padding:6vh 7vw;overflow:auto;touch-action:pan-y;
+ background:linear-gradient(90deg,#04101afc 1%,#07151bea 22%,#09171cc7 34%,#07151b33 57%,transparent 70%),linear-gradient(0deg,#051016a1,transparent 24%,transparent 82%,#05101673)}
+#leaveStory{position:fixed;right:3vw;top:4vh;padding:12px 16px;font:13px Arial;background:#061218b8;border:1px solid #dbcca655}
+#sceneText{width:min(39vw,555px);text-shadow:0 2px 5px #07141c}
+#sceneTitle{margin:15px 0 7px;font-size:clamp(36px,4.9vw,84px);letter-spacing:-.042em;text-wrap:balance}
+#speaker,#chapterNo,#storyStatus{color:#f4c78d;letter-spacing:.19em}
+#stitches{color:#e9ad6b;letter-spacing:.35em;font-size:12px;margin:3vh 0 6vh}
+#passage{margin:10px 0 22px;min-height:5.6em;color:#fff3dc;font:clamp(18px,1.6vw,29px)/1.48 Georgia;text-wrap:pretty}
+.turnPage,#responses{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+#responses{display:grid}
+#responses button,#sceneNext{background:#ecc38f;color:#13212a;border:1px solid #f6c98f;font-size:17px;padding:13px 20px;text-align:left}
+#responses button{color:#fff3dc;background:#0a202dda;border-color:#d3a877a1}
+#responses button:hover,#responses button:focus-visible,#sceneNext:hover,#sceneNext:focus-visible{background:#fff2d9;color:#08151b}
+#soundAgain{color:#c8dedb;font:14px Arial;padding:14px}
+#storyShelf{margin:20px 0;border-top:1px solid #8f866d;padding-top:18px}
+#storyShelf h2{font-size:32px}#storyShelf p{margin-bottom:12px}
+#storyPages{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+#storyPages button{white-space:pre-line;text-align:left;padding:12px;line-height:1.55;background:#13242d;color:#e3f2ee;font-size:14px;overflow-wrap:anywhere}
+#storyPages button:first-line{color:#ffd089;font:bold 16px Georgia}
+#storyPages button[data-read=true]{border-left:2px solid #72d9bc}
+#storyPages button:disabled{opacity:.57}
+#tools #storyMenu,#sharedPages{color:var(--gold)}
+@media(max-aspect-ratio:87/100){
+ body:has(#theatre:not([hidden])) #scene{height:56%}
+ #theatre{align-items:safe end;padding:7vh 6vw max(4vh,env(safe-area-inset-bottom));background:linear-gradient(0deg,#041019 0%,#041019f7 30%,#041019cb 41%,transparent 59%)}
+ #sceneText{width:100%}#sceneTitle{font-size:clamp(29px,7.5vw,43px);margin:6px 0}
+ #stitches{margin:10px 0 16px}#passage{min-height:0;font-size:17px;margin:7px 0 15px}
+ #chapterNo,#speaker{font-size:10px}#storyPages{grid-template-columns:1fr}
+ #responses button,#sceneNext{font-size:16px;padding:10px 14px}
+ #leaveStory{top:2vh}#tools{max-width:56vw}
+}
+@media(max-height:540px) and (min-aspect-ratio:87/100){
+ #theatre{padding:4vh 5vw}#sceneText{width:46vw}
+ #sceneTitle{font-size:27px;margin:4px 0}#stitches{margin:6px 0}
+ #passage{font-size:15px;min-height:0;margin:4px 0 10px}
+ #responses button,#sceneNext,#soundAgain{font-size:14px;padding:8px 12px}
+}
+@media(min-height:761px) and (max-height:930px){nav button{padding-block:.27em}}
+@media(prefers-reduced-motion:reduce){nav button{transition:none}}
+
+#field{align-items:safe center}
+#lettersHome{white-space:pre-line}
+#trackReply{color:#ffe3a8}
+#storyPages button{min-width:0}
+@media(max-width:610px){#tools{max-width:56vw;flex-wrap:wrap;justify-content:flex-end}}

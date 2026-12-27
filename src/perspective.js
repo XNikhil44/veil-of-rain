@@ -1,9 +1,15 @@
 function camera(g,w,h){
  let p=g.p,r=g.yaw,b=g.pitch,d=g.zoom;
- const close=!g.duel&&p.affection&&!g.still?ease(p.affection.u/.3)*(1-ease((p.affection.u-.69)/.31)):0;
+ const film=g.game?.film;
+ const close=!film&&!g.duel&&p.affection&&!g.still?ease(p.affection.u/.3)*(1-ease((p.affection.u-.69)/.31)):0;
  if(close){
    r=turnTo(r,PI-p.angle-1.29,close);
    b+=(.249-b)*close;
+ }
+ if(film){
+   r=PI-p.angle-1.29-(film.portrait?0:Math.atan(.213*w/h))+(g.still?0:.07*sin(g.time*.38));
+   d=(film.portrait?2.67:3.06)-(g.still?0:film.push*.38);
+   b=.22;
  }
  const sw=sin(r),cw=cos(r),sb=sin(b),cb=cos(b);
  let R=[cw,0,sw],F=[sw*cb,-sb,-cw*cb],U=[sw*sb,cb,-cw*sb];
@@ -14,6 +20,13 @@ function camera(g,w,h){
    const fox=p.affection.fox;
    focus=lerp3(focus,[fox.x,p.y+.68,fox.z],amount*.59);
    d+=(min(d,2.56)-d)*amount;
+ }
+ if(film){
+   const fox=g.game.life.fox,portrait=film.portrait;
+   focus=lerp3([p.x,p.y+.76,p.z],[fox.x,p.y+.66,fox.z],.54);
+   // Keep the faces in the unlettered portion of the image.
+   const offset=portrait?0:-.213*d*w/h;
+   focus=add3(focus,mul3(portrait?U:R,offset));
  }
  if(g.duel){
    focus=g.lock||lerp3(focus,[g.e.x,g.e.y+1,g.e.z],.46);

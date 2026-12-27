@@ -112,10 +112,10 @@ function createLife(h,saved){
     fox:{x:h.x-.92,z:h.z+.28,angle:PI,walk:0},
     zones:[],slow:0,sheathe:1,stealth:false,run:false,running:false,rest:0,ambient:false,
     difficulty:1,trial:'',round:0,damage:0,best:s.best||0,guardians:validList(s.guardians,9)};
-  wildState(r,s);return r;
+  wildState(r,s);readStory(r,s);return r;
 }
 function storeLife(r){
-  const keys=['keepsakes','fetches','name','bond','gifts','decor','petDay','playDay','elapsed','camps','memories','met','solved','clean','cycle','choice','stance','weapon','outfit','best','guardians'];
+  const keys=['replies','answers','shared','scenes','keepsakes','fetches','name','bond','gifts','decor','petDay','playDay','elapsed','camps','memories','met','solved','clean','cycle','choice','stance','weapon','outfit','best','guardians'];
   return Object.fromEntries(keys.map(k=>[k,Array.isArray(r[k])?[...r[k]]:r[k]]));
 }
 function chapter(g){
@@ -140,6 +140,7 @@ function lifeStep(g,dt,emit=()=>{}){
   const env=skyAt(g);
   if(!g.arena)wildlife(g,dt,env,emit);
   if(!g.arena||!g.district)foxStep(g,dt,env,emit);
+  shareSilence(g,dt,emit);
   r.sheathe=clamp(r.sheathe+dt*(h.wind?-1/max(.03,h.windTime*.62):g.arena||h.swing||h.guard||h.blocking||h.chain?-9:3));
   r.rest=clamp(r.rest+dt*(g.listening?3:-5));
   r.slow=max(0,r.slow-dt);
@@ -170,11 +171,15 @@ function fieldUse(g,o,emit){
     tell(i===0&&g.stage===5?chapter(g):o.name+' · Fire lit. Tea and health restored. Press R to rest.');
   }else if(o.type==='keeper'){
     if(!r.met.includes(i))r.met.push(i);
+    if(hasReply(r,i)){
+      r.replies.push(i);g.waypoint=null;
+      emit('paper',o.x,o.z);tell(o.npc+' · '+afterword(r,i));persist();return;
+    }
     if(!r.solved.includes(i)&&(g.quiet||i>=5)){
       g.waypoint=null;
       if(i===3)emit('choir',o.x,o.z);
       tell(o.npc+' · '+tasks[i]+' '+sealHint(g,i));
-    }else tell(o.npc+' · '+o.line);
+    }else tell(o.npc+' · '+(i<5&&answered(r,i+1)?afterword(r,i):o.line));
     persist();
   }else if(o.type==='letter'){
     if(!r.memories.includes(i))r.memories.push(i);

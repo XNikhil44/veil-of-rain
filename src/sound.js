@@ -185,6 +185,25 @@ const sound=(()=>{
     };
     const tap=(f,k,d)=>voice(f,f*.35,k,d,pan,0,true);
     switch(type){
+      case 'paper':case 'leafFold':
+        for(let j=0;j<6;j++)voice(1650+j*280,780,.027,.29,pan+(j-3)*.085,.049*j,true);
+        break;
+      case 'twoTaps':case 'woodTap':
+        for(let i=0;i<(type==='twoTaps'?2:1);i++){
+          voice(275,168,.062,.19,pan,.34*i);voice(1780,311,.042,.107,pan,.34*i,true);
+        }break;
+      case 'breathPair':
+        voice(1210,381,.044,1.56,pan-.23,0,true);voice(1680,590,.042,1.21,pan+.24,.43,true);break;
+      case 'coal':
+        for(let i=0;i<5;i++)voice(1640+i*350,438,.039,.12+i*.035,pan+.23*cos(i*3),i*i*.045,true);
+        break;
+      case 'hull':
+        voice(230,109,.051,.93,pan,0,true);voice(1480,470,.029,1.62,pan+.3,.22,true);break;
+      case 'attuned':case 'porcelain':case 'tinyBell':{
+        const hz=type==='tinyBell'?1870:type==='attuned'?849:1346;
+        const k=type==='tinyBell'?.011:.044;
+        voice(hz,hz*.995,k,.94);voice(hz*2.26,hz*2.23,k*.33,.46);break;
+      }
       case 'whistle':
         voice(847,1420,.031,.38,pan);voice(1132,914,.021,.3,pan,.19);break;
       case 'paw':

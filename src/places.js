@@ -74,6 +74,18 @@ function spiritFox(game,t){
   link([0,chest+.01,.16],[0,neck-.015,.29],.182,.137,coat,8);
   link([0,chest-.1,.225],[0,chest+.082,.235],.09,.185,0xfffbeb);
   link([0,chest+.049,.21],[0,chest+.092,.229],.167,.17,mark,9);
+  if(answered(r,0)){
+    const tint=r.answers[0]?0x51ceec:0xf03929;
+    for(const side of [-1,1]){
+      let last=[side*.141,chest+.086,.22];
+      for(let j=1;j<=6;j++){
+        const u=j/6,q=[side*(.14+.083*u+.034*sin(t*3-u*4)*u),
+          chest+.09+u*(.052*run-.117+.066*sin(t*4-u*3+side)),.22-u*(.39+.16*run)];
+        link(last,q,.035,.031,tint,4);last=q;
+      }
+    }
+  }
+  if(r.answers[8]===1)link([0,chest-.029,.416],[0,chest-.112,.423],.05,.066,0xffbb55);
   if(r.bond>=2)link([0,chest+.02,.396],[0,chest-.04,.396],.042,.03,0xffbf41);
   for(const j of [-1,1]){
     for(const q of [-1,1]){
@@ -167,6 +179,7 @@ function livingModels(g,t,cam,w,h){
   const r=g.life,visible=o=>abs(cam.x-o.x)<w/P/2+2&&abs(cam.z-o.z)<h/P+3;
   lifeDetails(g,t,visible);wildModels(g,t,visible);
   if(visible(r.fox))spiritFox(g,t);
+  if(g.film)memoryObjects(g,t);
   if(visible(sites[2]))for(let j=0;j<6;j++){
     const o=floatingLight(j,t);
     lantern(o.x,o.z,o.y,.59,false);
@@ -234,10 +247,28 @@ function lifeDetails(g,t,visible){
   }
   if(r.carry>=0)cone(p.x+.71,1.39+.13*sin(t*3),p.z,.14,.04,.25,0xacf5ee);
   if(!r.camps.includes(0)||!visible(camps[0]))return;
+  if(r.answers[8]===0||r.answers[2]===0)lantern(2.28,2.41,0,.51);
+  if(r.choice==='stay')for(const a of [-1,1])lantern(4.5+a*1.36,1.14,0,.84);
+  if(r.choice==='free')for(let j=0;j<5;j++){
+    const a=j*1.21+t*.22;
+    lantern(3+2.55*sin(a),2+2*cos(a),1.72+.37*cos(a*2),.4,false);
+  }
+  if(r.replies.length){
+    bone([4.58,1.53,-.36],[6.44,1.53,-.36],.012,.012,ink,4);
+    r.replies.forEach((i,k)=>{
+      const x=4.8+k*.35,z=-.36+.024*sin(t*2+k);
+      box(x,1.21,z,.216,.32,.016,0xffe2a7);
+      box(x,1.27,z+.018,.074,.068,.012,[0xc73d35,0xe67936,0x438aa9,0x7057a2,0x65946b][i]);
+    });
+  }
   const [layout,blade,shade,flowers,bed,pages]=r.decor;
   const x=[3.7,6.8,2.4][layout],z=[-.82,1.53,-1.7][layout];
   box(x,0,z,1.74,.31,.67,0x744437);
   for(let j of [-1,1])box(x+j*.52,.31,z,.08,.32,.09,ink);
+  for(let i=0;i<(r.choice?2:1);i++){
+    cone(x-.56+i*.33,.32,z+.19,.076,.109,.142,0xe8dac4,8);
+    cone(x-.56+i*.33,.464,z+.19,.087,.087,.005,0x794932,8);
+  }
   if(blade)bone([x-.8,.6,z],[x+.92,.7,z],.047,.017,blade===1?0xd2eeff:gold);
   for(let j of [-1,1]){
     cone(5.5+j*1.28,1,-.45,.23,.2,.51,[0xffaa43,0x58feeb,0xfb85b0][shade],7);
@@ -245,4 +276,55 @@ function lifeDetails(g,t,visible){
   }
   for(let j=0;j<flowers*9;j++)cone(7.9+sin(j*4),.15,j*.13,.11,.05,.43,j%2?0xf690be:0xffdd8a,6);
   if(bed)cone(4.3,.04,2.58,.64,.57,.16,bed===1?0xad4d3e:0x48788b,9,.73);
+}
+
+// Small objects in the same 3D space as the traveller and the fox.
+function memoryObjects(g,time){
+  const {id,line,pick,still,age}=g.film,h=g.hero;
+  const t=still?0:time,opened=line>=4;
+  const x=h.x-.32,z=h.z-.71;
+  if([0,6,8,9].includes(id)){
+    box(x,.015,z-.76,.41,.092,.84,0x623328);
+    for(let j of [-1,1]){
+      const k=z-.76+.15*j,up=j<0||id===9&&opened;
+      cone(x,.107,k,up?.071:.103,up?.103:.071,.139,0xa1bab4,10);
+      cone(x,.246,k,up?.094:.067,up?.094:.067,.009,up?0x557c93:0xcbd8c7,10);
+      if(up)cone(x,.256,k,.036,.043,.004,0xf9ebc3,8);
+    }
+    if(id===8)cone(x,.11,z-.47,.054,.02,.17,0xef9945,6);
+    if(id===0||id===6)for(let i=0;i<4;i++){
+      const k=(t*1.4+i*.254)%1;
+      if(k<.58)bone([x,.27+1.1-k*1.9,z-.91],[x,.23+1.1-k*1.9,z-.91],.005,.012,0xa8c6f2,4);
+    }
+  }
+  if(id===1||id===2){
+    for(let i=0;i<25;i++){
+      const a=i*2.4+t*.58,u=(i*.73+t*.24)%1;
+      const b=x+1.21+.88*sin(a),c=z+2.51*cos(a);
+      const y=id===1?2.8*(1-u):.22+1.74*u;
+      const w=id===1?.081:.018;
+      tri([b-w,y,c],[b+w,y+w*sin(a*5),c],[b,y+w*cos(a*4),c+2*w],i%2?0xff9938:0xef4523);
+    }
+    if(id===2)lantern(x+.1,z,.012,.69);
+  }
+  if(id===4){
+    for(let i=0;i<3;i++){
+      const v=z-1.1-i*.26,w=sin(t*2.1+i*.47)*(opened&&pick?.125:.034);
+      bone([x,2.85,v],[x+w,1.47+i*.11,v],.008,.008,0xf2e0c3,4);
+      cone(x+w,1.27+i*.11,v,.107,.034,.2,gold,7);
+      box(x+w,1+i*.11,v,.01,.26,.07,0xcc4225);
+    }
+  }
+  if(id===3||id===9&&opened){
+    const n=id===9?5:opened?2:1;
+    for(let j=0;j<n;j++){
+      const a=j*tau/n+t*.18;
+      lantern(x+1.3+sin(a)*.44,z+1.7*cos(a),
+        .45+.1*sin(a*3)+(id===9?min(1.45,(still?1:age)*.37):0),.47,false);
+    }
+  }
+  if(id===5)for(let j=0;j<16;j++){
+    const v=z-1.3+j*.081;
+    cone(x+.16*sin(j*5),.016,v,.029,.007,.035,gold,4);
+  }
 }

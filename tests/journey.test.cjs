@@ -5,7 +5,7 @@ const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const context=vm.createContext({ImageData:class{
   constructor(w,h){this.data=new Uint8ClampedArray(w*h*4)}
 }});
-for(const name of ['valley','world','living','wild','game','../forge/armour','../forge/moves','rig','cinema','places','weather','render']){
+for(const name of ['valley','world','living','wild','story','game','../forge/armour','../forge/moves','rig','cinema','places','weather','render']){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8'),context,{filename:name+'.js'});
 }
 const {journey,shrines,bridges,fords,charms,springs,dojo,STEP}=vm.runInContext(

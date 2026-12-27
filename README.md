@@ -1,10 +1,23 @@
-# Veil of Rain · Pawprints in Rain v0.7
+# Veil of Rain · The Sixth Voice v0.8
 
 The valley has gone quiet. Only the rain is left. Five guardians hold the sounds of the forest, and you can bring them back with a sword or with a little patience.
 
 ![The traveller and fox at the Reed Moon gate](assets/reed.jpg)
 
-## [Play v0.7 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+## [Play v0.8 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+
+## The Sixth Voice
+
+Start **The Sixth Voice · 3D** to use your Journey save with story scenes enabled. A white fox knocks twice on a loose board. Knock back, choose a thread, then follow the bells. Read at your own pace with **E**, choose with **1** or **2** and leave with **Esc**. The same controls are available as buttons. **Listen again** repeats the page’s sound. Dialogue is written and all choices work muted.
+
+For a combat-free story, start **Peaceful walk** and open **Story**. Select **Two knocks** and enable **Show scenes after each bell** for automatic scenes. The Chronicle keeps ten memories on each save. Leave an unfinished memory to restart it later. Complete its last page to save your answer. Replays keep that answer and give no extra rewards.
+
+- **Five bells** can be restored in any order. Each returns a different keeper’s voice. After answering, follow the compass from Story to collect a personal letter. If the keeper also offers a duel, interact a second time to start it. Letters hang at the lit Reed House.
+- **Three shared memories** unlock by spending time with the fox. Sit close together with **R** or **Listen** for eight uninterrupted seconds. Complete a cone return and pet the fox. Bring a pocket sound to a lit Reed House. Open each memory via **Story** or **Fox → Shared memories** to earn a bond point, up to six.
+- **Shared breath** unlocks through Breathing room. In Journey, the first manual deflection while a sword art is recovering refreshes both arts. This can trigger once per duel. Automatic deflections, practice and boss trials are excluded. The guard window stays the same.
+- **Two endings** are chosen at Reed House after all five bells. The epilogue recalls your companion’s name and the time you spent together. New Game+ preserves the prologue and personal memories, resets bell replies and the ending, and backs up the previous Journey.
+
+## Pawprints in Rain
 
 Choose **Fox trail · 3D** to resume Peaceful walk with a trail already picked. Follow the little paw prints. If you stop, the fox turns and waits. Listen for two scratches, then walk up to the glint and press **E** or **Use**. Open **Fox** with **Z** and choose **Find a trail** for the next one.
 
@@ -26,6 +39,7 @@ Each combat jump costs 14 stamina. Choose one air move per jump and allow for it
 
 ### What changed
 
+- **v0.8** adds playable story scenes, shared memories, keeper replies, an optional combat reward and two playable epilogues.
 - **v0.7** adds wildlife that reacts to movement and weather, fox commands, sound collecting and two Godot interaction tracks. Fighters transfer weight onto the lead leg and unwind during recovery. The new optional frame counter is in Controls & sound.
 - **v0.5.1 fixes** are included here. The duel camera eases through changes of direction and distance. Stereo cues rotate with the camera, soften behind you and fall off with distance. Crossed attacks now check both sword edges during the last 49 ms of their wind-ups. A clash stops both swings and costs both fighters posture. Only a timed guard earns a manual deflection.
 - **v0.6** adds jumps in both regions, attack and dodge options in the air, guardian leaps and a new practice sequence. Foot plants, terrain height, landing compression and trailing cloth drive the rig. Sliced bamboo tips, bounces and makes a sound where it falls. Both finishing takes use new footwork, a weapon drop, a kneeling reaction and a return to the scabbard.
@@ -181,8 +195,9 @@ node build.cjs
 
 The build bundles source, CSS and all three ambient tracks into **Veil-of-Rain.html**. Supply an unused output path to create a second copy. For optional local hosting run `python -m http.server 8000` in this directory and open [localhost](http://localhost:8000/).
 
-The optional integration check uses Node.js 24 and `@napi-rs/canvas`. After building, run `node tests/browser.cjs Veil-of-Rain.html` with that package installed. Repeat with `--touch` to exercise portrait and landscape touch handlers, including simultaneous guard presses and pointer cancellation. It executes the bundled scripts using a native canvas, a simulated DOM and stubbed Web Audio. It cannot assess sound quality, browser layout or touch latency.
+The optional integration check uses Node.js 24 and `@napi-rs/canvas`. After building, run `node tests/browser.cjs Veil-of-Rain.html` with that package installed. Repeat with `--touch` to exercise portrait and landscape touch handlers, including simultaneous guard presses and pointer cancellation. Use `--story` to check the prologue, fifth bell transition, epilogue and save migration. It executes the bundled scripts using a native canvas, a simulated DOM and stubbed Web Audio. It cannot assess sound quality, browser layout or touch latency.
 
+- `src/story.js` defines dialogue, unlocks, replies and bond progression. `src/theatre.js` stages the animated memories in a separate 3D scene.
 - `src/living.js` manages the sky, stories and puzzles. `src/wild.js` manages animal behaviour, dry paths, fox commands and keepsakes. `src/places.js` and `src/weather.js` draw their models and effects.
 - `src/panel.js` controls preferences and trials. `src/vista.js` renders the four perspective meditation scenes.
 - `src/valley.js` defines locations, routes, charms and guardian moves.

@@ -145,7 +145,7 @@ function foxStep(g,dt,env,emit){
   else if(wait||f.mode==='stay'){
     target=wait?f:f.anchor;sit=true;face=true;
   }else if(g.listening){
-    target=!g.district&&r.decor[4]&&dist(h,camps[0])<3.1?{x:4.3,z:2.58}:beside(h,.83,-.23);
+    target=answered(r,6)?beside(h,.56,.19):!g.district&&r.decor[4]&&dist(h,camps[0])<3.1?{x:4.3,z:2.58}:beside(h,.83,-.23);
     f.sleep=true;
   }else if(f.act){
     target=beside(h,.34,.87);face=true;
@@ -168,7 +168,8 @@ function foxStep(g,dt,env,emit){
     if(!b.carried&&b.age>=.98&&dist(f,b)<.32){
       b.carried=true;emit('snuffle',b.x,b.z);
     }else if(b.carried&&dist(f,h)<1.26){
-      r.fetches=min(9999,r.fetches+1);stopOuting(g);f.pause=2.6;r.mood=2;r.emotion='♥';
+      r.fetches=min(9999,r.fetches+1);stopOuting(g);
+      if(answered(r,7))emit('twoTaps',f.x,f.z);f.pause=2.6;r.mood=2;r.emotion='♥';
       emit('yip',f.x,f.z);emit('story',h.x,h.z,r.name+' brought the cone back.  ·  '+r.fetches+' returned');
       emit('save',h.x,h.z);
     }
@@ -229,6 +230,7 @@ function foxStep(g,dt,env,emit){
   f.walk+=step*4.75;
   if(step&&floor(f.walk/PI)!==f.lastStep){
     f.lastStep=floor(f.walk/PI);
+    if(d<5&&!f.alert&&r.answers[8]===1&&f.lastStep%8===0)emit('tinyBell',f.x,f.z);
     if(d<6&&!f.alert&&f.lastStep%2===0)emit('paw',f.x,f.z,env.snow?'snow':env.rain>.3?'wet':'dry');
     f.paws.push({x:f.x,z:f.z,t,a:f.angle,j:f.lastStep%2?1:-1});
   }

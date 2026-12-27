@@ -58,3 +58,11 @@ Use a fresh browser profile for each run. Test Safari on iPhone and Chrome on An
 2. Use the stick, turn the camera, open Fox and try Stay and Whistle. Rotate the device with the panel open. Verify that each collected sound and the close control are reachable. Pick up a sound and reopen the game to check the save.
 3. With low-volume headphones, compare paw steps, the cone landing, the two scratches and the fox breathing against the rain. Try again on the speaker. Confirm that muted play still shows the glint and that Reduce motion avoids the close camera move.
 4. In practice, hold movement while jumping and tackling, then guard and release. Interrupt a held input by switching apps. Confirm movement and guard release on return. Repeat after ten minutes and note any heat-related slowdown. For input latency use a high-speed recording of the finger and screen together and record the capture frame rate.
+
+## The Sixth Voice v0.8
+
+1. Start the prologue and try the two knocks with and without audio. Try leaving before the last page. Confirm that the thread only persists after completing the scene. Rotate a phone while choosing.
+2. Restore the bells in a different order on each path. Check the named speaker, ordinal, and reply after returning to a keeper. Collect all five letters. Look at the beam at Reed House.
+3. Whistle, then sit together. Interrupt the first attempt. After eight continuous seconds, open Breathing room and complete the scene. Check that approaching the fox is still possible around the river and in Reed Moon.
+4. Spend Moon Arc in a campaign duel. Compare a manual deflection with automatic assistance. Confirm the cooldown refresh occurs once, with no change to the parry window or practice fights.
+5. Compare both endings using separate saves. Check the fox name, response, the two cups and the lanterns. Test that a replay cannot award bond twice. Ask players which detail they remembered and whether the audio gave them enough time to read.

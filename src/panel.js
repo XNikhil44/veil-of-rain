@@ -51,7 +51,7 @@ function showBook(){
   byId('view').textContent=returnTo==='vista'?'View scene':'Open vista';
   byId('denTab').hidden=preview||!!game.arena||returnTo==='vista';
   byId('focusPanel').hidden=!!game.arena;
-  showDen();
+  showDen();showStoryShelf(safe&&returnTo==='run');
   byId('lifeTab').hidden=byId('styleTab').hidden=preview;
   byId('awards').textContent=progress(game).map(([s,k])=>(k?'◆ ':'◇ ')+s).join('　');
   byId('voices').textContent=voices.map((s,i)=>(game.cleared.includes(i)?'◆ ':'◇ ')+s+' · '+shrines[i].name+(game.quiet?'':' · '+boons[i])).join('\n');
@@ -128,11 +128,12 @@ byId('capture').onclick=()=>{
 };
 for(let name of ['stay','free'])byId(name).onclick=()=>{
   const r=game.life;
-  if(game.arena||game.stage!==5||r.choice||dist(game.hero,camps[0])>3.1)return;
+  if(game.arena||game.district||game.stage!==5||r.choice||dist(game.hero,camps[0])>3.1)return;
   r.choice=name;
   if(!r.camps.includes(0))r.camps.push(0);
   if(name==='stay')r.camps=camps.map(o=>o.i);
   sound.cue('clear');checkpoint();showBook();
+  if(r.scenes)openStory(9);
 };
 for(let [id,key] of [['rush','rush'],['nohit','flawless']])byId(id).onclick=()=>{
   if(game.trial(key)){mode='run';fit();cam.x=game.hero.x;cam.z=game.hero.z;layout()}
@@ -141,7 +142,7 @@ byId('plus').onclick=()=>{
   if(game.quiet||game.arena||game.stage<5)return;
   if(!confirm('Start a harder cycle? This replaces Journey progress. Keep letters, gear and charms. Peaceful walk is unchanged.'))return;
   const old=game.save(),r=old.life;
-  const next={...old,cleared:[],tea:3,checkpoint:{x:0,z:3.25},life:{...r,cycle:r.cycle+1,guardians:[],choice:'',solved:[],clean:[],outfit:0}};
+  const next={...old,cleared:[],tea:3,checkpoint:{x:0,z:3.25},life:{...r,cycle:r.cycle+1,guardians:[],choice:'',replies:[],answers:r.answers.map((v,i)=>i>=1&&i<=5||i===9?-1:v),solved:[],clean:[],outfit:0}};
   if(!write('previousJourney',old)){message('Storage unavailable. Your journey was kept.');return}
   launch(false,next);checkpoint();
 };

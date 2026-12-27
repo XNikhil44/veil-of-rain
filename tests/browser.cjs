@@ -39,6 +39,43 @@ function key(code){listeners.keydown({code,timeStamp:now,preventDefault(){}})}
 function up(code){listeners.keyup({code,timeStamp:now})}
 assert.ok(ready);assert.ok(!game.assist);assert.deepEqual(slots.journey.cleared,[0]);
 const campaignBefore=JSON.stringify(slots);
+if(process.argv.includes('--story')){
+ nodes.prologue.click();play(2);assert.equal(mode,'story');assert.ok(game.follow);
+ const original={x:game.hero.x,z:game.hero.z};
+ nodes.sceneNext.click();nodes.sceneNext.click();assert.equal(film.line,1);
+ nodes.sceneNext.click();nodes.sceneNext.click();assert.equal(film.line,3);
+ nodes.responseB.click();play();nodes.sceneNext.click();nodes.sceneNext.click();play();
+ assert.equal(mode,'run');assert.equal(game.life.answers[0],1);
+ assert.deepEqual([game.hero.x,game.hero.z],[original.x,original.z]);
+ assert.equal(read('journey',{}).life.answers[0],1);
+ nodes.storyMenu.click();nodes.chapter0.click();play();nodes.leaveStory.click();
+ assert.equal(mode,'field');nodes.back.click();
+ game.cleared=[0,2,3,4,1];game.stage=5;game.phase='ending';game.curtain=2;play();
+ assert.equal(film.id,2);assert.equal(mode,'story');
+ for(let j=0;j<3;j++)key('KeyE');key('Digit1');key('KeyE');key('KeyE');play();
+ assert.equal(mode,'won');assert.equal(read('journey',{}).life.answers[2],0);
+ nodes.resume.click();Object.assign(game.hero,{x:3,z:2});game.action('use');
+ nodes.stay.click();assert.equal(film.id,9);play();
+ for(let j=0;j<3;j++)key('KeyE');key('Digit2');for(let j=0;j<3;j++)key('KeyE');
+ assert.equal(mode,'field');assert.equal(game.life.answers[9],1);
+ nodes.trackReply.click();assert.equal(game.target(),sites[1]);
+ Object.assign(game.hero,{x:sites[1].x,z:sites[1].z});game.action('use');
+ assert.deepEqual(game.life.replies,[1]);assert.ok(!game.arena);
+ key('Escape');nodes.home.click();nodes.continue.click();
+ assert.equal(game.life.choice,'stay');assert.equal(game.life.answers[9],1);
+ key('KeyV');nodes.styleTab.click();nodes.plus.click();
+ assert.equal(game.life.answers[9],-1);assert.equal(game.life.answers[2],-1);
+ assert.deepEqual(game.life.replies,[]);assert.equal(game.life.answers[0],1);assert.equal(read('previousJourney',{}).life.answers[9],1);
+ key('Escape');nodes.home.click();nodes.quiet.click();nodes.storyMenu.click();
+ nodes.showScenes.checked=true;nodes.showScenes.onchange();
+ nodes.chapter0.click();assert.equal(film.replay,false);nodes.leaveStory.click();nodes.back.click();
+ Object.assign(game.hero,{x:0,z:-13});game.life.solved=[0];game.action('use');play();
+ assert.equal(film.id,1);nodes.leaveStory.click();assert.equal(mode,'run');
+ assert.equal(game.life.answers[1],-1);assert.equal(read('peaceful',{}).life.scenes,true);
+ assert.equal(read('journey',{}).life.answers[0],1);
+ console.log('PASS playable prologue, knocks, replay, bell transition, epilogue, persistence and new cycle');
+ return;
+}
 if(touchMode){
  const pointer=id=>({timeStamp:now,pointerId:id,preventDefault(){}});
  const button=k=>document.querySelectorAll('[data-action]').find(b=>b.dataset.action===k);

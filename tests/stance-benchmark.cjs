@@ -2,7 +2,7 @@
 // node /path/to/stance-benchmark.cjs > stance-results.csv
 // Default uses unmodified simulation sources. Only run on a trusted game checkout.
 const fs = require("node:fs");
-const source = ["valley", "world", "living", "wild", "game", "../forge/moves", "rig"]
+const source = ["valley", "world", "living", "wild", "story", "game", "../forge/moves", "rig"]
     .map(name => fs.readFileSync("src/" + name + ".js", "utf8")).join("\n");
 const sim=source;
 const {journey, shrines, STEP} = Function("ImageData", sim +

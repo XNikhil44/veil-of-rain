@@ -214,6 +214,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     const o=nearby();if(!o)return;
     if(state.waypoint===o)state.waypoint=null;
     if(o.type){
+      if(o.type==='keeper'&&hasReply(life,o.i)){fieldUse(state,o,emit);return}
       if(o.type==='keeper'&&!quiet&&life.met.includes(o.i)&&!life.guardians.includes(o.i)){
         begin(ward(o));return;
       }
@@ -248,6 +249,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     life.damage=0;state.listening=false;state.waypoint=null;
     if(life.trial||o.outpost){h.x=o.x;h.z=o.z+2}
     state.practice=o===dojo;
+    life.attuned=answered(life,6)&&!quiet&&!state.practice&&!life.trial;
     state.arena=state.practice?{x:7,z:-5,name:'Training',boss:'Practice spirit',
       kind:'practice',color:0x548b98,hp:100,moves:['cut','cut','heavy','quick']}:o;
     const b=state.arena;
@@ -346,6 +348,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
       h.energy=min(100,h.energy+26);
       if(state.equipped===4||state.cleared.includes(3))h.hp=min(100,h.hp+(state.equipped===4?10:0)+(state.cleared.includes(3)?3:0));
     }
+    if(secondWind(state,assisted))emit('attuned',h.x,h.z);
     h.assisted=assisted;state.parries++;
     pressure(e,assisted?13:life.stance===3?48:31);
   }
