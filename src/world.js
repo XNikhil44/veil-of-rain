@@ -45,7 +45,7 @@ function face(a,b,c,color){
     }
   }
 }
-function tri(a,b,c,k){if(target.faces){target.faces.push([a,b,c,k]);return}face(project(a),project(b),project(c),k)}
+function tri(a,b,c,k){if(target.triangle){target.triangle(a,b,c,k);return}if(target.faces){target.faces.push([a,b,c,k]);return}face(project(a),project(b),project(c),k)}
 function quad(a,b,c,d,k){tri(a,b,c,k);tri(c,d,a,k)}
 // Polygonal frustum with independently sized ends. Offsets let trunks lean.
 function cone(x,y,z,r,t,h,k,n=8,rz=1,dx=0,dz=0,rot=0){
@@ -84,7 +84,8 @@ function lantern(x,z,y=0,s=1,post=true){
   box(x,y+.52*s,z,.72*s,.06*s,.72*s,ink);
   cone(x,y+.58*s,z,.5*s,.09*s,.22*s,0x384350,4,1,0,0,PI/4);
   cone(x,y+.8*s,z,.105*s,0,.17*s,gold);
-  if(target.lights)target.lights.push([x,y+.27*s,z+.21*s,s]);
+  if(target.lamp)target.lamp(x,y+.27*s,z+.21*s,s);
+  else if(target.lights)target.lights.push([x,y+.27*s,z+.21*s,s]);
   if(target===atlas)lamps.push([x,y+.27*s,z,s]);
 }
 function gate(z){
@@ -160,7 +161,7 @@ function tree(x,z,r,red){
       cone(x+r*.16,r*(1+j*.56),z,r*(1.07-j*.13),0,r*1.7,pick([0x164047,0x163442,0x195052]),8);
     return;
   }
-  trees.push([x,z]);
+  if(!target.triangle)trees.push([x,z]);
   for(let i=0;i<10;i++){
     let a=i*2.4,d=r*rand(.65,1.74),dx=d*sin(a),dz=d*cos(a),y=r*rand(1.9,3.1);
     cone(x+.12*r,r,z,.104*r,.04*r,y-r,bark,6,1,dx,dz);

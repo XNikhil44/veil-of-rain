@@ -1,14 +1,22 @@
-# Veil of Rain · Echoes of Rain v0.3
+# Veil of Rain · Reed Moon v0.4
 
 The valley has gone quiet. Only the rain is left. Five guardians hold the sounds of the forest, and you can bring them back with a sword or with a little patience.
 
-![The red bridge meditation scene in Sound Garden](assets/living.jpg)
+![The traveller and fox at the Reed Moon gate](assets/reed.jpg)
 
-## [Play the browser demo](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+## Play v0.4
 
-Open the link above to play immediately. For an offline copy, follow these steps.
+Choose **Code → Download ZIP** on the main branch. Extract the ZIP and open **index.html**. All graphics, scripts and ambience are included. The [earlier hosted demo](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site) is a separate deployment.
 
-Use **Code → Download ZIP**, extract the folder, and open **index.html** at the repository root. Wait for the forest to load, then pick a mode to enable audio. Headphones help with direction. The game runs locally and needs no account or installation.
+Choose **Reed Moon · 3D** to visit the lakeside district in your Journey slot. From Journey or Peaceful walk, press **G** or use **Valley → Visit Reed Moon** outside combat. Return with G or interact at the entrance. Your current weapon, stance, charms, tea and campaign progress travel with you. Continue returns to the district entrance if you last saved there. The original valley checkpoint stays available.
+
+- Swim to the island, walk west to the bamboo grove and climb the wooden stairs in the eastern village. Run and jump between roof ridges to reach the northeast bell. Use **E** to ring each bell. The three bells together add four stamina per second in both areas of the current slot.
+- The **Warden of the Reeds** offers an optional duel on the north bank in Journey. Watch for a second cut below half health. The original five guardian victories remain separate. Peaceful walk has no Warden duel.
+- Press **Y** to switch between the original view and third-person exploration in the main valley, including guardian fights. In Reed Moon, Y switches between follow and elevated views. Drag to look around. Use the wheel to zoom. The compass and movement turn with the camera.
+- In Reed Moon, use **Shift** to run, **U** to jump, **N** for dusk, rain or snow and **I** for the district map. On touch, push the stick to its edge to run. The Valley panel has weather and return controls. **Space** remains dodge and **L** stays Moon Arc across both areas.
+- The 3D camera uses WebGL 2 when available. The software renderer has simpler water, lighting and grass. Low-power devices may run more smoothly in the original view. The new map has a boundary and some decorative objects are passable.
+
+## Other ways to play
 
 - **Sound garden** unlocks all audio layers for a listening session. Press **V** or tap **Valley**. Try Red bridge, Night and Drizzle, then set the seven sliders by ear. You can also choose Maple pond, Bamboo pool or Bell court. This mode never writes campaign progress.
 - **Peaceful walk** starts with the white fox. Follow the compass to a keeper, press **E** for a clue and solve the local puzzle. Hold **B** or the touch Echo button to reveal the source of a sound. Use the visual clues if you play muted. Then return to the marked bell. Each sound has its own seal. You can explore in any order.
@@ -84,7 +92,7 @@ Touch devices have a movement pad and action buttons. Landscape orientation give
 
 Find two, three, four or five letters to unlock the ōdachi, twin blades, spear and tantō in order. Their strengths are posture pressure, quick combos, spacing and manual counters. Sneaking before an encounter gives an opening, especially in heavy rain. Robes unlock at one, three and five bells.
 
-Repeated swings can draw a guard and a fast reply. Look for a real opening. Ash Ronin chains draws. Lady of Embers leaves fire trails, then trades them for irregular strikes in dim light. Reed Dancer threatens the flanks, Mountain Monk marks the ground and Bell Warden combines echoes with follow-ups. Move out of marked circles before their inner rings reach the edge. [Read the reproducible combat audit](COMBAT.md).
+Repeated swings can draw a guard and a fast reply. Look for a real opening. Ash Ronin chains draws. Lady of Embers leaves fire trails, then trades them for irregular strikes in dim light. Reed Dancer threatens the flanks, Mountain Monk marks the ground and Bell Warden combines echoes with follow-ups. Move out of marked circles before their inner rings reach the edge. [Read the v0.3 combat audit](COMBAT.md).
 
 ![A duel at Foxfire Court](assets/crimson.png)
 
@@ -94,7 +102,7 @@ Repeated swings can draw a guard and a fast reply. Look for a real opening. Ash 
 
 **Manual timing** rewards a last-moment tap with a longer counter window, 26 stamina and more pressure on the enemy. Outside Moon stance the base parry window lasts 150 ms from the press. Parry cancels a normal slash, but cannot cancel a dodge, stun or drink. Missed parries have a 340 ms cooldown measured from the press. A successful parry staggers the enemy and opens a short riposte window. Dodge **red shockwaves**. They cannot be deflected.
 
-A normal katana chain costs 12 stamina per strike. A heavy attack costs 24. Dodge costs 26 before bonuses and protects for 218 ms. Stamina recovers after a short break. The attack and dodge buffer keeps a tap for up to 125 ms during recovery. Parry is never queued. The combat simulation steps at 120 Hz and advances to the input event timestamp before processing the button. Display refresh rate, rendering cost and hardware still affect responsiveness.
+A normal katana chain costs 12 stamina per strike. A heavy attack costs 24. Dodge costs 26 before bonuses and protects for 218 ms. Stamina recovers after a short break. The attack and dodge buffer keeps a tap for up to 125 ms during recovery. A guard tap in the last 65 ms of a dodge can carry into recovery. The parry window begins only once the dodge ends. A neutral dodge retreats from the current opponent. The combat simulation steps at 120 Hz and advances to the input event timestamp before processing the button. Display refresh rate, rendering cost and hardware still affect responsiveness.
 
 **Posture** appears as a thin gold bar under each fighter's meters. Blocking protects health but puts pressure on your stance. At full pressure you stagger. Attacking and deflecting build enemy posture. If their posture breaks, close the distance and press J within 2.15 seconds for a vault finisher. Depleting their health triggers a grounded thrust automatically. Victory saves after the camera sequence. Practice spirits cannot be finished.
 
@@ -129,14 +137,14 @@ Nine regions share a single continuous valley. The underground shrine is an outd
 
 ## Animation and modelling
 
-The [motion studio](forge/README.md) includes a Godot 4.8 scene for replaying, slowing and stepping through the two finishers. Blender 4.3.2 produces the original masks, armour, headgear and katana. The browser renderer uses the exported geometry and samples of twelve cubic Godot animation tracks. The game runs without either editor.
+The [motion studio](forge/README.md) includes a Godot 4.8 scene for replaying, slowing and stepping through the two finishers. Blender 4.3.2 produces the original masks, armour, headgear and katana. Foot placement and swing weight respond to travel speed, direction and landing. The browser renderer uses the exported geometry and samples of twelve cubic Godot animation tracks. The game runs without either editor.
 
 ## Build and test
 
 With Node.js 20 or newer, run these commands from the repository root.
 
 ```sh
-node --test tests/journey.test.cjs
+node --test tests/*.test.cjs
 node build.cjs
 ```
 
@@ -155,3 +163,6 @@ The optional integration check uses Node.js 24 and `@napi-rs/canvas`. After buil
 - `src/sound.js` mixes positional effects with stereo rain, stream and grove recordings generated with Sound, remixed from the earlier recordings into staggered loops of 76, 61 and 66 seconds.
 
 The valley is a compact, continuous open area with a three-quarter exploration camera and perspective finishers. The game is designed around short duels and quiet stretches between them.
+
+
+The 3D renderer shares the main hero rig, fixed simulation and audio engine. The district geometry and collisions use `src/reed.js`. Camera and mesh generation live in `src/perspective.js` and `src/terrain.js`. The two draw paths use `src/shaders.js` and `src/raster.js`, with screen effects in `src/effects.js`.

@@ -2,6 +2,8 @@
 const mapX=x=>250+x*5.71,mapY=z=>310+(z+31.5)*7.16;
 function drawPack(){
   const cv=byId('mapview'),g=cv.getContext('2d'),p=game.hero,goal=game.target();
+  if(game.district)drawReedMap(g,p,goal);
+  else{
   g.fillStyle='#132e35';g.fillRect(0,0,500,620);
   g.fillStyle='#25483f';
   for(let [x,z] of woods){
@@ -58,6 +60,7 @@ function drawPack(){
   byId('maplabel').textContent=goal?.name||'All bells awake';
   byId('mapinfo').textContent=(goal?Math.ceil(dist(p,goal))+' m away. ':'')+
     'Select a symbol to guide your compass. Select it again to clear the route.';
+  }
   byId('bagtea').textContent=game.quiet?'Peaceful walk · '+game.stage+'/5 bells':
     'Healing tea  × '+game.tea+' / 3    ·    Tea restores '+(game.cleared.includes(2)?56:46)+' health';
   const list=byId('charms');list.replaceChildren();
@@ -81,8 +84,40 @@ byId('mapview').onclick=e=>{
   if(game.arena)return;
   const r=e.currentTarget.getBoundingClientRect();
   const x=(e.clientX-r.left)*500/r.width,y=(e.clientY-r.top)*620/r.height;
+  if(game.district){
+    const b=reedMarks().find(b=>hypot(250+b.x*7.7-x,310+b.z*7.7-y)<22);
+    if(b){game.waypoint=game.waypoint===b?null:b;drawPack()}
+    return;
+  }
   const o=[...points,...sites,...camps,...stones.filter(o=>(game.quiet||o.i>=5)&&!game.life.solved.includes(o.i))].filter(p=>!(p===dojo&&game.quiet)&&hypot(mapX(p.x)-x,mapY(p.z)-y)<20)
     .sort((a,b)=>hypot(mapX(a.x)-x,mapY(a.z)-y)-hypot(mapX(b.x)-x,mapY(b.z)-y))[0];
   if(o){game.waypoint=game.waypoint===o?null:o;drawPack()}
 };
 byId('bag').onclick=byId('closepack').onclick=openPack;
+function reedMarks(){
+ return [...Reed.bells,Reed.gatePoint,...(game.quiet?[]:[Reed.court])];
+}
+function drawReedMap(g,p,goal){
+ const X=x=>250+x*7.7,Z=z=>310+z*7.7;
+ g.fillStyle='#122a33';g.fillRect(0,0,500,620);
+ for(let x=-29;x<=29;x++)for(let z=-29;z<=29;z++){
+  if(x*x+z*z>841)continue;
+  let h=Reed.land(x,z);
+  g.fillStyle=h<0?'#246679':Reed.path(x,z)<1.13?'#89765c':x<-12?'#325442':'#47624e';
+  g.fillRect(X(x)-4,Z(z)-4,8,8)
+ }
+ for(let [x,z] of Reed.houses){g.fillStyle='#a65739';g.fillRect(X(x)-18,Z(z)-17,36,34)}
+ g.fillStyle='#e8ab55';g.fillRect(X(11)-9,Z(4.5),18,40);
+ g.textAlign='center';g.font='bold 16px Georgia';g.lineWidth=4;
+ for(let b of reedMarks()){
+  let i=Reed.bells.indexOf(b);
+  let x=X(b.x),z=Z(b.z);
+  g.strokeStyle='#102231';g.fillStyle=goal===b?'#ffce65':'#ffefcb';
+  g.beginPath();g.arc(x,z,goal===b?10:7,0,tau);g.stroke();g.fill();
+  let name=(i>=0&&Reed.ring(game,i)?'✓ ':'')+b.name;
+  g.strokeText(name,x,z+27);g.fillText(name,x,z+27)
+ }
+ g.fillStyle='#fc7a63';g.beginPath();g.arc(X(p.x),Z(p.z),7,0,tau);g.fill();
+ byId('maplabel').textContent='Reed Moon';
+ byId('mapinfo').textContent='Select a marker. The gold stairs lead to the roofs. Ring all three bells to recover stamina faster in both regions.';
+}

@@ -51,6 +51,25 @@ const sound=(()=>{
     if(!ac)return;
     const env=g?skyAt(g):{rain:.54,wind:1,night:true},r=g?.life;
     const t=ac.currentTime,free=!g||r.ambient;
+    if(g?.district){
+      const near=clamp((19-hypot(x/1.23,z+6))/10);
+      wet=env.rain*mix.rain;
+      if(direct)track.volume=master*rain*wet;
+      else weatherGain.gain.setTargetAtTime(wet,t,.4);
+      bed.gain.setTargetAtTime(rain,t,.18);
+      const amounts=[near*.7*mix.water,(env.snow?.24:.53)*mix.wind];
+      layers.forEach((layer,i)=>{
+        if(direct){layer.level=amounts[i];layer.media.volume=master*rain*layer.level}
+        else{layer.gain.gain.setTargetAtTime(amounts[i],t,.37);layer.pan.pan.setTargetAtTime(i?.4*sin(t*.17):clamp(-x/15,-.8,.8),t,.24)}
+      });
+      filter.frequency.setTargetAtTime(g.hero.swim?4300:14000,t,.25);
+      if(!mute&&t>(next.reed||0)){
+        next.reed=t+rand(.6,2.7);
+        if(env.rain)cue('drop',rand(-.85,.85));
+        else if(x<-10)cue('bamboo',rand(-4,4));
+      }
+      return;
+    }
     const hush=t<silence?.045:1;
     bed.gain.setTargetAtTime(rain*hush,t,.085);
     const has=i=>free||activeVoice(g,i);

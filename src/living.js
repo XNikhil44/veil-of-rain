@@ -82,7 +82,11 @@ function operate(g,o,emit,tell,persist){
 }
 const validList=(v,n)=>Array.isArray(v)?[...new Set(v.filter(i=>Number.isInteger(i)&&i>=0&&i<n))]:[];
 function skyAt(g){
-  const r=g.life,t=r.elapsed,area=regionAt(g.hero);
+  const r=g.life,t=r.elapsed,area=g.district?{name:'Reed Moon',kind:'reed'}:regionAt(g.hero);
+  if(g.district){
+    const k=g.reeds.sky;
+    return {area,hour:[18,16,23][k],daylight:[.63,.44,.08][k],dawn:0,storm:false,snow:k===2,rain:k===1?.78:0,wind:.74+.3*sin(t),mist:.08,weather:[4,1,5][k],night:k===2};
+  }
   const hour=r.light?[0,6,12,18,23][r.light]:(21+t/15)%24;
   const daylight=clamp(.5+.7*sin((hour-6)*PI/12)),dawn=clamp(1-abs(hour-6)/2.8);
   const cycle=[1,3,4,1,2,1,4],index=floor(t/53)%7;
@@ -122,7 +126,7 @@ function chapter(g){
 }
 function activeVoice(g,i){return g.cleared.includes(i)||g.life.ambient}
 function progress(g){
-  return [['First light',g.stage>0],['Archivist',g.life.memories.length===9],['Unscathed',g.life.clean.length>0],
+  return [['Reed Moon',g.reeds?.bits===7],['Reed Warden',!!g.reeds?.won],['First light',g.stage>0],['Archivist',g.life.memories.length===9],['Unscathed',g.life.clean.length>0],
     ['Keeper',g.life.camps.length===4],['Five voices',g.stage===5],['Gauntlet',g.life.best>0]];
 }
 function onLake(h){
@@ -140,6 +144,16 @@ function lifeStep(g,dt){
   r.sheathe=clamp(r.sheathe+dt*(g.arena||h.wind||h.swing||h.guard||h.blocking?-7:3));
   r.rest=clamp(r.rest+dt*(g.listening?3:-5));
   r.slow=max(0,r.slow-dt);
+  if(g.district){
+    // The fox waits on the shore while the traveller swims or climbs.
+    if(!h.swim&&h.y>0&&h.y<3){
+      const a=facing(f,h),d=dist(f,h);
+      if(d>9){f.x=h.x-.9;f.z=h.z}
+      else if(d>1.45){const s=min(d-1.45,dt*7.8);f.x+=sin(a)*s;f.z+=cos(a)*s;f.walk+=s*4;f.angle=a}
+      else f.walk=0;
+    }
+    return;
+  }
   const env=skyAt(g),camp=closest(h,camps);
   for(let i=0;i<9;i++)r.shelter[i]=clamp(r.shelter[i]+dt*(env.storm?1:-1));
   r.rainwater=clamp(r.rainwater+dt*(env.rain>.4?.055:-.016));
@@ -229,6 +243,13 @@ const guardWindow=g=>(g.life.stance===3?.105:PARRY)+(g.equipped===1?.035:0);
 const omens=['Double draw','Ember trail','Crosscurrent','Stone pulse','Borrowed echoes'];
 function signature(g,e,emit){
   if(g.practice||g.arena.outpost)return;
+  if(g.arena.reed){
+    if(e.hp<=e.maxHp*.5){
+      if(e.stage===1)emit('phase',e.x,e.z,'Twin current');
+      e.stage=2;e.follow=e.move!=='reply'&&e.turn%2===0;
+    }
+    return;
+  }
   const i=shrines.indexOf(g.arena),p=g.hero,r=g.life;
   const stage=e.hp/e.maxHp<=.3?3:e.hp/e.maxHp<=.66?2:1;
   if(stage>e.stage){
@@ -250,6 +271,7 @@ function signature(g,e,emit){
 
 function audible(g){
   const h=g.hero,r=g.life,sources=[];
+  if(g.district)return [{...(g.foes[0]||g.target()),kind:g.arena?'Blade':'Call'}];
   const add=(o,kind,range=10)=>{if(o&&dist(h,o)<range)sources.push({x:o.x,z:o.z,kind})};
   if(g.arena){add(g.foes[0],'Blade',18);return sources}
   for(const v of veils)if(secrets(g,v))add(v,'Whisper',12);

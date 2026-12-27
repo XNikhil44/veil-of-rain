@@ -1,0 +1,181 @@
+const uniformSource=`
+uniform vec3 eye,hero,rightV,forwardV,upV;
+uniform vec2 scaleV,sizeV;
+uniform float T,mode,weather;
+uniform vec3 fog,lightDir;
+uniform vec3 rings[6],warm[4];
+`;
+const worldVS=`#version 300 es
+precision highp float;
+precision highp int;
+layout(location=0)in vec3 pos;
+layout(location=1)in vec3 dye;
+layout(location=2)in vec2 prop;
+out vec3 color,P,shadowCoord;
+flat out int kind;
+`+uniformSource+`
+void main(){
+ vec3 p=pos;
+ kind=int(prop.x);
+ if(kind==2){
+  float d=distance(hero.xz,p.xz);
+  float wave=sin(p.x*.93+p.z*.82-T*2.1+sin(p.z*1.8-T))*.22+sin(p.x*2.-T*4.)*.068;
+  float bend=prop.y*(.22+wave);
+  p.x+=bend;
+  p.y-=abs(bend)*.23;
+  if(d<1. && abs(p.y-hero.y)<1.5){
+   p.xz+=(p.xz-hero.xz)*prop.y*(1.-d)*2.2;
+   p.y-=prop.y*(1.-d)*.72;
+  }
+ }else if(kind==3)p.x+=sin(T*1.7+p.y+p.z)*.074;
+ color=dye;P=p;
+ vec2 uv=(p.xz-lightDir.xz/lightDir.y*p.y)/92.;
+ shadowCoord=vec3(uv+.5,.7-p.y*.025);
+ if(mode==2.){
+  gl_Position=vec4(uv*2.,shadowCoord.z*2.-1.,1.);
+ }else{
+  if(mode==1.)p.y=-p.y;
+  vec3 d=p-eye;
+  float z=dot(d,forwardV);
+  gl_Position=vec4(vec2(dot(d,rightV),dot(d,upV))*scaleV,z*1.00175-.14,z);
+ }
+}`;
+const common=`
+float hash(vec2 p){
+ vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
+ p3+=dot(p3,p3.yzx+33.33);
+ return fract((p3.x+p3.y)*p3.z);
+}
+float noise(vec2 p){
+ vec2 f=fract(p),i=floor(p);
+ f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
+float field(vec2 p){
+ return noise(p)*.5+noise(2.16*p)*.28+noise(4.38*p)*.15+noise(9.3*p)*.07;
+}
+`;
+const worldFS=`#version 300 es
+precision highp float;
+precision highp int;
+in vec3 color,P,shadowCoord;
+flat in int kind;
+out vec4 pixel;
+uniform sampler2D reflection,depthTex;
+`+uniformSource+common+`
+float shadow(){
+ vec2 v=shadowCoord.xy;
+ if(any(greaterThan(abs(v-.5),vec2(.499))))return 1.;
+ vec2 px=vec2(.00038,0);
+ float z=shadowCoord.z-.0018;
+ return .25*(step(z,texture(depthTex,v+px).r)+step(z,texture(depthTex,v-px).r)+step(z,texture(depthTex,v+px.yx).r)+step(z,texture(depthTex,v-px.yx).r));
+}
+void main(){
+ if(mode==2.){pixel=vec4(1);return;}
+ if(mode==1. && P.y<.015)discard;
+ float D=length(P-eye);
+ if(mode==0.&&kind!=4&&kind!=5&&kind!=6){
+  float depth=dot(P-eye,forwardV);
+  vec2 ndc=(gl_FragCoord.xy/sizeV-.5)*vec2(sizeV.x/sizeV.y,1.);
+  float clearCone=length(ndc);
+  if(kind==2 && depth<1.52)discard;
+  if(kind!=1 && depth<dot(hero+vec3(0.,.86,0.)-eye,forwardV)-.66 && clearCone<.31 && hash(gl_FragCoord.xy)>smoothstep(.19,.31,clearCone))discard;
+ }
+ 
+ float mist=1.-exp(-max(0.,D-3.)*(weather==0.?.022:weather==1.?.043:.032));
+ float snow=step(1.5,weather);
+ float night=step(.5,weather);
+ vec3 c=color;
+ if(kind==4){
+  vec2 q=P.xz;
+  float wind=(field(q*vec2(1.8,8.)+T*.49)-.5);
+  float line=noise(q*vec2(3.,37.)-T*1.2);
+  float crest=0.;
+  for(int i=0;i<6;i++){
+   float age=T-rings[i].z;
+   float dst=length(q-rings[i].xy)-age*1.82;
+   if(age>0. && age<1.56)crest+=exp(-abs(dst)*29.)*(1.-age*.64);
+  }
+  vec2 uv=gl_FragCoord.xy/sizeV;
+  vec3 ref=texture(reflection,uv+vec2(wind*.023,(wind+.22*(line-.5)+crest)*.089)).rgb;
+  vec3 view=normalize(P-eye);
+  float fres=pow(max(0.,1.+view.y),3.);
+  vec3 sun=normalize(vec3(.39,.205,-1.));
+  float glitter=pow(max(0.,dot(normalize(view.xz),normalize(sun.xz))),120.);
+  float shine=smoothstep(.47,.66,wind+line*.46)*glitter;
+  c=mix(vec3(.033,.23,.24)*(1.-night*.46),ref,.43+.52*fres);
+  c+=vec3(.63,.82,.89)*(crest*.56+smoothstep(.65,.8,wind+line*.39)*.44);
+  c+=mix(vec3(1.,.79,.42),vec3(.68,.85,1.),night)*shine*1.6;
+  pixel=vec4(c,.63+fres*.34);return;
+ }
+ float lit=shadow();
+ float grain=hash(floor(gl_FragCoord.xy))-.5;
+ if(kind==1){
+  float detail=field(P.xz*2.2);
+  c*=.81+detail*.38+grain*.23;
+  if(P.y<0.)c=mix(c,vec3(.02,.21,.204),clamp(-P.y*.73,0.,1.));
+  if(snow>.1)c=mix(vec3(.66,.72,.81),vec3(.97,.98,1.),detail);
+ }
+ if(kind==2){
+  c*=.95+.21*sin(P.x*.71+P.z*1.13-T*1.12+sin(P.z*1.1));
+  if(snow>.1)c=mix(c,vec3(.76,.84,.97),.73);
+ }
+ if(kind==0&&snow>.1&&P.y>2.8&&color.b>color.r*.96&&color.r>.12)c=mix(c,vec3(.8,.85,.95),.72);
+ vec3 shaded=mix(c*vec3(.49,.55,.73),c*vec3(1.32,1.08,.84),lit);
+ if(weather==1.)shaded=mix(c*vec3(.39,.56,.68),c*vec3(.86,1.,1.04),lit*.73);
+ if(weather==2.)shaded=mix(c*vec3(.23,.27,.44),c*vec3(.44,.55,.84),lit);
+ if(kind==5)shaded=mix(shaded,c,.37);
+ if(kind==5&&P.y<-.14)shaded=mix(shaded,vec3(.01,.19,.2),min(1.,-P.y*1.55));
+ if((color.r>.83&&color.g>.53&&color.b<.57&&kind==0)||kind==6)shaded=c*1.2;
+ if(kind==1||kind==2){
+  float r=length(P.xz-hero.xz);
+  shaded*=1.-.55*exp(-r*r*4.)*max(0.,1.-abs(P.y-hero.y));
+ }
+ if(D<16.){
+  float warmth=0.;
+  for(int i=0;i<4;i++){
+   vec3 delta=P-warm[i];
+   float dst=dot(delta,delta);
+   warmth+=max(0.,1.-dst*.079)/(1.+dst*2.3);
+  }
+  shaded+=vec3(1.,.46,.116)*warmth*(.59+.021*sin(T*7.+P.z));
+ }
+ pixel=vec4(mix(shaded,fog,mist)+grain*.021,1.);
+}`;
+const skyVS=`#version 300 es
+void main(){
+ gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,1.,1.);
+}`;
+const skyFS=`#version 300 es
+precision highp float;
+precision highp int;
+out vec4 pixel;
+`+uniformSource+common+`
+void main(){
+ vec2 uv=gl_FragCoord.xy/sizeV*2.-1.;
+ vec3 d=normalize(forwardV+rightV*uv.x/scaleV.x+upV*uv.y/scaleV.y);
+ if(mode==1.)d.y=-d.y;
+ float h=max(0.,d.y);
+ float a=atan(d.x,-d.z);
+ vec3 sun=normalize(vec3(.39,.205,-1.));
+ float radius=length(d-sun);
+ float storm=step(.5,weather);
+ vec3 upper=weather==0.?vec3(.14,.31,.50):weather==1.?vec3(.055,.14,.19):vec3(.015,.031,.121);
+ vec3 horizon=weather==0.?vec3(1.,.695,.446):fog*1.24;
+ vec3 sky=mix(horizon,upper,smoothstep(-.04,.73,h));
+ vec2 uv2=d.xz/(h+.07)*vec2(.65,1.2)+T*.007;
+ float cloud=field(uv2+field(uv2)*.55);
+ sky=mix(sky,mix(vec3(.91,.53,.36),fog,storm),smoothstep(.41,.76,cloud)*.63);
+ if(weather!=1.){
+  vec3 glow=weather==0.?vec3(1.,.68,.27):vec3(.33,.48,.83);
+  sky+=glow*(exp(-radius*6.)*.72+exp(-radius*22.)*.46);
+  sky=mix(sky,vec3(1.,1.,.93),1.-smoothstep(.048,.052,radius));
+ }
+ if(weather==2.&&hash(floor(d.xy*465.))>.998&&h>.18)sky+=.68;
+ for(int i=0;i<3;i++){
+  float j=float(i),m=field(vec2(d.x*3.7+j*5.,d.z*4.+7.*j));
+  float hill=.035+m*(.44-.08*j)-.036*j-.15*exp(-abs(a-.34)*4.);
+  if(d.y<hill)sky=mix(fog,upper*.49,.14+.23*j)+.046*m;
+ }
+ pixel=vec4(sky+(hash(gl_FragCoord.xy)-.5)*.022,1.);
+}`;

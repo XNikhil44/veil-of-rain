@@ -18,7 +18,12 @@ class AudioContext {
 }
 for(let n of ['BufferSource','Oscillator','BiquadFilter','MediaElementSource','StereoPanner','DynamicsCompressor'])AudioContext.prototype['create'+n]=AudioContext.prototype.createGain;
 let next;
-Object.assign(global,{listeners,confirm:()=>true,AudioContext,ImageData,location:{protocol:'file:'},document:{createElement:()=>({append(){},setAttribute(){}}),getElementById:k=>nodes[k],querySelectorAll:()=>[],addEventListener(){}},HTMLElement:class{},innerWidth:1366,innerHeight:768,matchMedia:()=>({matches:false}),localStorage:{getItem:k=>state[k],setItem:(k,v)=>state[k]=v},requestAnimationFrame:fn=>next=fn,addEventListener:(k,f)=>listeners[k]=f,assert,nodes,scene,fs});
+Object.assign(global,{listeners,confirm:()=>true,AudioContext,ImageData,location:{protocol:'file:'},document:{createElement:tag=>{
+  if(tag!=='canvas')return {append(){},setAttribute(){}};
+  const canvas=createCanvas(1,1),get=canvas.getContext.bind(canvas);
+  canvas.getContext=(k,opts)=>k==='webgl2'?null:get(k,opts);
+  return canvas
+ },getElementById:k=>nodes[k],querySelectorAll:()=>[],addEventListener(){}},HTMLElement:class{},innerWidth:1366,innerHeight:768,matchMedia:()=>({matches:false}),localStorage:{getItem:k=>state[k],setItem:(k,v)=>state[k]=v},requestAnimationFrame:fn=>next=fn,addEventListener:(k,f)=>listeners[k]=f,assert,nodes,scene,fs});
 const code=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n')
 new Function('nextFrame',code+`
 nextFrame();nextFrame();let now=performance.now();
@@ -83,6 +88,17 @@ assert.equal(game.life.choice,'free');assert.equal(game.life.trial,'');
 key('KeyV');nodes.styleTab.click();nodes.plus.click();play();
 assert.equal(game.life.cycle,1);assert.equal(game.stage,0);assert.equal(game.life.choice,'');
 assert.equal(read('previousJourney',{}).cleared.length,5);assert.equal(read('peaceful',{}).cleared.length,5);
+key('Escape');nodes.home.click();nodes.reed.click();play();
+assert.ok(game.district);key('KeyN');play();assert.equal(game.reeds.sky,1);
+key('KeyI');assert.equal(mode,'pack');nodes.closepack.click();key('KeyV');nodes.reedHome.click();play();
+key('Escape');nodes.home.click();nodes.continue.click();play();assert.ok(game.district);
+Object.assign(game.hero,{x:0,z:-18,y:.83});game.action('use');play();
+assert.ok(game.arena.reed);game.phase='dead';play();nodes.resume.click();play();
+assert.equal(game.phase,'fight');assert.ok(game.arena.reed);assert.ok(game.district);
+key('Escape');nodes.home.click();nodes.quiet.click();key('KeyG');play();
+assert.ok(game.district&&game.quiet);key('KeyG');play();assert.ok(!game.district);
+key('KeyY');play();assert.ok(game.follow);key('KeyP');nodes.exitlens.click();play();key('KeyY');play();
+console.log("PASS integrated camera, photo, district, map, retry, weather, both save slots");
 console.log("PASS NG+, both endings and trial isolation");
 console.log("PASS offline scripts with simulated DOM and audio, native canvas, four vistas, training, guard, inventory, settings, peaceful ending, portrait and independent saves");
 `)(t=>next(t))

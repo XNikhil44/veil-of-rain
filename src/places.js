@@ -57,7 +57,7 @@ function places(){
 }
 function spiritFox(game,t){
   const f=game.life.fox,a=f.angle,coat=game.stage>=3?0xd8fff8:0xf4edd7;
-  const k=f.sleep?.62:1,base=height(f.z)+.09+(game.life.mood&&game.life.emotion==='♪'?.44*abs(sin(t*7)):0);
+  const k=f.sleep?.62:1,base=(game.district?Reed.land(f.x,f.z):height(f.z))+.09+(game.life.mood&&game.life.emotion==='♪'?.44*abs(sin(t*7)):0);
   const point=(x,y,z)=>[f.x+x*cos(a)+z*sin(a),base+y*k,f.z+z*cos(a)-x*sin(a)];
   function link(p,q,r,l,c){bone(point(...p),point(...q),r,l,c,6)}
   link([0,.34,-.23],[0,.4,.22],.169,.174,coat);
@@ -127,7 +127,7 @@ function lifeDetails(g,t,visible){
     }
   }
   for(const a of r.deer)if(visible(a)){
-    const z=a.z,x=a.x+1.2*r.shelter[a.i],c=0xbe774a,bounce=a.flee?.15*abs(sin(t*12)):0;
+    const z=a.z,x=a.x,c=0xbe774a,bounce=a.flee?.15*abs(sin(t*12)):0;
     const pt=(u,y,v)=>[x+cos(a.a)*u+sin(a.a)*v,y+bounce,z+cos(a.a)*v-sin(a.a)*u];
     bone(pt(0,.73,-.39),pt(0,.81,.33),.23,.19,c,6);
     bone(pt(0,.76,.28),pt(0,1.28,.5),.15,.1,c,6);

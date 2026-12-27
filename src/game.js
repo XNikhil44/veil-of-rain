@@ -36,13 +36,32 @@ function clampWorld(p,arena){
   for(let v of [-3.5,-33,-59])for(let u of [-2.25,2.25])repel(u,v,.62);
 }
 // Combat randomness is independent of weather, particles and display refresh.
+// Blend velocities, not button timings. A change of direction can brake
+// faster than a sprint accelerates. Distances drive the feet and footfalls.
+function locomotion(p,x,z,speed,dt,grounded=true){
+  const n=max(1,hypot(x,z)),tx=x/n*speed,tz=z/n*speed;
+  const braking=(!x&&!z)||tx*p.vx+tz*p.vz<0;
+  const rate=!grounded?5.6:p.swim?7:braking?31:18;
+  const k=1-Math.exp(-rate*dt);
+  p.vx+=(tx-p.vx)*k;p.vz+=(tz-p.vz)*k;
+  if(abs(p.vx)<.015)p.vx=0;
+  if(abs(p.vz)<.015)p.vz=0;
+  const run=hypot(p.vx,p.vz);
+  p.gait+=(clamp(run/3.8)-p.gait)*(1-Math.exp(-15*dt));
+  p.lean+=(clamp((run-4)/3)-p.lean)*(1-Math.exp(-9*dt));
+  return run;
+}
+function turnTo(a,b,rate){
+  return a+atan2(sin(b-a),cos(b-a))*clamp(rate);
+}
 function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   const origin=saved?.checkpoint||{x:0,z:3.25};
-  const h={x:origin.x,z:origin.z,angle:PI,hp:100,energy:100,walk:0,moving:false,
+  const h={x:origin.x,z:origin.z,angle:PI,hp:100,energy:100,vx:0,vz:0,gait:0,lean:0,walk:0,moving:false,
     combo:0,chain:0,swing:0,wind:0,cool:0,guard:0,guardWait:0,rest:0,inv:0,
     dash:0,hurt:0,delay:0,heal:0,stun:0,riposte:0,clash:0,focus:false,blocking:false,autoWait:0,
     posture:0,pressure:0,broken:0,art:null,thrustCd:0,moonCd:0,evade:0};
   const state={hero:h,quiet,foes:[],phase:'road',time:0,stage:0,parries:saved?.parries||0,
+    district:false,reeds:{bits:(saved?.reeds?.bits|0)&7,won:saved?.reeds?.won===true,sky:clamp(saved?.reeds?.sky|0,0,2)},
     listening:false,checkpoint:{...origin},cleared:[...(saved?.cleared||[])],
     owned:[...(saved?.owned||[])],equipped:saved?.equipped??-1,tea:saved?.tea??3,
     assist:false,blood:!quiet,finisher:null,arena:null,practice:false,freeze:0,contact:null,waypoint:null};
@@ -51,7 +70,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   const life=state.life=createLife(h,saved);
   const queue={};
   function save(){
-    return {quiet,life:storeLife(life),checkpoint:{...state.checkpoint},cleared:[...state.cleared],
+    return {quiet,district:state.district,reeds:{...state.reeds},life:storeLife(life),checkpoint:{...state.checkpoint},cleared:[...state.cleared],
       owned:[...state.owned],equipped:state.equipped,tea:state.tea,parries:state.parries};
   }
   function equip(index){
@@ -60,11 +79,14 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     state.equipped=index;emit('save',h.x,h.z);return true;
   }
   function move(p,a,v){
-    p.prevZ=p.z;p.x+=sin(a)*v;p.z+=cos(a)*v;
+    p.prevZ=p.z;
+    if(state.district&&!state.arena){Reed.move(p,p.x+sin(a)*v,p.z+cos(a)*v);return}
+    p.x+=sin(a)*v;p.z+=cos(a)*v;
     clampWorld(p,state.arena);
   }
   function target(){
     if(state.arena)return state.arena;
+    if(state.district)return Reed.goal(state);
     if(state.waypoint)return state.waypoint;
     if(quiet&&state.stage<5)return routeLife(state);
     if(state.stage===5&&!life.choice)return camps[0];
@@ -72,6 +94,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   }
   function nearby(){
     if(state.phase!=='road')return state.practice?dojo:null;
+    if(state.district)return Reed.nearby(state);
     const candidates=[...points,...markers].filter(o=>{
       if(o.type==='stone'&&(!quiet&&o.i<5||life.solved.includes(o.i)))return false;
       if(o.type==='veil'&&(!life.sense||!secrets(state,o)))return false;
@@ -85,9 +108,33 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   function resetAction(){
     for(let k of ['guard','guardWait','dash','swing','wind','cool','chain','riposte','stun','clash','hurt','heal','inv','rest'])h[k]=0;
     for(let k of Object.keys(queue))delete queue[k];
-    Object.assign(h,{autoWait:0,blocking:false,posture:0,pressure:0,broken:0,evade:0,
+    Object.assign(h,{vx:0,vz:0,gait:0,lean:0,autoWait:0,blocking:false,posture:0,pressure:0,broken:0,evade:0,
       art:null,focus:false,moonCd:0,thrustCd:0,delay:0,moving:false});
     life.zones=[];Object.assign(h,{repeats:0,lock:0,precision:0,sideStep:0});state.finisher=null;h.energy=100;state.contact=null;state.freeze=0;
+  }
+  let road=null;
+  function travel(){
+    if(state.phase!=='road'||state.arena||life.trial||life.ambient)return false;
+    resetAction();state.listening=false;
+    if(!state.district){
+      road={x:h.x,z:h.z,angle:h.angle,waypoint:state.waypoint};
+      state.waypoint=null;Reed.atGate(h);state.district=true;
+    }else{
+      Object.assign(h,{x:road.x,z:road.z,angle:road.angle,swim:false,vy:0,landing:0,ground:true});
+      delete h.y;state.waypoint=road.waypoint;state.district=false;
+    }
+    life.fox.x=h.x-.9;life.fox.z=h.z;
+    emit('travel',h.x,h.z);emit('save',h.x,h.z);return true;
+  }
+  function districtUse(){
+    const o=Reed.nearby(state);if(!o)return;
+    if(o===Reed.gatePoint){travel();return}
+    if(o===Reed.court){begin(Reed.warden);return}
+    if(state.waypoint===o)state.waypoint=null;
+    state.reeds.bits|=1<<Reed.bells.indexOf(o);
+    emit('bell',o.x,o.z);emit('awaken',o.x,o.z);
+    emit('story',o.x,o.z,state.reeds.bits===7?'Three bells awake · +4 stamina per second':o.name+' · Bell awakened');
+    emit('save',h.x,h.z);
   }
   function finish(){
     const b=state.arena,i=shrines.indexOf(b);
@@ -95,6 +142,10 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if(fresh)state.cleared.push(i);
     state.foes=[];state.phase='road';state.arena=null;state.practice=false;
     resetAction();h.hp=100;
+    if(b.reed){
+      state.reeds.won=true;state.tea=3;h.y=Reed.land(h.x,h.z);
+      emit('save',h.x,h.z);emit('victory',h.x,h.z,b.boss);return;
+    }
     if(b.outpost){
       if(!life.guardians.includes(b.i))life.guardians.push(b.i);
       state.checkpoint={x:b.x,z:b.z+2};emit('save',h.x,h.z);emit('victory',h.x,h.z,b.boss);return;
@@ -114,6 +165,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   }
   function use(){
     if(state.practice){finish();return}
+    if(state.district){if(!state.arena)districtUse();return}
     const o=nearby();if(!o)return;
     if(state.waypoint===o)state.waypoint=null;
     if(o.type){
@@ -143,7 +195,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     begin(o);
   }
   function trial(name){
-    if(quiet||state.stage!==5||state.phase!=='road'||!['rush','flawless'].includes(name))return false;
+    if(state.district||quiet||state.stage!==5||state.phase!=='road'||!['rush','flawless'].includes(name))return false;
     life.round=0;life.trial=name;state.tea=3;h.hp=100;begin(shrines[0]);return true;
   }
   function begin(o){
@@ -153,6 +205,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     state.arena=state.practice?{x:7,z:-5,name:'Training',boss:'Practice spirit',
       kind:'practice',color:0x548b98,hp:100,moves:['cut','cut','heavy','quick']}:o;
     const b=state.arena;
+    if(b.reed)Object.assign(h,{x:0,z:-18,y:Reed.land(0,-18),vy:0,ground:true,swim:false});
     emit('bell',h.x,h.z);
     if(quiet){finish();return}
     resetAction();state.phase='fight';
@@ -161,6 +214,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     let e={x,z,hp:b.hp,maxHp:b.hp,kind:b.kind,color:b.color,angle:0,
       stage:1,follow:false,turn:0,walk:0,posture:0,pressure:0,broken:0,guard:0,dash:0,
       defenseCd:0,landing:0,reply:false,plan:null,lastMove:null,guardType:null,moving:false,wait:.82,wind:0,stun:0,hurt:0,swing:0,clash:0};
+    if(b.reed){e.x=0;e.z=-21}
     if(!state.practice){
       e.hp=e.maxHp=round(b.hp*(1+life.cycle*.18)*[.8,1,1.18][life.difficulty]);
       if(life.stealth&&!life.trial){const cover=skyAt(state).rain>.7;
@@ -239,6 +293,8 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
         defend(e,true);return;
       }
       if(h.blocking){
+        // Heavier cuts displace a planted guard more than a quick strike.
+        move(h,facing(e,h),min(.24,a.damage*.006));
         clash(e,'block');pressure(h,a.damage*1.42);e.swing=0;
         h.energy=max(0,h.energy-6);return;
       }
@@ -284,7 +340,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if(e.wind){
       if((e.move==='rush'||e.move==='reply')&&e.wind<.2&&dist(e,h)>1.72)
         move(e,e.angle,14*dt);
-      if(e.wind>.27)e.angle=facing(e,h);
+      if(e.wind>.27)e.angle=turnTo(e.angle,facing(e,h),dt*16);
       e.wind=max(0,e.wind-dt);
       if(!e.wind)impact(e);
       return;
@@ -316,6 +372,10 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
       signature(state,e,emit);
       if(e.kind==='fox'&&e.stage===3)e.wind=e.duration*=e.turn%2?1.48:.81;
       emit('warn',e.x,e.z,moveName);
+    }else if(e.turn&&!state.practice&&e.wait>.24&&d<2.38){
+      // Step off the line during recovery, keeping the committed wind-up readable.
+      move(e,e.angle+(e.turn%2?1:-1)*1.84,dt*1.42);
+      e.walk+=dt*5.8;e.moving=true;
     }else if(d>1.78){
       move(e,e.angle,(enraged?4:3.15)*dt);if(floor(e.walk/PI)!==floor((e.walk+dt*10)/PI))emit('bamboo',e.x,e.z);e.walk+=dt*10;e.moving=true;
     }else if(e.wait>.28&&e.kind==='fox'){
@@ -364,6 +424,10 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
       [1,heavy&&exploit?1.25:.89,.77,.85][form];
     damage=round(damage*scale*weight*(flank?1.15:1)*(defended?.48:h.repeats>=3?.65:1)*(state.cleared.includes(1)?1.06:1));
     if(!state.practice)e.hp=max(0,e.hp-damage);
+    // Grounded punishes transfer weight. Keep the enemy on its line
+    // during a committed attack so that its hit cone stays honest.
+    if(!e.wind&&!e.guard&&!e.broken&&(heavy||h.focus))
+      move(e,facing(h,e),heavy?.29:.22);
     e.hurt=.105;state.freeze=h.focus?.04:.019;
     if(thrust&&e.guard){e.guard=0;e.guardType=null;e.stun=.44}
     if(moon&&(e.dash||e.landing)){
@@ -379,6 +443,9 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   }
   function action(key,input={}){
     if(!['fight','road'].includes(state.phase))return;
+    if(key==='travel'){travel();return}
+    if(key==='jump'&&state.district&&!state.arena){state.listening=false;Reed.jump(h);return}
+    if(state.district&&h.swim&&!['use','listen'].includes(key))return;
     if(key==='stance'&&!quiet){if(state.arena&&(h.wind||h.guard||h.dash||h.lock))return;life.stance=(life.stance+1)%4;emit('stance',h.x,h.z,life.stance);return}
     if(key==='stealth'&&!state.arena&&!quiet){life.stealth=!life.stealth;return}
     if(key==='listen'){
@@ -390,6 +457,11 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if((quiet&&key!=='dodge')||h.broken)return;
     const e=state.foes[0];
     if(key==='guard'){
+      // A tap just before the end of a dodge can be queued. The actual
+      // parry window only starts on a legal simulation tick.
+      if(h.dash&&h.dash<=.065&&!h.guardWait&&!h.stun&&!h.heal){
+        queue.guard=.075;return;
+      }
       if(h.guardWait||h.dash||h.stun||h.clash||h.heal)return;
       if(h.lock)return;h.guard=guardWindow(state);h.guardWait=.34;
       h.swing=h.wind=0;h.art=null;
@@ -409,11 +481,13 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   }
   function consume(input){
     if(h.lock||h.stun||h.broken||h.clash||h.dash||h.guard||h.heal||state.freeze)return;
+    if(queue.guard){delete queue.guard;action('guard',input);return}
     const toll=(state.equipped===0?16:26)-(state.cleared.includes(0)?3:0),e=state.foes[0];
     if(queue.dodge&&!h.rest&&(!state.arena||h.energy>=toll)){
       delete queue.dodge;
       if(state.arena)cost(toll);
-      h.angle=input.x||input.z?atan2(input.x||0,input.z||0):h.angle;
+      h.angle=input.x||input.z?atan2(input.x||0,input.z||0):e?facing(h,e)+PI:h.angle;
+      h.vx=h.vz=0;
       h.dash=.205;h.rest=life.stance===2?.31:.43;h.inv=life.stance===2?.253:.218;h.swing=h.wind=0;h.blocking=false;
       emit('dash',h.x,h.z);return;
     }
@@ -450,6 +524,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     state.time+=dt;
     if(state.freeze>0){state.freeze=max(0,state.freeze-dt);return}
     let x=keys.x||0,z=keys.z||0,m=hypot(x,z),e=state.foes[0];
+    if(state.district&&!e)Reed.vertical(state,dt,emit);
     if(state.listening&&!m)return;
     state.listening=false;
     if(h.heal&&h.heal<=dt){
@@ -464,7 +539,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
       'riposte','heal','clash','pressure','autoWait','thrustCd','moonCd','evade'],dt);
     h.blocking=!!(keys.hold&&e&&!h.heal&&!h.dash&&!h.broken&&!h.wind&&!h.swing&&!h.stun);
     recover(h,dt);
-    if(!h.delay)h.energy=min(100,h.energy+dt*((state.equipped===3?54:36)+(state.cleared.includes(4)?6:0)));
+    if(!h.delay)h.energy=min(100,h.energy+dt*((state.equipped===3?54:36)+(state.cleared.includes(4)?6:0)+(state.reeds.bits===7?4:0)));
     if(h.wind){
       h.wind=max(0,h.wind-dt);
       if(e&&dist(h,e)>(life.weapon===3&&!h.focus?2.65:1.65))move(h,h.angle,dt*(h.art==='thrust'?20:h.focus?9:4));
@@ -473,17 +548,21 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     consume(keys);
     if(state.phase==='finisher')return;
     for(let key in queue)if((queue[key]-=dt)<=0)delete queue[key];
-    h.moving=m>.04&&!h.dash&&!h.stun&&!h.clash&&!h.broken;
+    const free=!h.dash&&!h.stun&&!h.clash&&!h.broken;
+    const speed=h.swim?2.96:h.heal?1.4:h.wind||h.swing||h.blocking?2.8:life.stealth?1.94:!e&&keys.run?7.65:e&&life.stance===0?5.87:5.4;
+    const pace=locomotion(h,free?x:0,free?z:0,speed,dt,h.ground!==false);
+    h.moving=free&&pace>.05;life.run=pace>6;
     if(h.dash)move(h,h.angle,dt*(6+11*sin(PI*h.dash/.205)));
     else if(h.moving){
-      const dir=atan2(x,z);
-      if(!h.swing&&!h.guard&&!h.wind)h.angle=e?facing(h,e):dir;
-      const speed=h.heal?1.4:h.wind||h.swing||h.blocking?2.8:life.stealth?1.94:!e&&keys.run?7.6:e&&life.stance===0?5.87:5.4;
-      life.run=speed>6;
-      move(h,dir,dt*speed*min(1,m));
-      let prev=floor(h.walk/PI);h.walk+=dt*speed*2.23;
-      if(prev!==floor(h.walk/PI))emit(crossing(h.z)?'wood':onLake(h)?'splash':skyAt(state).snow?'snowStep':life.rainwater>.24?'mud':'foot',h.x,h.z);
-    }else if(e&&!h.swing&&!h.dash&&!h.wind)h.angle=facing(h,e);
+      const dir=atan2(h.vx,h.vz);
+      if(!h.swing&&!h.guard&&!h.wind)h.angle=turnTo(h.angle,e?facing(h,e):dir,dt*(e?30:21));
+      const beforeX=h.x,beforeZ=h.z;
+      move(h,dir,dt*pace);
+      const stepSize=hypot(h.x-beforeX,h.z-beforeZ);
+      const prev=floor(h.walk/PI);
+      h.walk+=stepSize*(h.swim?1.72:2.34-.42*h.lean);
+      if(prev!==floor(h.walk/PI)&&h.ground!==false)emit(state.district?Reed.foot(h,state.reeds.sky):crossing(h.z)?'wood':onLake(h)?'splash':skyAt(state).snow?'snowStep':life.rainwater>.24?'mud':'foot',h.x,h.z);
+    }else if(e&&!h.swing&&!h.wind)h.angle=turnTo(h.angle,facing(h,e),dt*30);
     h.guard=max(0,h.guard-dt);
     if(e){
       enemy(e,dt);
@@ -491,5 +570,5 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     }
     if(state.waypoint&&state.waypoint.type!=='stone'&&dist(h,state.waypoint)<1.1)state.waypoint=null;
   }
-  return Object.assign(state,{trial,step,action,save,equip,nearby,target});
+  return Object.assign(state,{travel,trial,step,action,save,equip,nearby,target});
 }

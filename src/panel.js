@@ -27,8 +27,14 @@ for(const k of soundKeys)byId('mix'+k).oninput=()=>{
 function showBook(){
   const r=game.life,env=skyAt(game),p=game.hero;
   const safe=!game.arena&&!preview&&!trainingOnly;
+  byId('travel').hidden=!safe||returnTo==='vista';
+  byId('travel').textContent=game.district?'Return to valley':'Visit Reed Moon';
+  byId('reedSky').hidden=!game.district||returnTo==='vista';
+  byId('reedSky').textContent='Sky · '+['Dusk','Rain','Snow'][game.reeds.sky];
+  byId('reedHome').hidden=!safe||!game.district||returnTo==='vista';
+  for(let id of ['weather','light','season'])byId(id).disabled=!!game.district;
   byId('region').textContent=preview?'Sound garden':env.area?.name||closest(p,camps).name;
-  byId('objective').textContent=(preview?'All layers unlocked. Choose a vista and set your mix.':
+  byId('objective').textContent=(game.district?'Find the island, bamboo grove and rooftop bells. U to jump, G to return.':preview?'All layers unlocked. Choose a vista and set your mix.':
     game.stage===5?chapter(game):game.quiet?'Find a keeper, solve their puzzle and ring the bell.':'Defeat guardians to restore the five sounds.')+
     '　'+String(floor(env.hour)).padStart(2,'0')+'h · '+(env.snow?'Snow':skies[env.weather]);
   for(let [idx,k] of ['senses','diary','loadout','den'].entries()){
@@ -36,20 +42,20 @@ function showBook(){
     byId(['audioTab','lifeTab','styleTab','denTab'][idx]).setAttribute('aria-pressed',String(idx===section));
   }
   for(let k of soundKeys){
-    const locked=k in gates&&!activeVoice(game,gates[k]);
-    byId('mix'+k).disabled=locked;byId('row'+k).title=locked?'Restore '+shrines[gates[k]].name:'';
+    const locked=game.district?!['rain','wind','water'].includes(k):k in gates&&!activeVoice(game,gates[k]);
+    byId('mix'+k).disabled=locked;byId('row'+k).title=locked?(game.district?'Available in the main valley':'Restore '+shrines[gates[k]].name):'';
   }
   byId('rest').hidden=preview||!!game.arena;
   byId('rest').textContent=game.listening?'Stand':'Meditate';
-  byId('view').disabled=!!game.arena;
+  byId('view').disabled=!!game.arena||game.district;
   byId('view').textContent=returnTo==='vista'?'View scene':'Open vista';
-  byId('denTab').hidden=preview||!!game.arena;
+  byId('denTab').hidden=preview||!!game.arena||game.district;
   byId('focusPanel').hidden=!!game.arena;
   showDen();
   byId('lifeTab').hidden=byId('styleTab').hidden=preview;
   byId('awards').textContent=progress(game).map(([s,k])=>(k?'◆ ':'◇ ')+s).join('　');
   byId('voices').textContent=voices.map((s,i)=>(game.cleared.includes(i)?'◆ ':'◇ ')+s+' · '+shrines[i].name+(game.quiet?'':' · '+boons[i])).join('\n');
-  const home=game.stage===5&&dist(p,camps[0])<3.1&&safe;
+  const home=!game.district&&game.stage===5&&dist(p,camps[0])<3.1&&safe;
   byId('endChoice').hidden=!home||!!r.choice;
   byId('choicehint').textContent=r.choice?chapter(game):home?'Your choice will set the ending of this journey.':'Restore all five sounds, then return to Reed House.';
   byId('pages').textContent='Puzzles  '+r.solved.length+'/9　 ·　 Letters  '+r.memories.length+'/9　 ·　 Echoes defeated  '+r.guardians.length+'/9\n'+
@@ -67,8 +73,8 @@ function showBook(){
   byId('sprint').textContent=r.running?'Walk':'Run';
   byId('stance').disabled=game.quiet;
   byId('sneak').disabled=game.quiet||!safe;
-  byId('rush').disabled=byId('nohit').disabled=!safe||game.stage<5||game.quiet;
-  byId('plus').disabled=!safe||game.stage<5||game.quiet;
+  byId('rush').disabled=byId('nohit').disabled=!safe||game.district||game.stage<5||game.quiet;
+  byId('plus').disabled=!safe||game.district||game.stage<5||game.quiet;
   byId('trials').textContent='Complete Journey to unlock five consecutive duels. No-hit ends on the first wound. Rush victories '+r.best+'.';
 }
 function openField(tab=0){
@@ -76,6 +82,13 @@ function openField(tab=0){
   returnTo=mode;mode='field';section=tab;showBook();layout();byId('field').scrollTop=0;
 }
 function closeField(){mode=returnTo;layout()}
+byId('travel').onclick=()=>{closeField();game.travel()};
+byId('reedSky').onclick=()=>{changeSky();showBook()};
+byId('reedHome').onclick=()=>{
+  if(game.arena||!game.district)return;
+  Reed.atGate(game.hero);thirdPerson.reset(game);game.waypoint=null;
+  closeField();message('Reed pass');
+};
 byId('valley').onclick=()=>openField();
 byId('journal').onclick=()=>{openPack();openField(1)};
 byId('back').onclick=closeField;
@@ -102,6 +115,7 @@ function photo(){
   if(game.finisher)return;
   photoFrom=mode==='field'?returnTo:mode;
   if(photoFrom==='vista')vista(ctx,game,byId('still').checked);
+  else if(thirdPerson.active(game))thirdPerson.draw(ctx,game,clock,0,byId('still').checked);
   else paint(ctx,game,cam,clock,0,byId('still').checked);
   mode='photo';layout();
 }

@@ -1,0 +1,89 @@
+// Reed Moon is a campaign district. The gate changes coordinates, never the save slot.
+const Reed=(()=>{
+function land(x,z){
+ const radius=hypot(x/1.23,z+6)+.44*sin(.9*x+.2*z)+.27*cos(z*1.55);
+ const shore=clamp((radius-10)*.41,-2.35,.83);
+ const hills=ease((radius-12)/13)*(.92+.7*cos(.32*x)+.6*sin(z*.47)+.35*sin(.4*x+z*.6));
+ const inland=ease((hypot(x,z)-23)/14)*(3.3+2*cos(x*.28-z*.26));
+ return max(.76-max(0,hypot(x-1,z+7)-2.1)*.72,shore+hills*(1-ease((x-6)/3)*ease((z+12)/4))*(1-ease((-z-14)/3)*ease((7-abs(x))/2))+inland);
+}
+function path(x,z){
+ return min(z>4?abs(x-.85*sin((z-6)*.48)):50,z>4?abs(z-8-.8*sin(x*.41)):50,
+  z<9?abs(x+16+.82*sin(z*.45)):50,z<-15?abs(z+20)-max(0,5-abs(x)):50);
+}
+const houses=[[11,2],[17,2],[23,2],[11,-4],[17,-4],[23,-4],[12,14],[19,14],[22,9]];
+function roof(x,z){
+ for(const [a,b] of houses){
+  let u=abs(x-a),v=abs(z-b);
+  if(u<2.68&&v<2.56)return 3.75+1.04*(1-v/2.56)+.19*(u/2.68)**5;
+ }
+ return -50;
+}
+function floorAt(x,z){
+ const u=x-11;
+ if(abs(u)<=1.34&&z>=4.32&&z<9.6)return max(land(x,z),.83+Math.ceil((9.6-z)/.38)*.216);
+ return land(x,z);
+}
+const bells=[{x:1,z:-7,name:'Koi islet'},{x:-16,z:0,name:'Bamboo grove'},{x:23,z:-4,name:'Tile roofs'}];
+const court={x:0,z:-20};
+const warden={x:0,z:-25,name:"Warden’s court",boss:"Warden of the Reeds",kind:"warden",color:0x962d24,
+  reed:true,hp:240,moves:['cut','rush','quick','sweep','heavy']};
+const gatePoint={x:0,z:11.8,name:'Reed pass'},stairs={x:11,z:10,name:'Roof stairs'};
+const ring=(g,i)=>!!(g.reeds.bits&(1<<i));
+function goal(g){
+ const p=g.hero;
+ const b=g.waypoint||closest(p,bells.filter((_,i)=>!ring(g,i)))||(!g.quiet&&!g.reeds.won?court:gatePoint);
+ return b===bells[2]&&p.y<3.14&&dist(p,stairs)>1.6?stairs:b;
+}
+court.name="Warden’s court";
+function nearby(g){
+ const p=g.hero;
+ for(let [i,b] of bells.entries())
+  if(dist(p,b)<2.5&&abs(p.y-(i===2?4.79:land(b.x,b.z)))<1.4)return b;
+ if(!g.quiet&&dist(p,court)<5.2)return court;
+ if(dist(p,gatePoint)<1.7)return gatePoint;
+}
+function jump(p){
+ if(!p.swim&&!p.stun&&!p.dash)p.jumpBuffer=.135;
+}
+function move(p,x,z){
+ const ok=(x,z)=>{
+  if(x*x+z*z>29**2)return false;
+  let top=roof(x,z);
+  if(top>0&&p.y<top-.42&&houses.some(([a,b])=>abs(x-a)<2.24&&abs(z-b)<2.06))return false;
+  if(z<6.6&&z>5.4&&abs(abs(x)-2.25)<.46)return false;
+  if(abs(z+25)<.52&&abs(abs(x+1)-2.25)<.46)return false;
+  return floorAt(x,z)<p.y+.36;
+ };
+ if(ok(x,p.z))p.x=x;else p.vx=0;
+ if(ok(p.x,z))p.z=z;else p.vz=0;
+}
+function vertical(g,dt,emit){
+ const p=g.hero,was=p.swim;
+ const cue=k=>emit(k,p.x,p.z);
+ p.grace=p.ground?.096:max(0,p.grace-dt);
+ if(p.jumpBuffer>0&&p.grace&&!was&&!p.dash){
+  p.vy=7.38;p.jumpBuffer=p.grace=0;p.ground=false;cue('evade');
+ }
+ p.jumpBuffer=max(0,p.jumpBuffer-dt);
+ let floorY=floorAt(p.x,p.z),tile=roof(p.x,p.z);
+ if(p.y>=tile-.38)floorY=max(floorY,tile);
+ const y=max(floorY,-1.14+.038*sin(g.time*3.4));
+ p.vy-=18.4*dt;p.y+=p.vy*dt;
+ p.ground=p.y<=y||p.ground&&p.vy<0&&p.y<y+.11;
+ if(p.ground){
+  if(p.vy<-3.5){p.landing=clamp(-p.vy/8);cue(y<0?'splash':tile>0?'wood':'foot')}
+  p.y=y;p.vy=0;
+ }
+ p.swim=floorY<-1.08&&p.y<-1.02;
+ if(!was&&p.swim)cue('splash');
+ p.landing=max(0,p.landing-dt*5);
+}
+function foot(p,sky){
+ return p.y<0?'splash':p.y>3&&roof(p.x,p.z)>0||p.y>land(p.x,p.z)+.03?'wood':sky===2?'snowStep':'foot';
+}
+function atGate(p){
+ Object.assign(p,{x:0,z:11.8,y:land(0,11.8),angle:PI,vy:0,vx:0,vz:0,ground:true,grace:0,jumpBuffer:0,swim:false,landing:0});
+}
+return {land,path,roof,houses,floorAt,bells,warden,court,gatePoint,nearby,goal,move,jump,vertical,foot,atGate,ring};
+})();

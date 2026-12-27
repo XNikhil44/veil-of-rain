@@ -1,0 +1,309 @@
+// Packed triangle lists, in metres. The last two attributes select surface and wind weight.
+class Batch{
+ constructor(n=8192){this.a=new Float32Array(8*n);this.n=0}
+ add(x,y,z,c,type=0,flex=0){
+  let k=this.n,b=this.a;
+  if(k===b.length){this.a=new Float32Array(k*2);this.a.set(b);b=this.a}
+  b[k]=x;b[k+1]=y;b[k+2]=z;b[k+3]=(c>>16)/255;b[k+4]=(c>>8&255)/255;b[k+5]=(c&255)/255;
+  b[k+6]=type;b[k+7]=flex;this.n+=8;
+ }
+ values(){return this.a.subarray(0,this.n)}
+}
+function terrain(district){
+const {bells,houses,path,roof}=Reed;
+const land=district?Reed.land:(x,z)=>height(z);
+let batch,ox=0,oy=0,oz=0,material=0;
+function collect(a,b,c,k){
+ batch.add(a[0]+ox,a[1]+oy,a[2]+oz,k,material);
+ batch.add(b[0]+ox,b[1]+oy,b[2]+oz,k,material);
+ batch.add(c[0]+ox,c[1]+oy,c[2]+oz,k,material);
+}
+let pointsOfLight=[];
+function capture(fn){
+ const old=target,savedSeed=seed;
+ target={triangle:collect,lamp:(x,y,z,s)=>{if(batch===staticBatch)pointsOfLight.push([x+ox,y+oy,z+oz,s])}};
+ try{return fn()}finally{target=old;seed=savedSeed;ox=oy=oz=material=0}
+}
+let staticBatch;
+function place(x,y,z,fn){
+ ox=x;oy=y;oz=z;fn();ox=oy=oz=0;
+}
+function building(x,z){
+ place(x,0,z,()=>{
+  box(0,0,0,4.48,3.55,4.12,0x48332e);
+  for(let j of [-1,1]){
+   for(let i=-2;i<=2;i++){
+    box(i*1.04,0,2.09*j,.115,3.62,.135,0x291f24);
+    box(2.28*j,0,i,.12,3.62,.11,0x342428);
+   }
+   for(let i of [-1,1]){
+    box(i*1.05,1.38,2.074*j,1.86,1.72,.04,0xffbe67);
+    box(2.252*j,1.38,i*.96,.035,1.76,1.74,0xe7a04d);
+   }
+   for(let i=-7;i<=7;i++){
+    box(i*.26,1.38,2.11*j,.033,1.74,.04,0x392529);
+    box(2.28*j,1.38,i*.253,.04,1.74,.034,0x513332);
+   }
+   for(let h of [1.37,1.82,2.24,2.68,3.1,3.44]){
+    box(0,h,2.13*j,4.53,.061,.04,0x311f24);
+    box(2.31*j,h,0,.047,.067,4.17,0x311f24);
+   }
+   for(let i=0;i<28;i++){
+    let u=-2.68+i*5.36/28,dx=5.36/28;
+    const point=(a,v,h=0)=>[a,4.79-1.04*v+.19*(a/2.68)**5*Math.sign(a)+h,v*j*2.56];
+    let A=point(u,0),B=point(u,1),C=point(u+dx,1),D=point(u+dx,0);
+    quad(A,B,C,D,shade(0x30303c,rand(.8,1.23)));
+    quad(A,B,point(u+.046,1,.033),point(u+.046,0,.033),0x59606c);
+    quad(B,C,point(u+dx,1,-.16),point(u,1,-.16),0x261c26);
+    if(i===0||i===27){
+     let m=i===0?u:u+dx;
+     tri(point(m,0),point(m,1),point(m,0,-1.05),0x553d36);
+    }
+   }
+   box(0,3.5,2.25*j,5.18,.17,.42,0x9c4932);
+   lantern(1.48*j,2.38,2.57,.73,false);
+  }
+  box(0,4.78,0,5.48,.14,.24,0x222332);
+ })
+}
+function pagoda(x,z){
+ place(x,land(x,z),z,()=>{
+  for(let i=0;i<5;i++){
+   let w=6.2-.72*i,y=i*2.65;
+   box(0,y,0,w,2.47,w,0x71332b);
+   for(let j=-2;j<3;j++)for(let d of [-1,1]){
+    box(j*w*.18,y+.83,d*w*.502,.34,.85,.04,0xffbb5a);
+    box(d*w*.502,y+.83,j*w*.18,.04,.85,.34,0xffc878);
+   }
+   for(let j=0;j<3;j++)cone(0,y+2+j*.32,0,w*(1.11-.204*j),w*(.91-.204*j),.335,0x262739,4,1,0,0,PI/4);
+   cone(0,y+1.92,0,w*1.13,w*1.13,.12,0xb45029,4,1,0,0,PI/4);
+   for(let a of [-1,1])for(let b of [-1,1])tri([a*w*.82,y+2,b*w*.82],[a*w*.85,y+2.61,b*w*.85],[a*w*.52,y+2,b*w*.52],ink)
+  }
+  cone(0,13.5,0,.18,.035,3.2,gold);
+  for(let i=0;i<7;i++)cone(0,13.9+i*.33,0,.48-i*.047,.09,.16,0x312633);
+ })
+}
+function maple(x,z,s,red=true){
+ let y=land(x,z),lean=rand(-.25,.25);
+ bone([x,y-.18,z],[x+lean,y+2.5*s,z],s*.28,s*.17,0x372429);
+ for(let i=0;i<8;i++){
+  let d=rand(1,2.8)*s,h=y+(3.2+i*.36)*s,a=i*2.4;
+  let X=x+cos(a)*d,Z=z+sin(a)*d,mid=[x+.55*(X-x),h-.72*s,z+.55*(Z-z)];
+  bone([x+lean,y+2.17*s,z],mid,.145*s,.082*s,0x37212b,4);
+  bone(mid,[X,h,Z],s*.1,.036*s,0x39212b,4);
+  const color=red?pick([0xaf2522,0xd34219,0xe1411e,0x9f1e28]):pick([0x3d663a,0x48713c,0x224c37]);
+  cone(X,h-.38*s,Z,1.4*s,1.87*s,.42*s,shade(color,.68),8);
+  cone(X,h,Z,1.91*s,.91*s,.54*s,color,8);
+  material=3;
+  for(let j=0;j<190;j++){
+   let q=rnd()*tau,R=rand(1.45,2.34)*s,L=X+cos(q)*R,N=Z+sin(q)*R,H=h+rand(-.52,.47)*s;
+   tri([L,H,N],[L+rand(-.48,.4)*s,H+rand(.02,.43)*s,N+.24*s],[L-.21*s,H+.13*s,N-.26*s],shade(color,rand(.56,1.44)));
+  }
+  material=0;
+ }
+}
+function bamboo(x,z){
+ let h=land(x,z),off=rand(-.118,.12),t=rand(.065,.117),k=pick([0x426a43,0x49793b,0x577541,0x214b37]);
+ for(let j=0;j<12;j++){
+  let u=x+off*j,y=h+.8*j;
+  cone(u,y,z,t,t-.004,.81,k,5,1,off);
+  cone(u,y,z,t+.008,t+.007,.045,shade(k,1.59),5);
+  if(j>2&&rnd()<.57){
+   let b=rand(-1.4,1.4);
+   tri([u,y,z],[u,y+.062,z+.055],[u+b,y+.73,z],k);
+   material=3;
+   for(let l=0;l<16;l++){
+    let w=rnd(),X=u+b*w,H=y+.73*w;
+    tri([X,H,z],[X+.138,H+.16,z+.05],[X+rand(-.66,.66),H+rand(-.34,.62),z+rand(-.57,.57)],shade(k,rand(.81,1.58)));
+   }
+   material=0;
+  }
+ }
+}
+function districtScene(light=false){
+ seed=4186;const fixed=staticBatch=batch=new Batch(390000),lights=pointsOfLight;
+ material=1;
+ const grid=light?.84:.54;
+ const count=light?48:75;
+ for(let i=-count;i<count;i++)for(let j=-count;j<count;j++){
+  let x=i*grid,z=j*grid,h=land(x,z);
+  const p=(a,b)=>[a,land(a,b),b],k=mix(0x344e28,0x98845f,clamp((1.25-path(x,z))*3));
+  quad([x,h,z],p(x+grid,z),p(x+grid,z+grid),p(x,z+grid),shade(h<.12?0x544e41:k,rand(.91,1.09)));
+ }
+ material=0;
+ place(0,land(0,6),6,()=>gate(0));
+ place(-1,land(-1,-25),-25,()=>gate(0));
+ for(let b of bells)place(b.x,roof(b.x,b.z)>0?4.8:land(b.x,b.z),b.z,()=>bell(0,0));
+ houses.forEach(([x,z])=>building(x,z));
+ for(let i=0;i<14;i++)box(11,.5,9.41-i*.38,2.68,.33+(i+1)*.216,.395,i%2?0x694331:0x78503a);
+ pagoda(8.7,-24.8);
+ for(let i=0;i<(light?108:170);i++){
+  let a=i*2.3999,r=rand(28.5,40),x=r*cos(a),z=r*sin(a),y=land(x,z)-.45,s=rand(2.4,7.9);
+  cone(x,y-.22,z,.34,.16,s,0x25222b,5);
+  for(let j=0;j<5;j++)cone(x,y+s*(.26+.183*j),z,s*(.37-.046*j),.08,s*.54,0x213c34,7);
+ }
+ for(let [x,z,s] of [[-4.8,6.3,1.18],[6.8,5.4,.94],[-7,-15,1.4],[5,-18,1],[-5,17,1.4],[7,18,1.47],[15,11,.8],[-12,12,1.1],[17,-15,1.4],[-18,-17,1.4],[27,3,1.5],[-20,6,1]])maple(x,z,s);
+ for(let i=0;i<(light?49:76);i++){
+  let x=rand(-24,-12),z=rand(-14,11);
+  if(path(x,z)>1.52&&land(x,z)>.21)bamboo(x,z);
+ }
+ for(let i=0;i<160;i++){
+  let a=rnd()*tau,x=cos(a)*12.51,z=sin(a)*10.2-6;
+  if(abs(x)>1.86)rock(x,land(x,z)-.18,z,rand(.22,.88),pick([0x514e51,0x444442,0x71645a]));
+ }
+ for(let [x,z] of [[-2.21,10.15],[3.61,9.85],[-1.7,4.7],[1.7,4.7],[-11,6],[-14,-5],[-17,4],[-13,-11],[8,7],[14,6],[21,6],[3,-21],[-3,-21],[-3,-18],[3,-18]])lantern(x,z,land(x,z),1.13);
+ for(let j=0;j<(light?410:1200);j++){
+  let x=rand(-24,25),z=rand(-23,25),h=land(x,z);
+  if(path(x,z)<1.18&&h>.2)rock(x,h-.028,z,rand(.024,.092),pick([0x69645a,0xc19a6c,0x655550]));
+ }
+ // Wind-weighted meadow blades, reed heads and spider lilies.
+ const meadow=batch=new Batch(610000);
+ for(let i=0;i<(light?102000:186000);i++){
+  let x=rand(-29,29),z=rand(-29,29),h=land(x,z),d=Reed.path(x,z);
+  if(hypot(x-1,z+7)<1.9||h<-.13||d<rand(.65,1.42)||x>8&&z>-9&&z<5||x*x+z*z>865)continue;
+  let l=rand(.14,.57)*(.93+.32*sin(1.4*x+sin(z*2))+.25*cos(2*z+x*.55)),w=rand(.016,.043),a=rnd()*tau;
+  if(h<.19)l*=1.7;
+  let k=shade(mix(0x51722c,0xb6b64d,.48+.42*sin(x*.8+sin(z))),rand(.79,1.27));
+  const dx=w*cos(a),dz=w*sin(a),tx=x+rand(-.12,.19),tz=z+rand(-.18,.19);
+  meadow.add(x-dx,h-.055,z-dz,shade(k,.34),2);meadow.add(x+dx,h-.055,z+dz,shade(k,.47),2);
+  meadow.add(tx,h+l,tz,shade(k,1.26),2,l);
+  if(l>.38&&rnd()<.19){
+   let c=sin(x*1.7+z*.57)>.85?0xfc4325:0xffedbd;
+   meadow.add(tx-.018,h+l-.014,tz,shade(c,.84),2,l);meadow.add(tx+.018,h+l,tz+.03,c,2,l);
+   meadow.add(tx+.03,h+l+.19,tz-.04,c,2,l+.19);
+  }
+ }
+ const water=batch=new Batch();
+ material=4;quad([-16,0,-19],[16,0,-19],[16,0,7],[-16,0,7],0x245462);material=0;
+ return {fixed,meadow,water,lights};
+}
+
+// Render the existing campaign by its real landmark coordinates. The same
+// world functions emit meshes here and pixels for the original atlas.
+function mainland(light){
+ seed=502;
+ const fixed=batch=staticBatch=new Batch(360000);
+ material=1;
+ for(let x=-50;x<50;x++)for(let z=-80;z<19;z++){
+   let road=fords.some(u=>abs(x+.5-u)<2)||[2,-20,-32,-47,-60].includes(z);
+   const y=crossing(z+.5)?-.13:0;
+   quad([x,y,z],[x+1,y,z],[x+1,y,z+1],[x,y,z+1],shade(road?0x716351:z<-56?0x657479:0x38502c,rand(.91,1.08)));
+ }
+ material=0;
+ for(let z of [-3.5,-33,-59])gate(z);
+ for(let b of shrines)place(b.x,0,b.z,()=>bell(0,0));
+ for(let x of fords){
+   for(let z of bridges)place(x,0,z,()=>bridge(z,0));
+   for(let z of [4,-7,-20,-32,-47,-58,-65])for(let j of [-1,1])lantern(x+j*2.96,z,0,.96);
+ }
+ for(let a of springs){
+   cone(a.x,0,a.z,1.36,1.36,.06,0x4aa8a3,18);
+   for(let i=0;i<12;i++)rock(a.x+1.53*cos(i*.52),0,a.z+1.53*sin(i*.52),.36,0x6d6971);
+ }
+ box(dojo.x,0,dojo.z,.22,2,.22,0xd49663);
+ box(dojo.x,1.3,dojo.z,1.1,.12,.13,0xe06738);
+ places();
+ for(let [x,z] of woods)maple(x,z,rand(.82,1.15),z>-56);
+ for(let i=0;i<(light?22:43);i++)bamboo(pick([-11,12,24])+rand(-1,1),rand(-47,-32));
+ for(let [x,z] of [[-21,-74],[12,-74],[-24,-47],[23,-17]])pagoda(x,z);
+ for(let x=-48;x<50;x+=2.7)for(let z of [-76,14])tree(x,z,rand(1,2.1),false);
+ for(let z=-76;z<16;z+=2.7)for(let x of [-46,46])tree(x,z,rand(1.5,2.7),false);
+ const meadow=batch=new Batch(410000);
+ for(let j=0;j<(light?87000:182000);j++){
+   const x=rand(-43,43),z=rand(-74,10);
+   if(crossing(z)||fords.some(f=>abs(x-f)<1.9)||shrines.some(b=>abs(x-b.x)<5&&z>b.z&&z<b.z+10))continue;
+   let c=shade(z<-55?0x7d978d:0x89a94a,rand(.68,1.24)),l=rand(.14,.52);
+   meadow.add(x-.03,-.021,z,shade(c,.39),2);
+   meadow.add(x+.03,-.021,z+.053,shade(c,.55),2);
+   meadow.add(x+.084,l,z+.04,c,2,l);
+ }
+ const water=batch=new Batch();
+ material=4;
+ for(let z of bridges)quad([-50,0,z-4],[50,0,z-4],[50,0,z+4],[-50,0,z+4],0x245462);
+ return {fixed,meadow,water,lights:pointsOfLight};
+}
+function actors(g,dynamic){
+ batch=dynamic;batch.n=0;let t=g.time;
+ material=5;
+ let p=g.p;
+ const game=g.game;
+ actor(p,t,game.listening,g.touch,{travel:district,floor:p.y,swim:p.swim,
+   landing:p.landing||0,air:p.ground===false?clamp((p.y-Reed.floorAt(p.x,p.z))/.54):0});
+ if(g.e){
+  let pose={measure:{},floor:g.e.y};
+  actor(g.e,t,false,g.touch,pose);g.tip=pose.measure.tip;
+ }
+ if(!district){
+   livingModels(game,t,p,1500,1100);
+   for(let [i,c] of charms.entries())if(!game.owned.includes(i)){
+    cone(c.x,.3,c.z,.01,.18,.26,0xffcb50);
+    cone(c.x,.56,c.z,.18,.01,.26,0xffff8a);
+   }
+   for(let i of game.cleared){let b=shrines[i];cone(b.x,3.14,b.z,.22,0,.54,0x83f9dc)}
+ }else{
+   const f=game.life.fox;
+   if(!game.arena&&land(f.x,f.z)>.05&&dist(f,p)<8)spiritFox(game,t);
+ }
+ material=6;
+ function arc(x,z,r,a,b,k,width=.045){
+   const pt=(a,d)=>[x+sin(a)*d,land(x+sin(a)*d,z+cos(a)*d)+.068,z+cos(a)*d];
+   for(let i=0;i<40;i++){
+     const u=a+(b-a)*i/40,v=u+(b-a)/40;
+     quad(pt(u,r),pt(v,r),pt(v,r-width),pt(u,r-width),k);
+   }
+ }
+ let e=g.e;
+ if(e?.wind){
+   const tone=e.move==='quake'?0xeb4430:e.wind<=guardWindow(game)?0x73fff4:0xfcbd52;
+   arc(e.x,e.z,e.reach,e.angle-e.arc,e.angle+e.arc,tone);
+   arc(e.x,e.z,e.reach*(1-e.wind/e.duration),e.angle-e.arc,e.angle+e.arc,tone,.026);
+ }
+ for(const z of game.life.zones)arc(z.x,z.z,z.radius,0,tau,0xff4e30,.094);
+ if(game.life.sense&&!game.arena)for(let o of audible(game)){
+   arc(o.x,o.z,.4+game.life.pulse,0,tau,0x84fefc);
+   cone(o.x,.5,o.z,.04,.009,2.3,0x84fefc);
+ }
+ if(!district&&game.waypoint)arc(game.waypoint.x,game.waypoint.z,.95,0,tau,gold);
+ // Marks follow the foot that touched down. Snow keeps them longer.
+ material=7;
+ for(let b of g.tracks){
+   let r=t-b.t;
+   if(r>(g.sky===2?9:3))continue;
+   let k=g.sky===2?0x9ca7bc:0x574837;
+   const pt=(u,v)=>{let x=b.x+cos(b.a)*u+sin(b.a)*v,z=b.z+cos(b.a)*v-sin(b.a)*u;
+    return [x,land(x,z)+.024,z]};
+   quad(pt(-.062,-.095),pt(.062,-.095),pt(.078,.164),pt(-.078,.164),k);
+ }
+ for(let a of [p,g.e]){
+   if(!a||a===g.e&&g.won&&!g.duel||a.y<0||!g.duel&&a!==p||a.y-land(a.x,a.z)>.2)continue;
+   const point=h=>{let x=a.x+.35*sin(h),z=a.z+.24*cos(h);return [x,land(x,z)+.023,z]};
+   for(let j=0;j<12;j++)tri(point(j*PI/6),point((j+1)*PI/6),[a.x,a.y+.026,a.z],0x3c362f)
+ }
+ material=5;
+ if(district)for(let i=0;i<19;i++){
+  let a=i*2.4+t*(.23+.057*(i%4)),r=3.65+i%5*.82;
+  let x=1.17*cos(a)*r,z=-6+r*sin(a),y=-.138+.056*sin(i+t*3);
+  if(land(x,z)>-.34)continue;
+  let A=[x,y,z],B=[x-.31*sin(a),y,z+.31*cos(a)],C=[x+.31*sin(a),y,z-.31*cos(a)];
+  bone(A,B,.112,.059,i%3===0?0xffae1d:0xfff1da,5);
+  bone(A,C,.107,.025,i%3===2?0xfff7ea:0xff4717,5);
+  let tail=add3(C,[.16*sin(a)+.074*sin(t*9+i),0,-.16*cos(a)]);
+  tri(C,add3(tail,[.11,0,.065]),add3(tail,[-.11,0,-.065]),0xf9cb97);
+ }
+ material=6;
+ for(let b of g.sparks){
+  let dt=t-b.t,A=[b.x+b.vx*dt,b.y+b.vy*dt-7*dt*dt,b.z+b.vz*dt];
+  tri(A,add3(A,[.022,.024,.022]),add3(A,[-b.vx*.035,-(b.vy-14*dt)*.035,-b.vz*.035]),dt<.24?0xfffca9:0xff7d29);
+ }
+ if(district)for(let [i,b] of bells.entries())if(g.bits&(1<<i)){
+  let y=(i===2?4.8:land(b.x,b.z))+3.35;
+  for(let k=0;k<15;k++){
+   let a=2.4*k+t*.61,Y=y+(k*.35+t*.36)%1.54;
+   let x=b.x+.41*cos(a),z=b.z+.42*sin(a);
+   tri([x-.025,Y,z],[x+.025,Y,z],[x,Y+.09,z+.04],0xffcb63);
+  }
+ }
+ material=0;
+}
+return {land,scenery:light=>capture(()=>district?districtScene(light):mainland(light)),actors:(g,d)=>capture(()=>actors(g,d))};
+}
