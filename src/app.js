@@ -114,7 +114,12 @@ function eventCue(type,x,z,n){
     message(game.district&&!game.quiet?(touchMode?'Tap Slash to slice the bamboo':'J · Cut the bamboo   /   Drag · Look around'):game.district?'Reed Moon  ·  Swim to the island, find the grove and cross the roofs.':'Back in the valley',3.1);
   }
   thirdPerson.event(game,type,x,z,n);
-  if(type==='warn'&&game.practice&&!game.parries)message('Tap guard when the arc turns cyan',.61);
+  if(type==='warn'&&game.practice){
+    if(n==='tackle')message('Red shoulder · Dodge sideways',.72);
+    else if(n==='sweep')message(touchMode?'Jump over the low sweep':'U · Jump over the low sweep',.72);
+    else if(n==='leap')message('Deflect as the spirit lands',.73);
+    else if(!game.parries)message('Tap guard when the arc turns cyan',.35);
+  }
   if(type==='returnCut')message(touchMode?'Return cut · Deflect again or counter':'Return cut · K again or J to counter',.48);
   if(type==='read')message('Rhythm read · Deflect or pierce the guard',1.04);
   if(type==='phase')message(n+' · Watch the ground',1.65);
