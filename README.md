@@ -1,10 +1,26 @@
-# Veil of Rain · Cutting Rain v0.5
+# Veil of Rain · Falling Steel v0.6
 
 The valley has gone quiet. Only the rain is left. Five guardians hold the sounds of the forest, and you can bring them back with a sword or with a little patience.
 
 ![The traveller and fox at the Reed Moon gate](assets/reed.jpg)
 
-## [Play v0.5 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+## [Play v0.6 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+
+**Try the new combat** in 3D parry practice. Let the first two cuts pass, watch the return, then deflect the falling blade on cyan. Sidestep the red shoulder tackle or clear it at the top of your jump. The next low sweep gives you a chance to jump and counter. The practice spirit cannot kill you.
+
+| In combat | Keyboard | Touch |
+| --- | --- | --- |
+| Jump over a low sweep | U | Jump |
+| Descending slash | U then J | Jump then Slash |
+| Shoulder tackle | U then T | Jump then Heavy |
+| Change direction in mid-air | U then direction + Space | Jump then stick + Dodge |
+
+Each combat jump costs 14 stamina. Choose one air move per jump and allow for its usual stamina cost. A tackle pushes and strains the guard. It deals posture damage only. High cuts still connect, and a jump pressed at the last instant may be too low. A red tackle cannot be deflected. Its two low knocks sound different from the rising whistle of a plunge.
+
+### What changed
+
+- **v0.5.1 fixes** are included here. The duel camera eases through changes of direction and distance. Stereo cues rotate with the camera, soften behind you and fall off with distance. Crossed attacks now check both sword edges during the last 49 ms of their wind-ups. A clash stops both swings and costs both fighters posture. Only a timed guard earns a manual deflection.
+- **v0.6** adds jumps in both regions, attack and dodge options in the air, guardian leaps and a new practice sequence. Foot plants, terrain height, landing compression and trailing cloth drive the rig. Sliced bamboo tips, bounces and makes a sound where it falls. Both finishing takes use new footwork, a weapon drop, a kneeling reaction and a return to the scabbard.
 
 Choose **Code → Download ZIP** on the main branch. Extract the ZIP and open **index.html**. All graphics, scripts and ambience are included.
 
@@ -73,6 +89,7 @@ Try Echo in the western lowlands during rain or on the snowy eastern heights. Li
 | --- | --- |
 | Walk or run | WASD or arrows, hold Shift to run outside combat |
 | Hold Echo Sense | B |
+| Jump in exploration or combat | U |
 | Heavy attack | T |
 | Sneak or switch stance | C or X |
 | Open Valley settings, Chronicle and trials | V |
@@ -112,7 +129,7 @@ A normal katana chain costs 12 stamina per strike. A heavy attack costs 24. Dodg
 
 **Posture** appears as a thin gold bar under each fighter's meters. Blocking protects health but puts pressure on your stance. At full pressure you stagger. Attacking and deflecting build enemy posture. If their posture breaks, close the distance and press J within 2.15 seconds for a vault finisher. Depleting their health triggers a grounded thrust automatically. Victory saves after the camera sequence. Practice spirits cannot be finished.
 
-**Enemy decisions** depend on range, the previous attack and the individual move pool. Guardians can sidestep into a reply, or brace and turn an ordinary slash into a counter. The wind-up stays committed once it begins. A well-timed dodge opens a bonus riposte. Tap J to take it.
+**Enemy decisions** depend on range, the previous attack and the individual move pool. All five can commit to a plunge or tackle after their opener. Guardians can hop away, sidestep into a reply, or brace and turn an ordinary slash into a counter. The wind-up stays committed once it begins. A well-timed dodge opens a bonus riposte. Tap J to take it.
 
 | Combat art | Effect | Stamina | Cooldown |
 | --- | --- | --- | --- |
@@ -125,7 +142,7 @@ A normal katana chain costs 12 stamina per strike. A heavy attack costs 24. Dodg
 | Foxfire Court | Lady of Embers | Rushes, cuts and quick strikes |
 | Mirror Ford | Reed Dancer | Sweeps, quick strikes, rushes and cuts |
 | Moss Abbey | Mountain Monk | Heavy blows, cuts and red shockwaves |
-| Moonfall | Bell Warden | All six attacks |
+| Moonfall | Bell Warden | All six original attacks plus leap and tackle |
 
 ## Map, inventory and saves
 
@@ -143,7 +160,7 @@ Nine regions share a single continuous valley. The underground shrine is an outd
 
 ## Animation and modelling
 
-The [motion studio](forge/README.md) includes a Godot 4.8 scene for replaying, slowing and stepping through the two finishers. Blender 4.3.2 produces the original masks, armour, headgear and katana. Foot placement and swing weight respond to travel speed, direction and landing. The browser renderer uses the exported geometry and samples of twelve cubic Godot animation tracks. The game runs without either editor.
+The [motion studio](forge/README.md) includes a Godot 4.8 scene for replaying, slowing and stepping through the two finishers. Blender 4.3.2 produces the original masks, armour, headgear and katana. Foot placement and swing weight respond to travel speed, direction and landing. The browser renderer uses the exported geometry and samples of fifteen cubic Godot animation tracks. The game runs without either editor.
 
 ## Build and test
 

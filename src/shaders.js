@@ -1,5 +1,6 @@
 const uniformSource=`
 uniform vec3 eye,hero,rightV,forwardV,upV;
+uniform vec2 wake;
 uniform vec2 scaleV,sizeV;
 uniform float T,mode,weather;
 uniform vec3 fog,lightDir;
@@ -24,7 +25,7 @@ void main(){
   p.x+=bend;
   p.y-=abs(bend)*.23;
   if(d<1. && abs(p.y-hero.y)<1.5){
-   p.xz+=(p.xz-hero.xz)*prop.y*(1.-d)*2.2;
+   p.xz+=(p.xz-hero.xz-wake*.72)*prop.y*(1.-d)*2.2;
    p.y-=prop.y*(1.-d)*.72;
   }
  }else if(kind==3)p.x+=sin(T*1.7+p.y+p.z)*.074;

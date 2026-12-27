@@ -7,24 +7,29 @@ function cinematic(ctx,game,still){
   const beat=(start,end)=>ease((t-start)/(end-start));
   const u=t/duration,curve=name=>motion(name,u);
   const [range,look,orbit]=curve('camera');
+  const [lead,trail,toe]=curve('lead');
+  const [fall,align,relax]=curve('settle').map(v=>clamp(v));
+  const dusk=game.district&&game.reeds.sky===0,snow=game.district&&game.reeds.sky===2;
   const twist=still?0:orbit*(vault?-1:1);
   const c=cos(twist),s=sin(twist),focus=still?1.1:look;
-  const lens=min(h*1.45,w*1.09),distance=still?5.75:range;
+  const lens=min(h*1.37,w*1.04),distance=still?5.75:range;
   const elevation=still?.16:.17-.11*beat(.05,.79)+.12*beat(1.43,2.2);
   const ce=cos(elevation),se=sin(elevation);
+  const thrustFocus=beat(.19,.83)*(1-beat(1.46,1.92));
   cinematicCamera=(x,y,z)=>{
     const depth=x*s+z*c,up=y-focus;
     const front=depth*ce+up*se,k=lens/max(.5,distance-front);
-    return [w*.5+(x*c-z*s)*k,h*.51-(up*ce-depth*se)*k,front];
+    // Hold a little look room in front of the advancing shoulder.
+    return [w*.5+(x*c-z*s+(still?0:.26*(1-thrustFocus)))*k,h*.51-(up*ce-depth*se)*k,front];
   };
   z.fill(-200);
-  for(let y=0;y<h;y++)data.fill(packed(mix(0x071324,0x526e82,clamp(y/h*1.6))),y*w,(y+1)*w);
+  for(let y=0;y<h;y++)data.fill(packed(mix(dusk?0x372843:0x071324,dusk?0xca795b:snow?0x7c90b0:0x526e82,clamp(y/h*1.6))),y*w,(y+1)*w);
   // Distant silhouettes and stone paving.
   // A continuous dark underlay closes the mortar joints between the slabs.
-  for(let i=-8;i<7;i++){
-    quad([i,-.02,-14],[i+1,-.02,-14],[i+1,-.02,2.25],[i,-.02,2.25],0x152637);
+  for(let i=-18;i<18;i++){
+    quad([i,-.02,-14],[i+1,-.02,-14],[i+1,-.02,3.6],[i,-.02,3.6],0x152637);
   }
-  for(let j=-13;j<=13;j++){
+  for(let j=-19;j<=19;j++){
     let x=j*.93,r=1.48+.39*sin(j*14);
     for(let i=0;i<3;i++)cone(x,i*.94,-9+sin(j*3),r-.23*i,0,2.4+.81*cos(j),0x244457,6);
   }
@@ -40,7 +45,7 @@ function cinematic(ctx,game,still){
   const [ex,collapse,pitch]=curve('victim');
   const [drive,drop,yaw]=curve('body');
   const [edge,angle,reach]=curve('blade');
-  const hero={...game.hero,x:hx,z:hz,angle:PI/2};
+  const hero={...game.hero,robe:robes[game.life.outfit],x:hx,z:hz,angle:PI/2};
   const boss={...game.foes[0],x:ex,z:0,angle:-PI/2};
   const scale=['monk','warden'].includes(boss.kind)?1.2:1.09;
   const centre=ex-.26*scale*sin(pitch);
@@ -49,25 +54,30 @@ function cinematic(ctx,game,still){
   const thrust=beat(.54,.71)*(1-beat(1.53,1.74));
   for(let p of [hero,boss]){
     Object.assign(p,{wind:0,guard:0,blocking:false,dash:0,swing:0,hurt:0,broken:0,
-      moving:false,stun:0,clash:bind,heal:0,art:null});
-    const r=p===boss?.47*(1-beat(1.94,2.24)):.48-leap*.23;
+      moving:false,lift:0,airMove:null,lean:0,stealth:false,vx:0,vz:0,stun:0,clash:bind,heal:0,art:null});
+    const r=p===boss?.47+.14*beat(1.44,1.94):.48-leap*.23;
     if(r>.01)cone(p.x,.013,p.z,r,r,.003,0x121d29,14,.63);
   }
   const measure={};
   actor(hero,t,false,contact,{
-    cinema:true,step:.18*beat(.06,.39)-.16*beat(1.41,1.72),
+    cinema:true,travel:game.district,sheathe:align,relax,
+    feet:{1:[clamp(lead-hx,-.48,.48),t>=.94&&t<=1.34?0:max(0,toe)],
+      '-1':[clamp(trail-hx,-.48,.48),.08*sin(PI*beat(.77,.98))+.06*sin(PI*beat(1.31,1.56))]},
     drive,lift:leap,drop,yaw,blade:edge,pitch:angle,
     hand:[.14*(1-thrust),1.075+.26*bind,reach],bind,
     aim:[centre,hitY-.042,0],aimWeight:thrust,measure,
     stain:game.blood?beat(.85,1.03):0
   });
-  if(t>1.91&&t<2.19)target.dissolve=beat(1.91,2.19);
-  if(t<2.19)actor(boss,t,false,contact,{
+  // The back knee folds before the free hand braces against the paving.
+  const kneel=beat(1.42,1.85);
+  actor(boss,t,false,contact,{
+    release:fall,bounce:t<1.59?0:abs(sin((t-1.59)*24))*Math.exp(-8*(t-1.59)),
+    feet:{1:[.21,0],'-1':[-.21-.36*kneel,.086*sin(PI*kneel)]},collapse:kneel,
     cinema:true,bind,step:.07,drop:collapse,bend:pitch,drive:0,
     blade:.72+1.59*beat(.79,1.59),pitch:.85-1.68*beat(.8,1.74),
     yaw:.53*(1-beat(.45,.75))-.44*beat(1.54,1.93)
   });
-  target.dissolve=0;
+
   const entry=centre-.21*scale,exit=centre+.21*scale;
   const depth=measure.tip[0]-entry;
   const contactY=hitY-.042;
@@ -131,15 +141,16 @@ function cinematic(ctx,game,still){
     }
     ctx.globalAlpha=1;
   }
-  if(t>1.89){
-    const q=t-1.89;
-    halo(ex,.79,0,131,1.4*sin(PI*clamp(q/.44)),'#6bdcff');
-    for(let j=0;j<133;j++){
-      const [x,y]=project([ex+sin(j*5.27)*(.24+q*1.9),.16+(j%29)/21+q*(1+sin(j)),q*cos(j*75)]);
-      ctx.fillStyle=j%3?'#92fff5':'#fffbe2';ctx.globalAlpha=clamp(1.5-q*2);
-      ctx.fillRect(x,y,2,3);
+  if(t>1.56){
+    const q=t-1.56;
+    halo(.83,.09,.52,39,.51*(1-beat(1.57,1.84)),'#ffce74');
+    // A brief scatter of grit follows the dropped guard, below the knee.
+    for(let j=0;j<17;j++){
+      const y=.06+q*(.85+.52*sin(j))-4*q*q;
+      if(y<0)continue;
+      const [x,v]=project([.83+q*2*cos(j*2.4),y,.52+q*sin(j*2.4)]);
+      ctx.fillStyle=j%2?'#d7af84':'#ffedd7';ctx.fillRect(x,v,1.5,1.5);
     }
-    ctx.globalAlpha=1;
   }
   ctx.globalCompositeOperation='source-over';
   if(game.blood){
@@ -168,11 +179,11 @@ function cinematic(ctx,game,still){
     ctx.globalAlpha=1;
   }
   cinematicCamera=null;
-  if(!still){
+  if(!still&&!dusk){
     ctx.strokeStyle='#b2ddea4d';ctx.lineWidth=.8;ctx.beginPath();
     for(let i=0;i<130;i++){
-      const x=(w+i*123.334-44*t)%w,y=(i*93.272+341*t)%h;
-      ctx.moveTo(x,y);ctx.lineTo(x-2,y+11);
+      const x=(w+i*123.334-44*t)%w,y=(i*93.272+(snow?57:341)*t)%h;
+      ctx.moveTo(x,y);ctx.lineTo(x-2,y+(snow?2:11));
     }
     ctx.stroke();
   }

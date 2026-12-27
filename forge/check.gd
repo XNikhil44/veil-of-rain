@@ -14,7 +14,7 @@ func run():
     var court=load("res://Court.tscn").instantiate()
     root.add_child(court)
     court.set_process(false)
-    assert(court.fighters.size()==2 and court.tracks.size()==12)
+    assert(court.fighters.size()==2 and court.tracks.size()==15)
     for key in [KEY_1,KEY_2]:
         press(court,key)
         for frame in range(292):

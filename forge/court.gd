@@ -83,6 +83,8 @@ func pose(f,enemy):
     var act=clip("body")
     var victim=clip("victim")
     var edge=clip("blade")
+    var feet=clip("lead")
+    var settle=clip("settle")
     var bind=smoothstep(.18,.33,clock)*(1-smoothstep(.42,.58,clock))
     var stab=smoothstep(.54,.71,clock)*(1-smoothstep(1.53,1.74,clock))
     var root=f.root
@@ -102,14 +104,32 @@ func pose(f,enemy):
     if not enemy:
         var mark=root.to_local(Vector3(victim.x-.283*sin(victim.z),.043+1.09*(.81-victim.y+.26*cos(victim.z)),0))
         steel=steel.lerp((mark-grip).normalized(),stab).normalized()
+    var hand_grip=grip
+    if enemy:
+        var release=clampf(settle.x,0,1)
+        grip=grip.lerp(root.to_local(Vector3(.83,.048,.52)),release)
+        steel=steel.lerp(Basis(root.global_transform.basis).inverse()*Vector3(.84,0,.54),release).normalized()
+    else:
+        var sheath=clampf(settle.y,0,1)
+        grip=grip.lerp(f.body.transform*Vector3(-.29,.87,.31),sheath)
+        steel=steel.lerp(Vector3(-.19,-.29,-.945),sheath).normalized()
     f.blade.transform=Transform3D(Basis.looking_at(steel,Vector3.UP,true),grip)
     var idx=0
     for j in [-1,1]:
         var hip=Vector3(j*.13,.83-drop,0)
         var ankle=Vector3(j*.15,.08,j*(.21 if enemy else .14+.18*smoothstep(.06,.39,clock)-.16*smoothstep(1.41,1.72,clock)))
+        if not enemy:
+            ankle.z=clampf((feet.x if j==1 else feet.y)-run.x,-.48,.48)
+            ankle.y+=maxf(0,feet.z) if j==1 else .08*sin(PI*smoothstep(.77,.98,clock))
+        else:
+            ankle.z-=.36*smoothstep(1.41,1.86,clock) if j<0 else 0.
         var knee=joint(hip,ankle,Vector3(.24*j,0,1),.446)
         var shoulder=f.body.transform*Vector3(j*.27,1.24,0)
         var wrist=grip if j==1 else grip-.17*steel
+        if enemy:
+            wrist=hand_grip.lerp(Vector3(.32*j,.52,.32),clampf(settle.x,0,1))
+        else:
+            wrist=wrist.lerp(Vector3(.31*j,.71,.1),clampf(settle.z,0,1))
         var elbow=joint(shoulder,wrist,Vector3(.76*j,-1,-.26),.367)
         link(f.limbs[idx],hip,knee)
         link(f.limbs[idx+1],knee,ankle)

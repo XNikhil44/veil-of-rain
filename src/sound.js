@@ -1,3 +1,9 @@
+// Rotate world offsets onto the listener's horizontal camera axes.
+function ear(dx,dz,yaw){
+  const side=dx*cos(yaw)+dz*sin(yaw),front=dx*sin(yaw)-dz*cos(yaw);
+  const d=hypot(side,front);
+  return {pan:.88*side/(1.18+d),gain:1/(1+.113*max(0,d-1)),rear:clamp(-front/(1+d))};
+}
 // The rain bed plays even when file:// prevents fetch(). All incidental
 // sounds are synthesized at the moment of contact, with independent levels.
 const sound=(()=>{
@@ -49,6 +55,7 @@ const sound=(()=>{
   }
   function air(x,z,listening=false,g=null){
     if(!ac)return;
+    const yaw=g&&typeof thirdPerson!=='undefined'&&thirdPerson.active(g)?thirdPerson.lens.yaw:0;
     const env=g?skyAt(g):{rain:.54,wind:1,night:true},r=g?.life;
     const t=ac.currentTime,free=!g||r.ambient;
     if(g?.district){
@@ -60,7 +67,7 @@ const sound=(()=>{
       const amounts=[near*.7*mix.water,(env.snow?.24:.53)*mix.wind];
       layers.forEach((layer,i)=>{
         if(direct){layer.level=amounts[i];layer.media.volume=master*rain*layer.level}
-        else{layer.gain.gain.setTargetAtTime(amounts[i],t,.37);layer.pan.pan.setTargetAtTime(i?.4*sin(t*.17):clamp(-x/15,-.8,.8),t,.24)}
+        else{layer.gain.gain.setTargetAtTime(amounts[i],t,.37);layer.pan.pan.setTargetAtTime(i?ear(-16-x,-z,yaw).pan*.65:ear(-x,-6-z,yaw).pan,t,.24)}
       });
       filter.frequency.setTargetAtTime(g.hero.swim?4300:14000,t,.25);
       if(!mute&&t>(next.reed||0)){
@@ -85,7 +92,8 @@ const sound=(()=>{
     else weatherGain.gain.setTargetAtTime(wet*mix.rain,t,.55);
     const amounts=[has(2)?strength*water*mix.water:0,has(0)?strength*mix.wind*
       clamp((free||bamboo?.83:.3)+.23*env.wind):0];
-    const pans=[lake?.21:near<river?clamp((spring.x-x)/7,-.8,.8):.27*sin(t*.12),.43*sin(t*.19)];
+    const pans=[lake?ear(-x,-44-z,yaw).pan:near<river?ear(spring.x-x,spring.z-z,yaw).pan:
+      ear(0,bridges.reduce((a,b)=>abs(z-b)<abs(z-a)?b:a)-z,yaw).pan,.43*sin(t*.19+yaw)];
     layers.forEach((layer,i)=>{
       if(direct){
         layer.level+=(amounts[i]-layer.level)*.055;
@@ -106,7 +114,7 @@ const sound=(()=>{
     output=sceneGain;
     const fire=free?.64:r.camps.includes(camp.i)?clamp(1-dist(camp,{x,z})/9):0;
     if(fire&&has(1)&&mix.fire)chance('fire',.064,.28,p=>{
-      const pan=free?-.38:clamp((camp.x-x)/6,-.85,.85);
+      const pan=free?-.38:ear(camp.x-x,camp.z-z,yaw).pan;
       voice(420,83,.062*mix.fire*fire,.46,pan,0,true);
       voice(1350+p*640,486,.043*mix.fire*fire,.078,pan,.028,true);
     });
@@ -165,9 +173,16 @@ const sound=(()=>{
     tone.connect(env).connect(p).connect(output);
     src.start(now);src.stop(now+span+.03);
   }
-  function cue(type,x=0,info){
+  const playVoice=voice;
+  function cue(type,x=0,info,z=0,yaw=0){
     if(!ac||mute)return;
-    let pan=clamp(x/6,-.9,.9);
+    const {pan,gain,rear}=ear(x,z,yaw);
+    // Keep positional filtering local to a single event. The bed and UI
+    // continue through their own mixer channels.
+    const voice=(f,end,k,span,side=pan,delay=0,noise=false)=>{
+      const rolloff=noise?1-.29*rear:1;
+      playVoice(f*rolloff,end*rolloff,k*gain*(1-.18*rear),span,side,delay,noise);
+    };
     const tap=(f,k,d)=>voice(f,f*.35,k,d,pan,0,true);
     switch(type){
       case 'echo':{
@@ -195,6 +210,24 @@ const sound=(()=>{
       case 'splash':
         tap(525,.125,.29);voice(1220,3640,.047,.19,pan,.054,true);
         voice(860,307,.021,.17,pan,.088);break;
+      case 'rushCloth':
+        voice(590,175,.09,.24,pan,0,true);
+        voice(137,74,.05,.12,pan,.02);break;
+      case 'launch':
+        voice(1260,328,.062,.32,pan,0,true);
+        voice(4160,1230,.025,.21,pan,.034,true);break;
+      case 'land':
+        voice(139,56,.059,.21,pan);
+        voice(920,410,.042,.25,pan,.029,true);break;
+      case 'steelDrop':
+        tap(2810,.083,.09);voice(1329,1275,.041,.43,pan);
+        voice(1623,1590,.023,.32,pan,.097);break;
+      case 'knee':
+        voice(183,77,.061,.21,pan);voice(810,225,.074,.29,pan,.018,true);break;
+      case 'steel':
+        tap(2810,.11,.078);
+        voice(1386,1360,.046,.45,pan);
+        voice(2123,2119,.019,.71,pan,.014);break;
       case 'foot':case 'wood':
         tap(790+Math.random()*490,.093,.16);
         voice(type==='wood'?204:110,79,.044,.113,pan);
@@ -205,7 +238,11 @@ const sound=(()=>{
         voice(865,478,.082,.13,pan,.014);
         voice(390,273,.063,.22,pan,.033);
         voice(1960,680,.065,.52,pan,.11,true);
-        voice(287,134,.062,.18,pan,.78,true);
+        break;
+      case 'caneLand':
+        voice(287,134,.062,.18,pan,0,true);
+        voice(437,389,.037,.23,pan,.035);
+        voice(2150,705,.044,.6,pan,.022,true);
         break;
       case 'bamboo':
         voice(413,399,.025,.34,pan);voice(890,744,.009,.23,pan,.028);
@@ -218,7 +255,15 @@ const sound=(()=>{
         voice(872,871,.025,1.8,pan);voice(1749,1749,.012,1,pan,.036);break;
       case 'riposte':tap(1400,.17,.23);voice(250,62,.115,.27,pan);break;
       case 'wound':case 'cut':tap(1090,.26,.22);voice(180,63,.12,.22,pan);break;
-      case 'warn':voice(3050,840,.07,.22,pan,0,true);voice(154,271,.044,.56,pan);break;
+      case 'warn':
+        if(info==='tackle'){
+          voice(213,105,.077,.32,pan);voice(218,92,.058,.28,pan,.138);
+        }else if(info==='leap'){
+          voice(743,1162,.041,.36,pan);voice(1580,3210,.054,.31,pan,.061,true);
+        }else{
+          voice(3050,840,.07,.22,pan,0,true);voice(154,271,.044,.56,pan);
+        }
+        break;
       case 'guard':tap(1300,.075,.12);break;
       case 'draw':case 'sheathe':
         tap(type==='draw'?3100:1550,.12,.42);

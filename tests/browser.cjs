@@ -39,7 +39,13 @@ game.phase='dead';play();nodes.resume.click();play();assert.equal(game.phase,'fi
 game.reeds.won=true;play();assert.equal(mode,'won');nodes.resume.click();play();
 assert.ok(game.arena.reed&&!game.reeds.won);key('Escape');nodes.home.click();
 assert.equal(JSON.stringify(slots),campaignBefore);
-nodes.train.click();play();assert.ok(game.practice&&game.follow);key('KeyE');play();assert.equal(mode,'title');
+nodes.train.click();play();assert.ok(game.practice&&game.follow);
+assert.equal(nodes.jump.hidden,false);
+key('KeyU');play(2);assert.ok(game.hero.lift>.5);
+assert.equal(nodes.heavyButton.textContent,'Tackle');
+key('KeyT');assert.equal(game.hero.airMove,'tackle');play(4);
+assert.equal(game.hero.ground,true);assert.equal(nodes.heavyButton.textContent,'Heavy');
+key('KeyE');play();assert.equal(mode,'title');
 nodes.garden.click();play();
 key('KeyV');nodes.zoom.selectedIndex=1;nodes.zoom.onchange();nodes.stash.click();
 nodes.zoom.selectedIndex=2;nodes.zoom.onchange();nodes.recall.click();assert.equal(game.life.zoom,1);

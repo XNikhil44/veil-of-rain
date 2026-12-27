@@ -234,10 +234,11 @@ function canes(game,p){
     continue;
   }
   const dx=cut?sin(cut.a):0,dz=cut?cos(cut.a):1;
-  const rotate=age<.78?1.57*(age/.78)**2:
-    PI/2-.13*abs(sin((age-.78)*17))*Math.exp(-7*(age-.78));
-  const shift=.48*(1-Math.exp(-age*4));
-  const drop=cut?min(cut.y-r,7*max(0,age-.4)**2):0;
+  const fall=cut?.fall||1,phase=min(1,age/fall),after=max(0,age-fall);
+  const bounce=abs(sin(after*16))*Math.exp(-after*6);
+  const rotate=PI*.5*(.19*phase+.81*phase*phase)-.116*bounce;
+  const shift=cut?cut.kick*(1-Math.exp(-age*4))+.13*(1-Math.exp(-after*5)):0;
+  const drop=cut?(cut.y-r)*phase**2-.078*bounce:0;
   const co=cos(rotate),si=sin(rotate);
   function point(u,v,w,loose){
     if(!loose)return [x+u,y+v,z+w];
@@ -250,7 +251,7 @@ function canes(game,p){
     let prev,tip,inner;
     const wall=loose?lo:hi,centre=point(0,wall,0,loose);
     for(let i=0;i<=7;i++){
-      const a=i*tau/7,u=cos(a)*r,w=sin(a)*r,slope=cut?.53*u*cut.side:0;
+      const a=i*tau/7,u=cos(a)*r,w=sin(a)*r,slope=cut?.53*(u*cut.normal[0]+w*cut.normal[1]):0;
       const A=point(u,lo+(loose?slope:0),w,loose);
       const B=point(u,hi+(loose?0:slope),w,loose);
       const hole=point(u*.67,wall+slope*.67,w*.67,loose);
@@ -273,7 +274,7 @@ function canes(game,p){
     }
   }
   tube(-.03,cut?cut.y:h,false);
-  if(cut&&age<4.5)tube(cut.y,h,true);
+  if(cut&&age<8)tube(cut.y,h-(h-cut.y)*ease((age-6)/2),true);
  }
 }
 
@@ -283,9 +284,10 @@ function actors(g,dynamic){
  let p=g.p;
  const game=g.game;
  actor(p,t,game.listening,g.touch,{travel:district,floor:p.y,swim:p.swim,
-   landing:p.landing||0,air:p.ground===false?clamp((p.y-Reed.floorAt(p.x,p.z))/.54):0});
+   groundAt:district?(x,z)=>max(Reed.floorAt(x,z),p.y>3.35?Reed.roof(x,z):-50):undefined,
+   landing:p.landing||0,air:district&&!g.e&&p.ground===false?clamp((p.y-max(Reed.floorAt(p.x,p.z),Reed.roof(p.x,p.z)))/.54):undefined});
  if(g.e){
-  let pose={measure:{},floor:g.e.y};
+  let pose={measure:{},floor:g.e.y,groundAt:district?Reed.land:undefined};
   actor(g.e,t,false,g.touch,pose);g.tip=pose.measure.tip;
  }
  if(!district){
@@ -309,8 +311,11 @@ function actors(g,dynamic){
    }
  }
  let e=g.e;
+ for(const body of e?[p,e]:[p]){
+   if(body.lift||body.landWeight)arc(body.x,body.z,.32+.23*(body.lift||0)+.38*(body.landWeight||0),0,tau,body===p?0x97c6c5:0xd89758,.024);
+ }
  if(e?.wind){
-   const tone=e.move==='quake'?0xeb4430:e.wind<=guardWindow(game)?0x73fff4:0xfcbd52;
+   const tone=['tackle','quake'].includes(e.move)?0xeb4430:e.wind<=guardWindow(game)?0x73fff4:0xfcbd52;
    arc(e.x,e.z,e.reach,e.angle-e.arc,e.angle+e.arc,tone);
    arc(e.x,e.z,e.reach*(1-e.wind/e.duration),e.angle-e.arc,e.angle+e.arc,tone,.026);
  }

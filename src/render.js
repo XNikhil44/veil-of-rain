@@ -1,7 +1,7 @@
 let frame;
 const particles=[];
 function burst(type,x,z,c){
-  let n={crush:42,awaken:83,heavy:9,blood:14,clear:76,parry:28,auto:18,block:10,counter:18,break:29,evade:12,moon:16,thrust:10,riposte:22,found:34,cut:16,release:36,wound:14,dash:6}[type]||0;
+  let n={crush:42,awaken:83,heavy:9,blood:14,clear:76,steel:19,parry:28,auto:18,block:10,counter:18,break:29,evade:12,moon:16,thrust:10,riposte:22,found:34,cut:16,release:36,wound:14,dash:6}[type]||0;
   for(let i=0;i<n;i++){
     const a=rand(0,tau),v=rand(1,5);
     if(type==='blood'){
@@ -108,6 +108,7 @@ function paint(ctx,game,cam,t,dt,still=false){
   }
   for(let p of [hero,...foes]){
     let [x,y]=at(p.x,height(p.z),p.z);
+    if(p.lift>0)ellipse(x,y,11+5*p.lift,p.kind?'#ffb768':'#a9e2e0',0,tau,1);
     if(p.guard||p.blocking||p.stun||p.dash||p.riposte){
       ellipse(x,y-5,25,'#8dfffe',0,tau,2);
       glow(x,y-22,47,'#64fde9',.66);
@@ -125,7 +126,7 @@ function paint(ctx,game,cam,t,dt,still=false){
     if(p.wind&&p.kind){
       let q=1-p.wind/p.duration,r=p.reach*P,a=PI/2-p.angle;
       const b=p.arc,ready=p.wind<=guardWindow(game);
-      const tint=p.move==='quake'?'#fd4922':ready?'#98ffff':'#ffac66';
+      const tint=['tackle','quake'].includes(p.move)?'#fd4922':ready?'#98ffff':'#ffac66';
       ellipse(x,y,r,'#f6482c',a-b,a+b,1.5);
       ellipse(x,y,r*q,tint,a-b,a+b,ready?3:1.7);
       if(ready)glow(x,y-44,23,tint,.98);
@@ -160,7 +161,7 @@ function paint(ctx,game,cam,t,dt,still=false){
       ctx.globalAlpha=1;
       continue;
     }
-    if(["parry","auto","block","counter","break"].includes(p.type)){
+    if(["steel","parry","auto","block","counter","break"].includes(p.type)){
       const [u,v]=at(p.x-p.vx*.032,p.y-p.vy*.032,p.z-p.vz*.032);
       ctx.strokeStyle=p.life>.24?'#fff8ca':'#ff9427';ctx.lineWidth=1.7;
       ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();

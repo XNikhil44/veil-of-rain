@@ -2,7 +2,7 @@
 // node /path/to/stance-benchmark.cjs > stance-results.csv
 // Default uses unmodified simulation sources. Only run on a trusted game checkout.
 const fs = require("node:fs");
-const source = ["valley", "world", "living", "game"]
+const source = ["valley", "world", "living", "game", "../forge/moves", "rig"]
     .map(name => fs.readFileSync("src/" + name + ".js", "utf8")).join("\n");
 const sim=source;
 const {journey, shrines, STEP} = Function("ImageData", sim +
@@ -38,7 +38,7 @@ function run(boss, stance, gap, period, seed) {
         const e=g.foes[0],h=g.hero;
         if(react){
           if(e.wind&&last!==e.turn){last=e.turn;lead=jitter?timing():.092}
-          if(e.wind>0&&e.wind<lead&&attempt!==e.turn){attempt=e.turn;g.action(e.move==="quake"?"dodge":"guard",{x:1})}
+          if(e.wind>0&&e.wind<lead&&attempt!==e.turn){attempt=e.turn;g.action(["quake","tackle"].includes(e.move)?"dodge":"guard",{x:1})}
           if(!h.clash&&(h.riposte||e.broken||(!e.wind&&!e.guard&&i%period===0)))g.action("hit");
         }else if (i%period===0) g.action("hit");
         g.step(STEP);

@@ -91,7 +91,7 @@ function layout(keepInput=false){
     'WASD Move　·　J Slash　·　K Guard　·　Space Dodge　·　Q Tea　·　E Use　·　R Listen　·　I Map';
   for(let b of document.querySelectorAll('[data-action]'))
     b.hidden=game.quiet&&['guard','hit','heavy','heal','thrust','moon'].includes(b.dataset.action);
-  byId('jump').hidden=!game.district||!!game.arena;
+  byId('jump').hidden=false;
   const end=mode==='won'||mode==='dead';
   byId('options').hidden=end;byId('result').hidden=!end;
   byId('home').hidden=mode==='guide';
@@ -105,7 +105,9 @@ function layout(keepInput=false){
 }
 function message(text,seconds=2.4){note=text;expiry=game.time+seconds}
 function eventCue(type,x,z,n){
-  sound.cue(type,x-game.hero.x,n);
+  const yaw=thirdPerson.active(game)?thirdPerson.lens.yaw:0;
+  const dx=x-game.hero.x,dz=z-game.hero.z;
+  sound.cue(type,dx,n,dz,yaw);
   if(type==='travel'){
     thirdPerson.reset(game);fit();layout();
     cam.x=game.hero.x;cam.z=game.hero.z-2;particles.length=0;
@@ -118,21 +120,22 @@ function eventCue(type,x,z,n){
   if(type==='phase')message(n+' · Watch the ground',1.65);
   if(type==='passage'){cam.x=x;cam.z=z-2;game.life.fox.x=x-.9;game.life.fox.z=z}
   if(!game.finisher&&!thirdPerson.active(game))burst(type,x,z,typeof n==='object'?n:null);
+  if(type==='steel')message('Blades crossed',.3);
   if(type==='auto')message('Auto deflect  ·  Counter',.47);
   if(type==='evade')message('Perfect dodge  ·  Counter',.54);
   if(type==='counter')message('Turned aside  ·  Watch the reply',.42);
   if(type==='break')message(game.practice?'Posture broken':'Posture broken  ·  Strike now',1.05);
   if(type==='stagger')message('Guard broken',.66);
   if(type==='engage'){
-    byId('jump').hidden=true;
+
     if(game.life.trial||game.arena?.outpost||game.district){cam.x=game.hero.x;cam.z=game.hero.z}
     fit();
-    message(game.practice?'Tap guard on cyan. E to leave.':'',1.6);
+    message(game.practice?'Tap guard on cyan. E to leave.':touchMode?'Jump, then Slash or Heavy':'U · Jump, then J to cut or T to tackle',1.6);
   }
   if(type==='clear'){fit();message(voices[n]+' restored'+(game.quiet?'':' · '+boons[n]),4)}
   if(type==='story')message(n,6);
   if(type==='decide')openField(1);
-  if(type==='victory'){byId('jump').hidden=!game.district;fit();message(n+' · Victory',4)}
+  if(type==='victory'){fit();message(n+' · Victory',4)}
   if(type==='stance')message(forms[n]+' · '+['Fast footwork','Heavy punishes','Dodge counters','Precise deflections'][n]);
   if(type==='challenge')message(n.npc+' · '+n.line+(touchMode?'  Use':'  E')+' again to duel the echo.',8);
   if(type==='practiceEnd'){if(trainingOnly){title();return}fit();message('Training complete')}
@@ -248,7 +251,7 @@ addEventListener('keydown',e=>{
   if(mode==='run'&&!e.repeat&&!game.finisher){
     if(e.code==='KeyY'){switchCamera();return}
     if(e.code==='KeyG'&&!trainingOnly&&!game.arena){game.travel();return}
-    if(e.code==='KeyU'&&game.district){down('jump',e.timeStamp);return}
+    if(e.code==='KeyU'){down('jump',e.timeStamp);return}
     if(e.code==='KeyN'&&game.district){changeSky();return}
   }
   if(mode==='run'&&e.code.startsWith('Shift'))keys.add('run');
@@ -329,7 +332,6 @@ function updateHud(){
   byId('pressure').style.width=(e?.posture||0)+'%';
   byId('parry').textContent=!game.assist?'Manual':p.autoWait?'Auto '+p.autoWait.toFixed(1):
     p.energy<17||p.guardWait||p.stun||p.heal||p.broken||p.dash||p.wind||p.swing?'Auto busy':'Auto ready';
-  byId('hitButton').textContent=e?.broken&&!game.practice?'Finish':p.riposte?'Counter':'Slash';
   byId('arts').hidden=!e||touchMode;
   for(const [id,touch,title,cd,cost] of [['flash','touchf','F · Rainstep',p.thrustCd,23],['crescent','touchl','L · Moon Arc',p.moonCd,30]]){
     const b=byId(touch);b.hidden=!e;
@@ -337,6 +339,9 @@ function updateHud(){
     byId(id).textContent=title+(cd?'   '+cd.toFixed(1)+'s':'');
     byId(id).style.opacity=b.style.opacity=(cd||p.energy<cost)?.55:1;
   }
+  const inAir=!!e&&p.ground===false&&!p.airUsed;
+  byId('heavyButton').textContent=inAir?'Tackle':'Heavy';
+  byId('hitButton').textContent=inAir?'Plunge':e?.broken&&!game.practice?'Finish':p.riposte?'Counter':'Slash';
   byId('tea').textContent='Tea × '+game.tea;
   byId('count').textContent=game.life.trial?'RUSH · '+(game.life.round+1)+' / 5':game.practice?'Practice  ·  '+game.parries+' parries':game.stage+' / 5  ·  '+(game.life.stealth?'SNEAK':e?forms[game.life.stance].toUpperCase()+' · '+e.stage:regionAt(p)?.name||'SOUNDS');
   byId('place').textContent=e?b.boss:b?.name||'Valley at peace';
@@ -348,7 +353,10 @@ function updateHud(){
     if(e.broken)line=game.practice?'Posture broken':dist(p,e)<3.9?'Strike to finish':'Move closer to finish';
     else if(e.guard)line='Guard  ·  Rainstep';
     else if(e.dash)line='Sidestep  ·  Moon Arc';
-    else if(e.wind)line=e.move==='quake'?'Shockwave  ·  Dodge':e.wind<=guardWindow(game)?'Parry now':e.move+'  ·  Watch the arc';
+    else if(e.wind)line=e.move==='quake'?'Shockwave · Jump or dodge':
+      e.move==='tackle'?'Shoulder · Dodge sideways':e.wind<=guardWindow(game)?'Parry now':
+      e.move==='sweep'?'Low sweep · Jump':e.move==='leap'?'Plunge · Deflect on landing':e.move+'  ·  Watch the arc';
+    else if(p.ground===false&&!p.airUsed)line=touchMode?'Slash · Heavy · Dodge':'J · Cut    T · Tackle    Space · Slip';
     else if(p.lock)line='Recovering';
     else line=p.riposte?'Counter now':game.practice?'E to leave   ·   No damage':'';
   }else if(b){
@@ -370,8 +378,9 @@ function updateHud(){
   const clue=area&&!e&&!r.solved.includes(area.i)&&(game.quiet||area.i>=5)&&r.met.includes(area.i);
   byId('notice').textContent=game.time<expiry?note:game.district?(!e&&b?.name==='Roof stairs'?'Climb the stairs, then run and jump from each ridge.':''):clue?tasks[area.i]+'  '+sealHint(game,area.i):
     !game.stage&&game.time<40&&!o&&!e?(game.quiet?'Find a keeper · '+(touchMode?'Hold Echo':'Hold B')+' to listen':'Follow the compass · Ring a bell'):'';
-  byId('help').textContent=touchMode?'':e?'J Slash   ·   T Heavy   ·   K Guard   ·   Space Dodge   ·   X Stance   ·   Q Tea':
-    game.district?'Drag Look   ·   Shift Run   ·   U Jump   ·   E Use   ·   N Sky   ·   G Return   ·   V Valley':'WASD Move   ·   E Use   ·   G Reed Moon   ·   Y Camera   ·   V Valley   ·   I Map';
+  byId('help').textContent=touchMode?'':e?(inAir?'J Plunge   ·   T Tackle   ·   Space Air dodge':
+      'U Jump   ·   J Slash   ·   T Heavy   ·   K Guard   ·   Space Dodge   ·   X Stance   ·   Q Tea'):
+    game.district?'Drag Look   ·   Shift Run   ·   U Jump   ·   E Use   ·   N Sky   ·   G Return   ·   V Valley':'WASD Move   ·   U Jump   ·   E Use   ·   G Reed Moon   ·   Y Camera   ·   V Valley   ·   I Map';
 }
 function tick(now){
   updateSession();

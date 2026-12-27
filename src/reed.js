@@ -60,10 +60,17 @@ function move(p,x,z){
 }
 function vertical(g,dt,emit){
  const p=g.hero,was=p.swim;
+ for(const b of g.canes||[]){
+   const cut=b.cut;
+   if(!cut||cut.grounded||g.time-cut.t<cut.fall)continue;
+   cut.grounded=true;
+   const reach=(b.h-cut.y)*.7;
+   emit('caneLand',b.x+sin(cut.a)*reach,b.z+cos(cut.a)*reach);
+ }
  const cue=k=>emit(k,p.x,p.z);
  p.grace=p.ground?.096:max(0,p.grace-dt);
  if(p.jumpBuffer>0&&p.grace&&!was&&!p.dash){
-  p.vy=7.38;p.jumpBuffer=p.grace=0;p.ground=false;cue('evade');
+  p.vy=7.38;p.jumpBuffer=p.grace=0;p.ground=false;cue('launch');
  }
  p.jumpBuffer=max(0,p.jumpBuffer-dt);
  let floorY=floorAt(p.x,p.z),tile=roof(p.x,p.z);
@@ -72,7 +79,7 @@ function vertical(g,dt,emit){
  p.vy-=18.4*dt;p.y+=p.vy*dt;
  p.ground=p.y<=y||p.ground&&p.vy<0&&p.y<y+.11;
  if(p.ground){
-  if(p.vy<-3.5){p.landing=clamp(-p.vy/8);cue(y<0?'splash':tile>0?'wood':'foot')}
+  if(p.vy<-3.5){p.landing=clamp(-p.vy/8);cue('land');cue(y<0?'splash':tile>0?'wood':'foot')}
   p.y=y;p.vy=0;
  }
  p.swim=floorY<-1.08&&p.y<-1.02;
@@ -107,7 +114,9 @@ function slice(g,emit){
   if(p.art==='heavy'&&abs(lateral)>.48)continue;
   const y=p.y+1.04-b.y+side*lateral*.29;
   if(y<.17||y>b.h-.3)continue;
-  b.cut={t:g.time,y,a:p.angle-side*.68+lateral*.2,side};
+  const fall=clamp(.44+.093*(b.h-y)-.013*hypot(p.vx,p.vz),.48,.98);
+  b.cut={t:g.time,y,a:p.angle-side*.68+lateral*.2,side,fall,
+    normal:[cos(p.angle)*side,-sin(p.angle)*side],kick:.43+.048*hypot(p.vx,p.vz)};
   if(!hits++)emit('split',b.x,b.z,{y});
   else emit('chip',b.x,b.z,{y});
  }

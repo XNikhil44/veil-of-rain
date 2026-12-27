@@ -6,7 +6,7 @@ function camera(g,w,h){
  if(g.duel){
    focus=g.lock||lerp3(focus,[g.e.x,g.e.y+1,g.e.z],.46);
    const span=dist(g.p,g.e);
-   d=max(d,4.84,(span+2.1)*.61*max(1,min(1.46,h/w)));
+   d=max(d,g.framing||max(4.84,(span+2.1)*.61*max(1,min(1.46,h/w))));
  }
  for(let q=.64;q<d;q+=.14){
   const [x,y,z]=sub3(focus,mul3(F,q));
@@ -15,7 +15,7 @@ function camera(g,w,h){
  let eye=sub3(focus,mul3(F,d));
  let f=1.82*(w<h?w/h*1.14:1)*(1-.06*g.pace);
  return {eye,rightV:R,forwardV:F,upV:U,scaleV:[f*h/w,f],sizeV:[w,h],
-  T:g.time,hero:[p.x,p.y,p.z],weather:g.sky,lightDir:[.42,.56,-1],
+  T:g.time,wake:[p.cloth?.x||0,p.cloth?.z||0],hero:[p.x,p.y,p.z],weather:g.sky,lightDir:[.42,.56,-1],
   fog:[[.914,.658,.498],[.43,.586,.611],[.242,.31,.475]][g.sky],
   rings:Array.from({length:6},(_,i)=>g.waves[i]?[g.waves[i].x,g.waves[i].z,g.waves[i].t]:[0,0,-10]).flat()};
 }
@@ -153,10 +153,10 @@ function renderer(canvas,overlay,geo){
 // Only the camera eases. Inputs are converted into world axes at event time.
 const thirdPerson=(()=>{
  const cache=[],lens={yaw:0,pitch:.22,zoom:4.75,wait:0};
- let lock,focus,owner,lastDistrict,sparks=[],tracks=[],waves=[],drag=null;
+ let framing,lock,focus,owner,lastDistrict,sparks=[],tracks=[],waves=[],drag=null;
  function active(g){return !!(g.district||g.follow)}
  function reset(g){
-   owner=g;lastDistrict=g.district;lock=focus=undefined;sparks=[];tracks=[];waves=[];
+   owner=g;lastDistrict=g.district;framing=lock=focus=undefined;sparks=[];tracks=[];waves=[];
    Object.assign(lens,{yaw:0,pitch:.22,zoom:4.75,wait:0});
    if(g.foes[0]){lens.yaw=PI-facing(g.hero,g.foes[0])+1.13;lens.pitch=.35}
  }
@@ -166,12 +166,15 @@ const thirdPerson=(()=>{
   if(type==='splash'){
     waves.push({x,z,t});if(waves.length>6)waves.shift();
   }
-  if(['foot','mud','snowStep'].includes(type)&&dist(p,{x,z})<.1){
-    let offset=floor(p.walk/PI)%2?.115:-.115;
+  if(['foot','mud','snowStep','wood'].includes(type)&&dist(p,{x,z})<.1){
+    const side=floor(p.walk/PI)%2?1:-1;
+    let offset=side*.115;
+    const foot=p.feet?.[side];
+    if(foot?.weight>.6){x=foot.x;z=foot.z;offset=0}
     tracks.push({x:x+cos(p.angle)*offset,z:z-sin(p.angle)*offset,a:p.angle,t});
     if(tracks.length>32)tracks.shift();
   }
-  const count={blood:g.blood?17:0,split:19,chip:12,parry:46,auto:22,cut:11,block:12,counter:17,awaken:42,riposte:23,break:31}[type]||0;
+  const count={blood:g.blood?17:0,split:19,chip:12,steel:32,parry:46,auto:22,cut:11,block:12,counter:17,awaken:42,riposte:23,break:31}[type]||0;
   for(let i=0;i<count;i++){
     const a=i*2.4,k=1+i%7*.76;
     sparks.push({kind:type==='split'?'chip':type,x,y:(contact?.y||1.13)+(g.district?Reed.land(x,z):height(z)),z,
@@ -215,19 +218,23 @@ const thirdPerson=(()=>{
    else if(enemy&&!hero.dash&&!enemy.dash){
      const target=PI-facing(hero,enemy)+1.13;
      const gap=turnTo(lens.yaw,target,1)-lens.yaw;
-     if(abs(gap)>.032)lens.yaw+=clamp(gap*k*.65,-dt*3.5,dt*3.5);
+     lens.yaw+=clamp(gap*(1-Math.exp(-dt*5.4)),-dt*3.5,dt*3.5);
    }
    const aim=max(p.y+.99,.47);
    focus=focus===undefined||abs(focus-aim)>2?aim:focus+(aim-focus)*k;
    if(abs(focus-aim)<.002)focus=aim;
    if(e){
      const centre=lerp3([p.x,focus,p.z],[e.x,e.y+1,e.z],.46);
+     const rise=max(p.lift||0,e.lift||0);
+     centre[1]+=.64*rise;
+     const desired=max(4.84,(dist(p,e)+2.1)*.61*max(1,min(1.46,ctx.canvas.height/ctx.canvas.width)))+.68*rise;
+     framing=framing===undefined?desired:framing+(desired-framing)*(1-Math.exp(-dt*(desired>framing?13:4)));
      if(!lock||still||hypot(...sub3(lock,centre))>2)lock=centre;
-     else for(let i=0;i<3;i++)if(abs(centre[i]-lock[i])>.034)lock[i]+=(centre[i]-lock[i])*k;
-   }else lock=undefined;
+     else for(let i=0;i<3;i++)lock[i]+=(centre[i]-lock[i])*(i===1?k*.82:k);
+   }else lock=framing=undefined;
    const contact=g.contact;
    sparks=sparks.filter(v=>g.time-v.t<.57);
-   const view={...lens,lock,game:g,p,e,sky,duel:!!enemy,still,focusY:focus,
+   const view={...lens,lock,framing,game:g,p,e,sky,duel:!!enemy,still,focusY:focus,
      pace:still?0:p.lean,time:g.time,bits:g.reeds.bits,sparks,tracks,waves,
      touch:contact?{...contact,y:contact.y+floor(contact.x,contact.z)}:null};
    if(render.software)render(view,ctx);

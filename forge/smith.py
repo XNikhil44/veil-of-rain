@@ -142,6 +142,16 @@ for i in range(10):
     bar((0,0,z),(0,0,z+.011),.031,.031,10 if i%2 else 4,6)
 bar((0,0,-.32),(0,0,-.303),.037,.037,4,8)
 bar((0,0,.092),(0,0,.125),.091,.089,4,12)
+# Lobed tsuba, gold seppa and a pair of brass grip ornaments.
+for j in range(8):
+    a=j*pi/4
+    x=.073*cos(a);y=.073*sin(a)
+    bar((x,y,.088),(x,y,.128),.021,.018,0,5)
+    bar((x,y,.129),(x,y,.131),.008,.008,5,4)
+for k in [-1,1]:
+    for j in range(5):
+        z=-.244+j*.048
+        poly(5,(.032*k,0,z),(.032*k,.012,z+.016),(.032*k,0,z+.032),(.032*k,-.012,z+.016))
 bar((0,0,.126),(0,0,.189),.041,.033,5,6)
 for j in range(9):
     def section(i):

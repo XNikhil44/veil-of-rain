@@ -41,3 +41,11 @@ Use the following design targets to ask questions about the build. Leave unavail
 | Actually return next day | Volunteers who agree to follow-up | 25% |
 
 End with “If the game disappeared tomorrow, would you download it again? Why?” Treat silence or missing observations as unknown. The game does not send player activity to a server. No pilot observations are claimed.
+
+## Falling Steel v0.6 checks
+
+1. In 3D practice, dodge a red tackle sideways, then jump the low sweep. Repeat while holding guard. Record any cases where the warning was obscured.
+2. Try a jump followed by Slash, Heavy or Dodge on separate attempts. Check the same actions on touch. Watch the feet on landing and after a reversal.
+3. In a Warden duel, try a posture finish and a health finish. Check both takes with blood disabled and with reduced motion on. Note the frame of any lost grip or foot slide.
+4. Turn the camera half a turn near the water with headphones at low volume. Listen for the change of side, the delay between a bamboo cut and its fall, and whether the rain masks a leap cue.
+5. Record browser, device, frame rate and input method separately. Simulated fights cannot measure display latency or listening comfort.

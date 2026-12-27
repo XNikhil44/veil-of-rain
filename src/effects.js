@@ -25,7 +25,7 @@ function effects(g,canvas,c,lights,composite=false){
   }
   if(!blocked)glow(q[0],q[1],q[2]*a[3]*(1.28+.052*sin(4*t+a[0])),'255,117,30',g.sky?.81:.54)
  }
- if(g.duel&&g.tip&&g.e.wind>0&&g.e.wind<=guardWindow(g.game)&&g.e.move!=="quake"){
+ if(g.duel&&g.tip&&g.e.wind>0&&g.e.wind<=guardWindow(g.game)&&!["tackle","quake"].includes(g.e.move)){
   let q=projectPoint(g.tip);
   if(q){
    let [x,y,k]=q,r=k*.21;

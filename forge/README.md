@@ -12,7 +12,7 @@ Open `project.godot` in Godot 4.8 and press **F5**. The native scene is a workbe
 
 ## Editing the animation
 
-Change the control points in `motion.gd`. Each row contains time and three channel values. Gameplay uses normalized time so changing the poses preserves combat timing. The two cinematic takes use seconds. Both run for 2.44 seconds. The motion bench plays the curves directly. To test and regenerate the browser samples run these commands from this directory.
+Change the control points in `motion.gd`. Each row contains time and three channel values. Gameplay uses normalized time so changing the poses preserves combat timing. The two cinematic takes use seconds. Both run for 2.44 seconds. The lead track stores both ankle positions along the court and the front toe lift. The settle track controls weapon release, blade return and hand relaxation. The flight track drives the two knee lifts and torso pitch during a gameplay jump. The motion bench plays the curves directly. To test and regenerate the browser samples run these commands from this directory.
 
 ```sh
 godot --headless --script check.gd

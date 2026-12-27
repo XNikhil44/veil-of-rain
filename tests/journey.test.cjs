@@ -226,7 +226,7 @@ test('cinematic cue order survives a long frame and the guard window stays at 15
 });
 test('Godot tracks and Blender meshes have finite coordinates and valid indices',()=>{
   const {motions,armour,motion}=vm.runInContext('({motions,armour,motion})',context);
-  assert.equal(Object.keys(motions).length,12);
+  assert.equal(Object.keys(motions).length,15);
   for(const [key,track] of Object.entries(motions)){
     assert.equal(track.length%3,0);
     assert.ok(track.length>=363);
