@@ -1,10 +1,20 @@
-# Veil of Rain · The Sixth Voice v0.8.1
+# Veil of Rain · Rain Script v0.9
 
 The valley has gone quiet. Only the rain is left. Five guardians hold the sounds of the forest, and you can bring them back with a sword or with a little patience.
 
 ![The traveller and fox at the Reed Moon gate](assets/reed.jpg)
 
-## [Play v0.8.1 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+## [Play v0.9 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+
+## Rain Script · 0.9
+
+**Sound paints the valley.** Each 3D frame is printed with five tiny carved marks that change density in the light. The traveller's footsteps, the fox's paws and the clash of steel wash colour back into that print. The same events drive the ASMR mix and the moving pools of colour. The marks still work when muted.
+
+- Start **Rain Script · Ink duel**. Take a step, tap **K / Guard** on cyan, then press **J / Slash** to answer the blade. Finish the seal to bring the scene back into colour. Try again without taking damage. **E / Leave** returns to the title without changing the campaign.
+- In a journey press **1** to enable the 3D print. On touch choose **Rain Script** under **Controls & sound** or Pause, then use a 3D view. Listen near your fox or try a storm at Reed Moon. The preference is independent of campaign saves. Story scenes and the classic camera retain their own art direction.
+- A manual deflect or perfect evade lets you see the enemy's planned attack during recovery. An enemy can still react defensively. Once the wind-up starts, follow the attack arc. Keep the manual deflect for the seal, even if auto-parry is enabled.
+- Movement carries through a dodge, camera rotation eases into lock-on, and a jump tapped in the last 90 ms of descent can launch on landing. Late guard input waits for the end of short recovery. The base 150 ms deflect window and 120 Hz simulation are unchanged.
+- The software renderer fades distant scenery earlier and skips hidden cells and dry water rows. WebGL uses a bounded nearest-light pass. Turn on **Show device FPS and frame times**, play for a few seconds, then pause for a local performance sample. See [test results and physical device checklist](PLAYTEST.md#rain-script-v09).
 
 ## Reed House and winter light · 0.8.1
 
@@ -203,7 +213,7 @@ node build.cjs
 
 The build bundles source, CSS and all three ambient tracks into **Veil-of-Rain.html**. Supply an unused output path to create a second copy. For optional local hosting run `python -m http.server 8000` in this directory and open [localhost](http://localhost:8000/).
 
-The optional integration check uses Node.js 24 and `@napi-rs/canvas`. After building, run `node tests/browser.cjs Veil-of-Rain.html` with that package installed. Repeat with `--touch` to exercise portrait and landscape touch handlers, including simultaneous guard presses and pointer cancellation. Use `--story` to check the prologue, fifth bell transition, epilogue and save migration. It executes the bundled scripts using a native canvas, a simulated DOM and stubbed Web Audio. It cannot assess sound quality, browser layout or touch latency.
+The optional integration check uses Node.js 24 and `@napi-rs/canvas`. After building, run `node tests/browser.cjs Veil-of-Rain.html` with that package installed. Repeat with `--touch` to exercise portrait and landscape touch handlers, including simultaneous guard presses and pointer cancellation. Use `--story` to check the prologue, fifth bell transition, epilogue and save migration. Use `--ink` to exercise Rain Script, input release and the performance report. It executes the bundled scripts using a native canvas, a simulated DOM and stubbed Web Audio. It cannot assess sound quality, browser layout or touch latency.
 
 - `src/story.js` defines dialogue, unlocks, replies and bond progression. `src/theatre.js` stages the animated memories in a separate 3D scene.
 - `src/living.js` manages the sky, stories and puzzles. `src/wild.js` manages animal behaviour, dry paths, fox commands and keepsakes. `src/places.js` and `src/weather.js` draw their models and effects.

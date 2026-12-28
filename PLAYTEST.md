@@ -66,3 +66,24 @@ Use a fresh browser profile for each run. Test Safari on iPhone and Chrome on An
 3. Whistle, then sit together. Interrupt the first attempt. After eight continuous seconds, open Breathing room and complete the scene. Check that approaching the fox is still possible around the river and in Reed Moon.
 4. Spend Moon Arc in a campaign duel. Compare a manual deflection with automatic assistance. Confirm the cooldown refresh occurs once, with no change to the parry window or practice fights.
 5. Compare both endings using separate saves. Check the fox name, response, the two cups and the lanterns. Test that a replay cannot award bond twice. Ask players which detail they remembered and whether the audio gave them enough time to read.
+
+## Rain Script v0.9
+
+On 28 December 2026 the build passed 97 automated tests. The bundled integration harness covers keyboard and mouse actions, touch simulation in two orientations, save isolation, story and the ink lesson. Desktop cloud Chrome showed the 3D duel, movement objective and return to the title. Physical phone and independent human playtests remain open.
+
+### Render workload
+
+Run `node tests/frames.cjs` and `node tests/frames.cjs --ink` with Node 24 and `@napi-rs/canvas`. To compare an earlier checkout, run the same benchmark script by absolute path from that checkout. One sequential run in the same workspace gave these times in ms, with the median followed by p95.
+
+| Software 3D at 540 × 304 | 0.8.1 | 0.9 standard | 0.9 ink |
+|---|---:|---:|---:|
+| Walk | 35.18 / 43.98 | 17.97 / 22.08 | 22.29 / 30.04 |
+| Practice duel | 10.77 / 33.91 | 7.93 / 16.35 | 12.55 / 24.31 |
+
+Each scene renders 26 warm-up frames then 100 timed frames with two simulation steps per frame. These are render-call costs. The measurements exclude simulation, display scheduling, browser UI, audio and input latency. Timing varies with host load. In this run the ink duel had higher median cost than the original and lower p95.
+
+### On a phone
+
+1. Enable the frame display. Compare 30 seconds of the ink lesson with regular practice. Pause after each and record the renderer, resolution, FPS, p95 and frames over 50 ms. Keep model, OS, browser, orientation and thermal state with the results. The game keeps this report in memory only.
+2. Move, touch the stick with a second finger, release that second finger, then turn the screen. Check that the first finger controls movement and releases cleanly. Guard while moving. Interrupt a press by switching apps.
+3. Ask a first-time player to complete the seal without coaching. Note when they notice the wash and the planned move. Compare muted, headphone and reduced motion runs. Record missed deflect cues and whether the blade masks the rain.

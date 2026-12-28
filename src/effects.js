@@ -19,6 +19,8 @@ function effects(g,canvas,c,lights,composite=false){
  ctx.globalCompositeOperation='lighter';
  for(let a of lights){
   let q=projectPoint(a);if(!q||q[2]<h*.03)continue;
+  const radius=q[2]*a[3]*1.34;
+  if(q[0]<-radius||q[0]>w+radius||q[1]<-radius||q[1]>h+radius)continue;
   let blocked=false;
   for(let u=.1;u<.96;u+=.085){
    let [x,y,z]=lerp3(c.eye,a,u);if(max(land(x,z),roof(x,z))>y){blocked=true;break}
@@ -52,18 +54,28 @@ function effects(g,canvas,c,lights,composite=false){
   let a=i*2.3999,d=4+(i*7.815)%18;
   let x=cos(a)*d+sin(t*.67+i),z=sin(a)*d+cos(t*.4-i)+(g.game.district?0:-30);
   let q=projectPoint([x,max(land(x,z),0)+.7+.5*sin(i+t),z]);
-  if(!q)continue;
+  if(!q||q[0]<-17||q[0]>w+17||q[1]<-17||q[1]>h+17)continue;
   let bright=.57+.4*sin(t*2+i);
   glow(q[0],q[1],clamp(.13*q[2],3,17),'219,234,66',bright*.49);
   ctx.fillStyle='rgba(255,253,137,'+bright+')';ctx.fillRect(q[0],q[1],2,2)
  }
  ctx.globalCompositeOperation='source-over';
+ if(g.game.ink)RainScript.trace(ctx,g,c);
  if(g.still||g.game.interior>.52)return;
  if(g.sky===1){
   ctx.lineWidth=.85;ctx.strokeStyle='#c1ecee6a';ctx.beginPath();
-  for(let i=0;i<700;i++){
+  const ink=g.game.ink&&!g.game.film;
+  if(ink)ctx.strokeStyle='#d9f6ff66';
+  for(let i=0;i<(ink?320:700);i++){
    let x=(i*377.57+t*101*(1+i%3*.14))%(w+90)-45,y=(i*133.133+t*(730+i%9*45))%(h+45)-30;
-   ctx.moveTo(x,y);ctx.lineTo(x+1+i%3*.43,y+8+i%17);
+   if(ink&&i%9===0){
+     x=(x+w*.5*(1+sin(i*3.71)))%w;
+     y=(y+h*.5*(1+sin(i*.83)))%h;
+     // A few drops carry the hand-cut rain mark.
+     const u=max(1,round(h/490)),stamp=RainScript.stamps[4];
+     ctx.fillStyle='#e4f7ff73';
+     for(let j=0;j<25;j++)if(stamp>>j&1)ctx.fillRect(floor(x)+j%5*u,floor(y)+floor(j/5)*u,u,u);
+   }else {ctx.moveTo(x,y);ctx.lineTo(x+1+i%3*.43,y+8+i%17)}
   }
   ctx.stroke();
  }else {

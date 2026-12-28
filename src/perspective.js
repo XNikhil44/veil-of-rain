@@ -99,7 +99,7 @@ function renderer(canvas,overlay,geo){
  function use({p,loc},uniforms){
   gl.useProgram(p);
   for(let [k,v] of Object.entries(uniforms)){
-   if(!(k in loc))loc[k]=gl.getUniformLocation(p,k==='rings'||k==='warm'?k+'[0]':k);
+   if(!(k in loc))loc[k]=gl.getUniformLocation(p,k==='rings'||k==='warm'||k==='inkMarks'||k==='inkFade'?k+'[0]':k);
    let u=loc[k];if(u===null)continue;
    if(['reflection','depthTex','imageTex','zTex','mistTex'].includes(k))gl.uniform1i(u,v);
    else if(typeof v==='number')gl.uniform1f(u,v);
@@ -164,25 +164,51 @@ function renderer(canvas,overlay,geo){
   picture=buffer(w,h,false,true);volume=buffer(Math.ceil(w/2),Math.ceil(h/2),false);
  }
  function bind(unit,tex){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex)}
- function post(cam){
+ function post(cam,g){
   gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);
   bind(2,picture.z);bind(3,picture.tex);
   begin(volume);use(mistPass,{...cam,sizeV:[volume.w,volume.h],depthTex:1,zTex:2});
   gl.drawArrays(gl.TRIANGLES,0,3);
   bind(4,volume.tex);begin({f:null,w:picture.w,h:picture.h});
-  use(finishPass,{...cam,zTex:2,imageTex:3,mistTex:4});gl.drawArrays(gl.TRIANGLES,0,3);
+  const u={...cam,zTex:2,imageTex:3,mistTex:4,inkBase:-1};
+  if(g.game.ink&&!g.game.film){
+    const {dots,mix}=RainScript.marks(g.game,cam,g.still);
+    u.inkBase=mix;u.inkMarks=Array(12).fill(0);u.inkFade=Array(6).fill(0);
+    dots.forEach(([x,y,r,a],i)=>{
+      u.inkMarks[3*i]=x;u.inkMarks[3*i+1]=y;u.inkMarks[3*i+2]=r;
+      u.inkFade[3*(i>>1)+(i%2)]=a;
+    });
+  }
+  use(finishPass,u);gl.drawArrays(gl.TRIANGLES,0,3);
   bind(4,null);bind(3,null);bind(2,null);bind(0,null);gl.enable(gl.DEPTH_TEST);
  }
  function begin(b){gl.bindFramebuffer(gl.FRAMEBUFFER,b.f);gl.viewport(0,0,b.w,b.h);gl.clear(gl.DEPTH_BUFFER_BIT)}
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+ // Keep four sorted distances. A full sort creates garbage on every frame.
+ const distances=new Float64Array(4),lanterns=new Array(12).fill(0);
+ function closestLights(p){
+   distances.fill(Infinity);
+   for(const lamp of scene.lights){
+     const d=(lamp[0]-p.x)**2+(lamp[2]-p.z)**2;
+     if(d>=distances[3])continue;
+     let i=3;
+     while(i&&d<distances[i-1]){
+       distances[i]=distances[i-1];
+       for(let k=0;k<3;k++)lanterns[3*i+k]=lanterns[3*i+k-3];
+       i--;
+     }
+     distances[i]=d;
+     for(let k=0;k<3;k++)lanterns[3*i+k]=lamp[k];
+   }
+   return lanterns;
+ }
  let shadowReady=false,reflected=null,mirrorTime=0;
  function render(g){
   let w=canvas.width,h=canvas.height,cam=camera(g,w,h);actors(g,dynamic);
   // Feed the four closest lanterns to the fragment shader, in world space.
-  const nearby=scene.lights.slice().sort((a,b)=>(a[0]-g.p.x)**2+(a[2]-g.p.z)**2-(b[0]-g.p.x)**2-(b[2]-g.p.z)**2);
   cam.warm=g.game.interior>.4?
     [3.14,cam.hero[1]+.69,-8.47,6.59,cam.hero[1]+.69,-8.47,9.46,cam.hero[1]+.9,-6,4.4,cam.hero[1]+1,-2.3]:
-    nearby.slice(0,4).flatMap(l=>l.slice(0,3));
+    closestLights(g.p);
   sizes(w,h);
   if(!shadowReady){
    begin(shadows);use(world,{...cam,mode:2});fixed();shadowReady=true;
@@ -200,13 +226,13 @@ function renderer(canvas,overlay,geo){
   const inView=!g.game.interior&&(g.game.district?visible({x:0,y:0,z:-6,r:13.9},cam,false):
     bridges.some(z=>visible({x:g.p.x,y:0,z,r:6},cam,false)||abs(cam.forwardV[0])>.42));
   if(inView&&(!reflected||g.time<mirrorTime||g.time-mirrorTime>=1/30||g.sky!==reflected.weather||
-     cam.eye.some((v,i)=>abs(v-reflected.eye[i])>.025)||cam.sizeV[0]!==reflected.sizeV[0])){
+     cam.eye.some((v,i)=>abs(v-reflected.eye[i])>.025)||cam.sizeV[0]!==reflected.sizeV[0]||cam.sizeV[1]!==reflected.sizeV[1])){
     pass(mirror,1);reflected=cam;mirrorTime=g.time;
   }
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,mirror.tex);
   pass(picture,0);if(!(g.game.interior>.55))grass(false,cam);
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);water();gl.disable(gl.BLEND);
-  post(cam);
+  post(cam,g);
   effects(g,overlay,cam,scene.lights);
  }
  return render;
@@ -215,16 +241,17 @@ function renderer(canvas,overlay,geo){
 // Share the same simulation, draw destination and photo mode across both lenses.
 // Only the camera eases. Inputs are converted into world axes at event time.
 const thirdPerson=(()=>{
- const cache=[],lens={yaw:0,pitch:.22,zoom:4.75,wait:0};
+ const cache=[],lens={yaw:0,pitch:.22,zoom:4.75,wait:0,speed:0};
  let framing,lock,focus,owner,lastDistrict,sparks=[],tracks=[],waves=[],drag=null;
  function active(g){return !!(g.district||g.follow)}
  function reset(g){
-   owner=g;lastDistrict=g.district;framing=lock=focus=undefined;sparks=[];tracks=[];waves=[];
-   Object.assign(lens,{yaw:0,pitch:.22,zoom:4.75,wait:0});
+   drag=null;owner=g;lastDistrict=g.district;framing=lock=focus=undefined;sparks=[];tracks=[];waves=[];
+   Object.assign(lens,{yaw:0,pitch:.22,zoom:4.75,wait:0,speed:0});
    if(g.foes[0]){lens.yaw=PI-facing(g.hero,g.foes[0])+1.13;lens.pitch=.35}
  }
  function event(g,type,x,z,contact){
   if(!active(g))return;
+  RainScript.cue(g,type,x,z,contact);
   let p=g.hero,t=g.time;
   if(type==='splash'){
     waves.push({x,z,t});if(waves.length>6)waves.shift();
@@ -249,7 +276,7 @@ const thirdPerson=(()=>{
   return {...v,x:v.x*c-v.z*s,z:v.x*s+v.z*c};
  }
  function turn(dx,dy){
-  lens.yaw-=dx*.0058;lens.pitch=clamp(lens.pitch+dy*.0046,-.065,1.23);lens.wait=2;
+  lens.yaw-=dx*.0058;lens.pitch=clamp(lens.pitch+dy*.0046,-.065,1.23);lens.wait=2;lens.speed=0;
  }
  function draw(ctx,g,t,dt,still){
    if(owner!==g||lastDistrict!==g.district)reset(g);
@@ -260,7 +287,7 @@ const thirdPerson=(()=>{
      cache[idx]={canvas,air,render:renderer(canvas,air,terrain(g.district))};
    }
    const {canvas,air,render}=cache[idx];
-   if(render.software&&ctx.canvas.height>306){
+   if(render.software&&(ctx.canvas.height>306||ctx.canvas.width>554)){
      const ratio=ctx.canvas.width/ctx.canvas.height;
      ctx.canvas.height=round(min(306,554/ratio));ctx.canvas.width=round(ctx.canvas.height*ratio);
    }
@@ -277,13 +304,19 @@ const thirdPerson=(()=>{
    const k=still?1:1-Math.exp(-dt*8);
    if(g.interior&&!g.film)lens.yaw=turnTo(lens.yaw,0,1-Math.exp(-dt*6*g.interior));
    if(enemy&&lens.wait<=0){
-     lens.pitch=abs(lens.pitch-.35)<.001?.35:lens.pitch+(.35-lens.pitch)*k*.55;
+     lens.pitch=abs(lens.pitch-.35)<.001?.35:lens.pitch+(.35-lens.pitch)*(1-Math.exp(-dt*4.4));
    }
+   if(!enemy||hero.dash||enemy.dash)lens.speed=0;
    if(lens.wait>0)lens.wait-=dt;
    else if(enemy&&!hero.dash&&!enemy.dash){
      const target=PI-facing(hero,enemy)+1.13;
      const gap=turnTo(lens.yaw,target,1)-lens.yaw;
-     lens.yaw+=clamp(gap*(1-Math.exp(-dt*5.4)),-dt*3.5,dt*3.5);
+     // Brake the lock-on after crossing behind the target. Keep both
+     // fighters framed without snapping the stick axes around mid-dodge.
+     const rate=clamp(gap*5.4,-3.5,3.5);
+     lens.speed+=(rate-lens.speed)*(1-Math.exp(-dt*21));
+     if(abs(gap)<.001)lens.speed=0;
+     lens.yaw+=Math.sign(gap)*min(abs(gap),max(0,Math.sign(gap)*lens.speed*dt));
    }
    const aim=max(p.y+.99,.47);
    focus=focus===undefined||abs(focus-aim)>2?aim:focus+(aim-focus)*(g.interior?1-Math.exp(-dt*15):k);
@@ -320,5 +353,6 @@ const thirdPerson=(()=>{
    if(!drag||drag.id!==e.pointerId)return false;
    const tap=drag.primary&&!drag.moved;drag=null;return tap&&e.pointerType==='mouse';
  }
- return {active,draw,event,reset,moveInput,lens,start,move,release,turn};
+ function backend(g){return cache[+g.district]?.render.software?'Canvas':'WebGL 2'}
+ return {active,draw,event,reset,moveInput,lens,start,move,release,turn,backend,cancelDrag(){drag=null}};
 })();

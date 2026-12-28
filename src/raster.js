@@ -16,13 +16,19 @@ function raster(canvas,overlay,geo){
   }
   return Array.from(cells.values(),cell=>{
    let v=new Float32Array(cell.ids.length*24),n=0;
+   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
    for(let j of cell.ids){
     for(let k=0;k<24;k++)v[n+k]=a[j+k];
+    for(let i=j;i<j+24;i+=8)for(let k=0;k<3;k++){
+     lo[k]=min(lo[k],a[i+k]);hi[k]=max(hi[k],a[i+k]);
+    }
     n+=24;
    }
-   return {x:cell.x,z:cell.z,v};
+   const [x,y,z]=lerp3(lo,hi,.5);
+   return {x,y,z,r:hypot(...sub3(hi,lo))*.5+.1,v};
   });
  }
+ let far=40;
  let ground=partition(scene.fixed),field=partition(scene.meadow);
  function frame(){
   W=canvas.width;H=canvas.height;
@@ -83,7 +89,7 @@ function raster(canvas,overlay,geo){
   for(let i=0;i<n;i+=stride){
    let x=a[i]-ex,y=a[i+1]-ey,z=a[i+2]-ez,k=a[i+6];
    let d=x*fx+y*fy+z*fz,m=x*rx+z*rz;
-   if(d<-.9||abs(m)>d*limit+(grass?.69:5.9)||grass&&(d<1.39||d>24))continue;
+   if(d>far||d<-.9||abs(m)>d*limit+(grass?.69:5.9)||grass&&(d<1.39||d>24))continue;
    let v=x*ux+y*uy+z*uz;
    if(abs(v)>d*hh/f+(grass?1:6))continue;
    if(k!==1&&k!==5&&k!==6&&d<playerZ-.73&&(d<1.65||m*m+v*v<d*d*.074))continue;
@@ -103,7 +109,7 @@ function raster(canvas,overlay,geo){
    let y0=hh-v*f*inv,yB=hh-(x1*ux+y1*uy+z1*uz)*f*inv1,yC=hh-(x2*ux+y2*uy+z2*uz)*f*inv2;
    if(max(y0,yB,yC)<0||min(y0,yB,yC)>H)continue;
    let light=k===6||k===0&&r>.85&&g>.52?1.3:0;
-   let fog=clamp((d-3)*(sky===1?.022:.014),0,.89);
+   let fog=max(clamp((d-3)*(sky===1?.022:.014),0,.89),clamp((d-far+19)/18));
    if(k===1||grass){
     if(sky===2){r=.72+.24*r;g=.77+.21*g;b=.9+.08*b}
     let shade=.83+.16*sin(a[i]*.8+sin(a[i+2]*1.63));
@@ -126,6 +132,8 @@ function raster(canvas,overlay,geo){
    if(dy>-.003)continue;
    let d=-ey/dy;if(d>46)continue;
    let inv=1/d,x0=ex+d*(F[0]+U[0]*step),z0=ez+d*(F[2]+U[2]*step);
+   const half=abs(R[2])*W*.5*d/f;
+   if(cam.district?abs(z0+6)>11+half:!bridges.some(b=>abs(z0-b)<=4+half))continue;
    let refY=clamp(round(y-f*2.2/d+2*sin(y*4+t*3)),0,H-1);
    let gloss=sin(y*7.47+t*2)*.1;
    for(let x=0,i=y*W;x<W;x++,i++){
@@ -155,12 +163,14 @@ function raster(canvas,overlay,geo){
   }
   cam=camera(g,W,H);cam.district=g.game.district;F=cam.forwardV;R=cam.rightV;U=cam.upV;f=cam.scaleV[1]*H*.5;
   [ex,ey,ez]=cam.eye;[fogR,fogG,fogB]=cam.fog.map(x=>x*255);sky=g.sky;t=g.time;
-  let key=[ex,ey,ez,...F,f,sky,round(cam.day*12)].map(x=>round(x*2000)).join();
+  far=g.duel?30:40;
+  let key=[far,ex,ey,ez,...F,f,sky,round(cam.day*12)].map(x=>round(x*2000)).join();
   if(key!==last){
    depth.fill(0);skybox();
    for(let c of ground){
-    let x=c.x-ex,z=c.z-ez,dir=x*F[0]+z*F[2];
-    if(dir<-10||abs(x*R[0]+z*R[2])>(dir+10)*W/(2*f)+9)continue;
+    // Fade distant detail into the horizon before discarding entire tiles.
+    const dx=c.x-ex,dz=c.z-ez;
+    if(dx*dx+dz*dz>(far+c.r)**2||!visible(c,cam,false))continue;
     batch(c.v,c.v.length);
    }
    still.set(rgb);stillZ.set(depth);last=key;
@@ -173,6 +183,7 @@ function raster(canvas,overlay,geo){
   actors(g,dynamic);batch(dynamic.a,dynamic.n);if(!g.game.interior)lake();
   // The CSS pixel-art surface already scales to the window. Composite
   // effects here to avoid two full-size canvas copies on CPU devices.
+  if(g.game.ink&&!g.game.film)RainScript.print(rgb,cam,g.game,g.still);
   out.putImageData(image,0,0);
   out.save();effects(g,out.canvas,cam,scene.lights,true);out.restore();
  }

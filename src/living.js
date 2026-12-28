@@ -324,6 +324,7 @@ const House=(()=>{
    return (ramp(x,z)?rise(z):g.loft?2.85:0)+.042;
  }
  function near(g){
+   if(ramp(g.hero.x,g.hero.z))return null;
    const o=closest(g.hero,things.filter(o=>o.up===+!!g.loft));
    return dist(g.hero,o)<1.78?o:null;
  }

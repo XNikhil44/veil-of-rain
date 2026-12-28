@@ -264,6 +264,31 @@ void main(){
 }`;
 const finishFS=postSource+`
 uniform sampler2D imageTex,mistTex;
+uniform vec3 inkMarks[4],inkFade[2];
+uniform float inkBase;
+vec3 woodcut(vec3 colour){
+ vec2 p=gl_FragCoord.xy;
+ float wet=inkBase;
+ for(int i=0;i<4;i++){
+   vec3 mark=inkMarks[i];
+   vec2 delta=(p-mark.xy)/max(1.,mark.z);
+   wet=max(wet,inkFade[i/2][i%2]*clamp((1.-dot(delta,delta))*2.25,0.,1.));
+ }
+ float l=dot(colour,vec3(.25,.5,.25));
+ // Vary the density of the carved mark with luminance, preserving the
+ // original red cloth, amber lanterns and cyan combat highlights.
+ const int stamps[5]=int[5](${RainScript.stamps.join(',')});
+ int scale=max(1,int(sizeV.y/470.));
+ ivec2 cell=ivec2(p.x,sizeV.y-p.y)/scale;
+ int stamp=stamps[clamp(4-int(l*8.),0,4)];
+ int bit=(stamp>>((cell.y%6)*5+cell.x%5))&1;
+ float v=smoothstep(.03,.78,l);
+ v=mix(v,floor(v*6.)/6.,.24)+(bit==1?-.15:.032);
+ vec3 paper=mix(vec3(.055,.114,.16),vec3(.95,.918,.828),v);
+ float red=smoothstep(.06,.2,colour.r-colour.g*1.14);
+ float cyan=smoothstep(.12,.28,colour.g-colour.r)*smoothstep(.52,.7,colour.b);
+ return mix(paper,colour,max(wet,max(red,cyan)));
+}
 vec3 curve(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
 vec3 srgb(vec3 x){return mix(12.92*x,1.055*pow(x,vec3(1./2.4))-.055,step(.0031308,x));}
 void main(){
@@ -288,5 +313,6 @@ void main(){
  rgb*=mix(vec3(.94,.98,1.04),vec3(1.045,1.006,.968),smoothstep(.08,.73,rgb.g));
  rgb*=1.-r*.21;
  rgb+=(hash(gl_FragCoord.xy+floor(T*29.))-.5)*.007;
- pixel=vec4(srgb(max(rgb,vec3(0))),1.);
+ vec3 colour=srgb(max(rgb,vec3(0)));
+ pixel=vec4(inkBase<0.?colour:woodcut(colour),1.);
 }`;

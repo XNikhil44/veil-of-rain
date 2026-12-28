@@ -2,7 +2,7 @@
 const byId=id=>document.getElementById(id);
 const scene=byId('scene'),ctx=scene.getContext('2d',{alpha:false});
 const keys=new Set(),touchMode=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
-const pad={x:0,z:0};
+const pad={x:0,z:0,id:null};
 const cam={x:0,z:0};
 let game=journey(),mode='title',hud=true,muted=false,clock=0,last=0,lag=0,drop=0,simLast=0;
 let wasListening=false,wasCinema=false;
@@ -65,14 +65,28 @@ function fit(){
   scene.height=round(clamp((duel?560:705)/ratio,duel?315:352,664));
   scene.width=round(clamp(scene.height*ratio,320,1000));
   if(mode==='story'||mode!=='title'&&thirdPerson.active(game)){
-    scene.height=round(min(760,innerHeight,1280/ratio)*(mode==='run'?pixelBudget:1));scene.width=round(scene.height*ratio);
+    const cpu=mode==='run'&&thirdPerson.backend(game)==='Canvas';
+    const maxH=cpu?min(306,554/ratio):min(760,1280/ratio);
+    const scale=mode==='run'?(cpu?max(.72,pixelBudget):pixelBudget):1;
+    scene.height=round(min(maxH,innerHeight)*scale);scene.width=round(scene.height*ratio);
   }
   if(mode==='title'){
     cam.x=ratio<1?0:-scene.width*.183/P;
     cam.z=ratio<1?5.6:-1.45;
   }
 }
-function resetKeys(){game.life.sense=false;guard.reset();keys.clear();pad.x=pad.z=0;byId('pad').firstElementChild.style.transform=''}
+const inkMode=byId('inkMode');
+inkMode.checked=read('inkMode',false)===true;
+function applyInk(){
+  if(inkMode.checked){
+    if(!game.ink)RainScript.start(game,!!game.lesson);
+  }else game.ink=null;
+}
+inkMode.onchange=()=>{
+  if(!game.lesson)write('inkMode',inkMode.checked);
+  applyInk();
+};
+function resetKeys(){pad.id=null;thirdPerson.cancelDrag();game.life.sense=false;guard.reset();keys.clear();pad.x=pad.z=0;byId('pad').firstElementChild.style.transform=''}
 function layout(keepInput=false){
   if(!keepInput)resetKeys();
   wasCinema=!!game.finisher;
@@ -86,7 +100,7 @@ function layout(keepInput=false){
   byId('pack').hidden=mode!=='pack';
   byId('bag').hidden=game.listening;
   byId('legend').hidden=!!game.district;
-  byId('angle').hidden=mode!=='run'||game.listening;
+  byId('angle').hidden=mode!=='run'||game.listening||!!game.lesson;
   byId('angle').textContent=game.district?(thirdPerson.lens.pitch>.7?'Follow':'High'):game.follow?'Classic':'3D';
   byId('title').hidden=mode!=='title';
   byId('menu').hidden=!['pause','guide','dead','won'].includes(mode);
@@ -113,6 +127,9 @@ function layout(keepInput=false){
   byId('home').hidden=mode==='guide';
   byId('heading').textContent={pause:'Shelter',guide:'How to play',dead:'Lost in the rain',won:'The veil lifts'}[mode]||'';
   byId('resume').textContent={pause:'Resume',guide:'Back',won:trainingOnly?'Duel again':'Keep exploring',dead:'Retry duel'}[mode]||'';
+  const stats=byId('deviceReport');
+  stats.hidden=mode!=='pause'||!byId('frameCheck').checked||!frameReport;
+  if(!stats.hidden)stats.textContent=frameReport;
   if(end){
     byId('result').textContent=mode==='won'?(trainingOnly?'Warden defeated · '+game.parries+' deflections. Your journey save is untouched.':chapter(game)):'The bell is still calling. Retry the duel with full health.';
   }
@@ -171,13 +188,14 @@ function eventCue(type,x,z,n){
 }
 function launch(quiet,saved=null,training=false){
   if(!ready)return;
-  stopSession();preview=false;trainingOnly=training;vistaOpen=false;note='';expiry=0;sound.start();wasListening=false;game=journey(quiet,saved,eventCue);game.assist=byId('assist').checked;game.blood=!game.quiet&&byId('blood').checked;particles.length=0;
-  hud=true;mode='run';applySettings();
+  frameReport=null;stopSession();preview=false;trainingOnly=training;vistaOpen=false;note='';expiry=0;sound.start();wasListening=false;game=journey(quiet,saved,eventCue);game.assist=byId('assist').checked;game.blood=!game.quiet&&byId('blood').checked;particles.length=0;
+  hud=true;mode='run';applySettings();applyInk();
   if(training){game.follow=true;game.hero.x=dojo.x;game.hero.z=dojo.z;game.action('use')}
   else message(quiet?'Find a keeper by following the compass. Use Echo to listen.':'Five guardians stole the valley’s sounds. Find a bell.',4);
   fit();cam.x=game.hero.x;cam.z=game.hero.z-2.2;layout();
 }
 function title(){
+  inkMode.checked=read('inkMode',false)===true;
   stopSession();preview=false;trainingOnly=false;vistaOpen=false;mode='title';particles.length=0;game=journey();fit();layout();sound.air(0,3,false,game);
 }
 function toggle(){
@@ -188,7 +206,7 @@ function toggle(){
     case 'dead':{
       const b=game.arena,s=game.save(),retry=game.life.trial;
       if(b.reed){
-        game=journey(false,s,eventCue);game.travel();applySettings();sync();particles.length=0;
+        game=journey(false,s,eventCue);game.travel();applySettings();applyInk();sync();particles.length=0;
         Object.assign(game.hero,{x:0,z:-18,y:Reed.land(0,-18)});
         game.action('use');thirdPerson.reset(game);mode='run';fit();layout();return;
       }
@@ -210,11 +228,19 @@ function quickDuel(){
   game.action('use');thirdPerson.reset(game);
   message(touchMode?'Guard on cyan · Slash to counter':'K on cyan · J to counter · Space to dodge',2.1);
 }
+byId('scriptDuel').onclick=()=>{
+  if(!ready)return;
+  launch(false,null,true);
+  game.lesson=true;game.life.weather=1;game.life.light=3;
+  inkMode.checked=true;RainScript.start(game,true);
+  thirdPerson.reset(game);layout();expiry=0;
+};
 byId('duel').onclick=quickDuel;
 byId('begin').onclick=()=>launch(false,slots.journey);
 byId('reed').onclick=()=>{if(ready){launch(false,slots.journey);game.travel()}};
 function switchCamera(){
   if(mode!=='run'||game.finisher)return;
+  if(game.lesson){message('Rain Script uses the 3D camera');return}
   if(game.district){
     const v=thirdPerson.lens;
     v.pitch=v.pitch>.7?.22:1.08;v.zoom=v.pitch>.7?9:4.75;
@@ -257,7 +283,7 @@ byId('mute').onclick=()=>{muted=!muted;sync()};
 const map={KeyT:'heavy',KeyB:'sense',KeyX:'stance',KeyC:'stealth',KeyW:'up',KeyA:'left',KeyS:'down',KeyD:'right',ArrowUp:'up',ArrowDown:'down',
   ArrowLeft:'left',ArrowRight:'right',Space:'dodge',KeyJ:'hit',KeyK:'guard',KeyE:'use',KeyR:'listen',KeyQ:'heal',KeyF:'thrust',KeyL:'moon'};
 function movement(){
-  const v={sense:keys.has('sense'),hold:guard.held(),run:keys.has('run')||game.life.running,x:keys.has('right')-keys.has('left')+pad.x,z:keys.has('down')-keys.has('up')+pad.z};
+  const v={sense:keys.has('sense'),hold:guard.held(),run:keys.has('ShiftLeft')||keys.has('ShiftRight')||game.life.running,x:keys.has('right')-keys.has('left')+pad.x,z:keys.has('down')-keys.has('up')+pad.z};
   if(game.district&&touchMode&&hypot(pad.x,pad.z)>.86)v.run=true;
   return thirdPerson.active(game)?thirdPerson.moveInput(v):v;
 }
@@ -294,6 +320,11 @@ addEventListener('keydown',e=>{
   if(!e.repeat&&e.code==='KeyP'&&['run','vista'].includes(mode)){photo();return}
   if(mode==='vista'&&e.code==='KeyH'&&!e.repeat){hud=!hud;layout();return}
   if(mode==='run'&&!e.repeat&&!game.finisher){
+    if(e.code==='Digit1'){
+      inkMode.checked=!inkMode.checked;inkMode.onchange();
+      if(inkMode.checked&&!thirdPerson.active(game))switchCamera();
+      message(inkMode.checked?'Rain Script':'Original colours',1.3);return;
+    }
     if(e.code==='KeyZ'&&!game.arena&&!trainingOnly){openField(3);return}
     if(e.code==='KeyO'&&!game.arena&&!trainingOnly){orderFox('call');return}
     if(e.code==='KeyY'){switchCamera();return}
@@ -301,7 +332,7 @@ addEventListener('keydown',e=>{
     if(e.code==='KeyU'){down('jump',e.timeStamp);return}
     if(e.code==='KeyN'&&game.district){changeSky();return}
   }
-  if(mode==='run'&&e.code.startsWith('Shift'))keys.add('run');
+  if(mode==='run'&&!e.repeat&&e.code.startsWith('Shift')){advance(e.timeStamp);keys.add(e.code)}
   if((e.code==='KeyI'||e.code==='Tab')&&['run','pack'].includes(mode)){
     e.preventDefault();if(!e.repeat)openPack();return;
   }
@@ -318,7 +349,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{
   if(mode==='run')advance(e.timeStamp);
   if(e.code==='KeyK')guard.release('keyboard');
-  if(e.code.startsWith('Shift'))keys.delete('run');
+  if(e.code.startsWith('Shift'))keys.delete(e.code);
   keys.delete(map[e.code]);
 });
 scene.oncontextmenu=e=>e.preventDefault();
@@ -335,7 +366,7 @@ scene.onpointerdown=e=>{
   }
 };
 function releaseGuard(e){
-  if(mode==='run')advance(e.timeStamp);
+  if(mode==='run'&&guard.held())advance(e.timeStamp);
   guard.release(e.pointerId);
 }
 scene.onpointermove=e=>{if(mode==='run'&&thirdPerson.active(game))thirdPerson.move(e)};
@@ -347,23 +378,36 @@ scene.onpointerup=e=>{
   if(thirdPerson.release(e)&&thirdPerson.active(game))down('hit',e.timeStamp);
   releaseGuard(e);
 };
-scene.onpointercancel=e=>{thirdPerson.release(e);releaseGuard(e)};
+scene.onlostpointercapture=scene.onpointercancel=e=>{thirdPerson.release(e);releaseGuard(e)};
 for(let b of document.querySelectorAll('[data-action]')){
   b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);down(b.dataset.action,e.timeStamp,e.pointerId)};
-  if(b.dataset.action==='sense')b.onpointerup=b.onpointercancel=()=>keys.delete('sense');
-  if(b.dataset.action==='guard')b.onpointerup=b.onpointercancel=releaseGuard;
+  if(b.dataset.action==='sense')b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{
+    if(mode==='run')advance(e.timeStamp);
+    keys.delete('sense');
+  };
+  if(b.dataset.action==='guard')b.onlostpointercapture=b.onpointerup=b.onpointercancel=releaseGuard;
 }
 const joystick=byId('pad');
-joystick.onpointerdown=e=>{joystick.setPointerCapture(e.pointerId);joystick.onpointermove(e)};
+joystick.onpointerdown=e=>{
+  if(mode!=='run'||pad.id!==null)return;
+  pad.id=e.pointerId;
+  joystick.setPointerCapture(pad.id);joystick.onpointermove(e);
+};
 joystick.onpointermove=e=>{
-  if(!joystick.hasPointerCapture(e.pointerId))return;
+  if(mode!=='run'||pad.id!==e.pointerId||!joystick.hasPointerCapture(e.pointerId))return;
+  advance(e.timeStamp);
   const r=joystick.getBoundingClientRect();
   let x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2;
-  const strength=clamp((hypot(x,z)-3)/33)/max(.001,hypot(x,z));
+  const radius=max(8,min(r.width,r.height)*.375),length=hypot(x,z);
+  const strength=clamp((length/radius-.10)/.90)/max(.001,length);
   pad.x=x*strength;pad.z=z*strength;
-  joystick.firstElementChild.style.transform='translate('+36*pad.x+'px,'+36*pad.z+'px)';
+  joystick.firstElementChild.style.transform='translate('+radius*pad.x+'px,'+radius*pad.z+'px)';
 };
-joystick.onpointerup=joystick.onpointercancel=()=>{pad.x=pad.z=0;joystick.firstElementChild.style.transform=''};
+joystick.onlostpointercapture=joystick.onpointerup=joystick.onpointercancel=e=>{
+  if(pad.id===null||e&&pad.id!==e.pointerId)return;
+  if(mode==='run'&&e)advance(e.timeStamp);
+  pad.id=null;pad.x=pad.z=0;joystick.firstElementChild.style.transform='';
+};
 addEventListener('resize',fit);
 addEventListener('blur',()=>{if(mode==='run')toggle();resetKeys()});
 document.addEventListener('visibilitychange',()=>{
@@ -372,29 +416,35 @@ document.addEventListener('visibilitychange',()=>{
     sound.stop();
   }else if(mode!=='title'&&mode!=='pause')sound.start();
 });
+// Avoid rebuilding text nodes on every frame, especially the live region.
+function labelHud(id,copy){
+  const node=byId(id);
+  if(node.textContent!==copy)node.textContent=copy;
+}
 function updateHud(){
   const p=game.hero,e=game.foes[0],b=game.target(),o=game.nearby();
   byId('hp').style.width=p.hp+'%';byId('energy').style.width=p.energy+'%';
   byId('roll').style.opacity=p.rest?.35:1;byId('parry').style.opacity=p.guardWait?.35:1;
   byId('posture').style.width=p.posture+'%';
   byId('pressure').style.width=(e?.posture||0)+'%';
-  byId('parry').textContent=!game.assist?'Manual':p.autoWait?'Auto '+p.autoWait.toFixed(1):
-    p.energy<17||p.guardWait||p.stun||p.heal||p.broken||p.dash||p.wind||p.swing?'Auto busy':'Auto ready';
+  labelHud('parry',!game.assist?'Manual':p.autoWait?'Auto '+p.autoWait.toFixed(1):
+    p.energy<17||p.guardWait||p.stun||p.heal||p.broken||p.dash||p.wind||p.swing?'Auto busy':'Auto ready');
   byId('arts').hidden=!e||touchMode;
   for(const [id,touch,title,cd,cost] of [['flash','touchf','F · Rainstep',p.thrustCd,23],['crescent','touchl','L · Moon Arc',p.moonCd,30]]){
     const b=byId(touch);b.hidden=!e;
     b.textContent=cd?cd.toFixed(1):touch==='touchf'?'Step':'Arc';
-    byId(id).textContent=title+(cd?'   '+cd.toFixed(1)+'s':'');
+    labelHud(id,title+(cd?'   '+cd.toFixed(1)+'s':''));
     byId(id).style.opacity=b.style.opacity=(cd||p.energy<cost)?.55:1;
   }
   const inAir=!!e&&p.ground===false&&!p.airUsed;
-  byId('heavyButton').textContent=inAir?'Tackle':'Heavy';
-  byId('hitButton').textContent=inAir?'Plunge':e?.broken&&!game.practice?'Finish':p.riposte?'Counter':'Slash';
-  byId('tea').textContent='Tea × '+game.tea+(e&&game.life.attuned?' · Breath':'');
-  byId('count').textContent=game.life.trial?'RUSH · '+(game.life.round+1)+' / 5':game.practice?'Practice  ·  '+game.parries+' parries':game.stage+' / 5  ·  '+(game.life.stealth?'SNEAK':e?forms[game.life.stance].toUpperCase()+' · '+e.stage:regionAt(p)?.name||'SOUNDS');
-  byId('place').textContent=e?b.boss:b?.name||'Valley at peace';
+  labelHud('heavyButton',inAir?'Tackle':'Heavy');
+  labelHud('hitButton',inAir?'Plunge':e?.broken&&!game.practice?'Finish':p.riposte?'Counter':'Slash');
+  labelHud('tea','Tea × '+game.tea+(e&&game.life.attuned?' · Breath':''));
+  const lesson=game.ink?.lesson&&e&&thirdPerson.active(game);
+  labelHud('count',lesson?RainScript.hint(game,touchMode):game.life.trial?'RUSH · '+(game.life.round+1)+' / 5':game.practice?'Practice  ·  '+game.parries+' parries':game.stage+' / 5  ·  '+(game.life.stealth?'SNEAK':e?forms[game.life.stance].toUpperCase()+' · '+e.stage:regionAt(p)?.name||'SOUNDS'));
+  labelHud('place',lesson?'Rain Script':e?b.boss:b?.name||'Valley at peace');
   byId('bossbar').hidden=!e;
-  byId('interact').textContent=game.practice?'Leave':'Use';
+  labelHud('interact',game.practice?'Leave':'Use');
   let line='';
   if(e){
     byId('bosslife').style.width=100*max(0,e.hp/e.maxHp)+'%';
@@ -406,48 +456,50 @@ function updateHud(){
       e.move==='sweep'?'Low sweep · Jump':e.move==='leap'?'Plunge · Deflect on landing':e.move+'  ·  Watch the arc';
     else if(p.ground===false&&!p.airUsed)line=touchMode?'Slash · Heavy · Dodge':'J · Cut    T · Tackle    Space · Slip';
     else if(p.lock)line='Recovering';
-    else line=p.riposte?'Counter now':game.practice?'E to leave   ·   No damage':'';
+    else line=p.riposte?'Counter now':game.practice?(touchMode?'Leave   ·   No damage':'E to leave   ·   No damage'):'';
   }else if(b){
     const turn=game.district?b:nextTurn(p,b);
     const arrow=['↑','↗','→','↘','↓','↙','←','↖'][(round((atan2(turn.x-p.x,p.z-turn.z)-(thirdPerson.active(game)?thirdPerson.lens.yaw:0))*4/PI)%8+8)%8];
     line=arrow+'  '+Math.ceil(dist(p,b))+' m'+(turn!==b?'   ·   via bridge':'');
   }
-  byId('distance').textContent=line;
+  labelHud('distance',thirdPerson.active(game)&&RainScript.forecast(game)||line);
   const label=o?.type==='room'?o.name:o?.type==='keepsake'?'Pick up '+o.name:o?.type==='veil'?o.name:o?.type==='keeper'?(hasReply(game.life,o.i)?'Reply from '+o.npc:game.life.met.includes(o.i)&&!game.quiet&&!game.life.guardians.includes(o.i)?'Duel '+ward(o).boss:'Speak to '+o.npc):o?.type==='letter'?'Read '+o.name:o?.type==='stone'?o.name:o?.type==='camp'?'Rest at '+o.name:o===dojo?'Practise parries':charms.includes(o)?'Take '+o.name:springs.includes(o)?'Rest at spring':
     game.cleared.includes(shrines.indexOf(o))&&!game.quiet?'Rematch':'Ring bell';
   if(game.district&&!e){
     const total=Reed.bells.filter((_,i)=>Reed.ring(game,i)).length;
-    byId('count').textContent='REED MOON  ·  '+total+'/3  ·  '+['Dusk','Rain','Snow'][game.reeds.sky];
+    labelHud('count','REED MOON  ·  '+total+'/3  ·  '+['Dusk','Rain','Snow'][game.reeds.sky]);
   }
   const near=!e&&o;
   const cutting=o?.type!=='keepsake'&&game.district&&!game.quiet&&!e&&game.canes.some(c=>!c.cut&&dist(c,p)<2.1);
-  byId('tip').textContent=cutting?(touchMode?'Slash · Cut bamboo':'J · Cut bamboo'):near?(touchMode?'Use':'E')+'　·　'+(!game.district||o?.type==='keepsake'?label:o===Reed.court?'Challenge the Warden':o===Reed.gatePoint?'Return to valley':'Ring '+o.name):'';
+  labelHud('tip',cutting?(touchMode?'Slash · Cut bamboo':'J · Cut bamboo'):near?(touchMode?'Use':'E')+'　·　'+(!game.district||o?.type==='keepsake'?label:o===Reed.court?'Challenge the Warden':o===Reed.gatePoint?'Return to valley':'Ring '+o.name):'');
   byId('foxMenu').hidden=!!e||trainingOnly||preview;
   byId('storyMenu').hidden=!!e||trainingOnly||preview;
   const area=regionAt(p),r=game.life;
   const clue=area&&!e&&!r.solved.includes(area.i)&&(game.quiet||area.i>=5)&&r.met.includes(area.i);
-  byId('notice').textContent=game.time<expiry?note:r.fox.lead&&!near?(r.fox.dig>=.85?'A glint by the paws':r.fox.waiting?r.name+' is waiting for you':'Follow '+r.name+' · '+(touchMode?'Fox → Whistle':'O to recall')):game.district?(!e&&b?.name==='Roof stairs'?'Climb the stairs, then run and jump from each ridge.':''):clue?tasks[area.i]+'  '+sealHint(game,area.i):
-    !game.stage&&game.time<40&&!o&&!e?(game.quiet?'Find a keeper · '+(touchMode?'Hold Echo':'Hold B')+' to listen':'Follow the compass · Ring a bell'):'';
+  labelHud('notice',game.time<expiry?note:r.fox.lead&&!near?(r.fox.dig>=.85?'A glint by the paws':r.fox.waiting?r.name+' is waiting for you':'Follow '+r.name+' · '+(touchMode?'Fox → Whistle':'O to recall')):game.district?(!e&&b?.name==='Roof stairs'?'Climb the stairs, then run and jump from each ridge.':''):clue?tasks[area.i]+'  '+sealHint(game,area.i):
+    !game.stage&&game.time<40&&!o&&!e?(game.quiet?'Find a keeper · '+(touchMode?'Hold Echo':'Hold B')+' to listen':'Follow the compass · Ring a bell'):'');
   if(House.built(game)&&!House.inside(game)&&abs(p.x-5.5)<1.26&&p.z>=-.6&&p.z<4.1&&!o){
-    byId('tip').textContent='Reed House  ·  Walk through the screens ↑';
-    byId('place').textContent='Reed House';byId('distance').textContent='Ground floor';
-    if(game.time>=expiry)byId('notice').textContent='';
+    labelHud('tip','Reed House  ·  Walk through the screens ↑');
+    labelHud('place','Reed House');labelHud('distance','Ground floor');
+    if(game.time>=expiry)labelHud('notice','');
   }
   if(House.inside(game)){
     const stairs=House.ramp(p.x,p.z);
-    byId('place').textContent=stairs?'Cedar stairs':game.loft?'Reed House · Upstairs':'Reed House · Ground floor';
-    byId('count').textContent=stairs?'STAIRS':p.z< -4.65?(p.x<5.52?(game.loft?'BEDROOM':'DINING ROOM'):(game.loft?'WASHROOM':'STUDY')):'REED HOUSE';
-    byId('distance').textContent=game.loft?'Bedroom left · Bath right':'Dining left · Study right';
-    if(!o)byId('tip').textContent=stairs?'North ↑ upstairs   ·   South ↓ downstairs':game.loft?(p.z< -4.6?'Stairs past the bath ↗':'Through the washroom ↗   ·   Window ↙'):'Stairs by the entrance ↘   ·   Exit ↓';
-    if(game.time>=expiry)byId('notice').textContent='';
+    labelHud('place',stairs?'Cedar stairs':game.loft?'Reed House · Upstairs':'Reed House · Ground floor');
+    labelHud('count',stairs?'STAIRS':p.z< -4.65?(p.x<5.52?(game.loft?'BEDROOM':'DINING ROOM'):(game.loft?'WASHROOM':'STUDY')):'REED HOUSE');
+    labelHud('distance',game.loft?'Bedroom left · Bath right':'Dining left · Study right');
+    if(!o)labelHud('tip',stairs?'North ↑ upstairs   ·   South ↓ downstairs':game.loft?(p.z< -4.6?'Stairs past the bath ↗':'Through the washroom ↗   ·   Window ↙'):'Stairs by the entrance ↘   ·   Exit ↓');
+    if(game.time>=expiry)labelHud('notice','');
   }
-  byId('help').textContent=touchMode?'':e?(inAir?'J Plunge   ·   T Tackle   ·   Space Air dodge':
+  labelHud('help',touchMode?'':e?(inAir?'J Plunge   ·   T Tackle   ·   Space Air dodge':
       'U Jump   ·   J Slash   ·   T Heavy   ·   K Guard   ·   Space Dodge   ·   X Stance   ·   Q Tea'):
-    game.district?'Z Fox   ·   Drag Look   ·   Shift Run   ·   U Jump   ·   E Use   ·   N Sky   ·   G Return   ·   V Valley':'Z Fox   ·   WASD Move   ·   U Jump   ·   E Use   ·   G Reed Moon   ·   Y Camera   ·   V Valley   ·   I Map';
+    game.district?'Z Fox   ·   Drag Look   ·   Shift Run   ·   U Jump   ·   E Use   ·   N Sky   ·   G Return   ·   V Valley':'Z Fox   ·   WASD Move   ·   U Jump   ·   E Use   ·   G Reed Moon   ·   Y Camera   ·   V Valley   ·   I Map');
 }
 // Rolling display cadence, collected in memory only. This does not measure
 // physical input-to-photon latency. Menus, tab switches and loads reset it.
 const frameSamples=[];
+let frameReport=null;
+byId('frameCheck').onchange=()=>{frameReport=null;byId('deviceReport').hidden=true};
 function monitorFrame(now){
   const out=byId('frameReadout');
   out.hidden=mode!=='run'||!byId('frameCheck').checked;
@@ -459,7 +511,13 @@ function monitorFrame(now){
   monitorFrame.next=now+440;
   const ordered=frameSamples.slice().sort((a,b)=>a-b),n=ordered.length;
   const fps=round(n*1000/ordered.reduce((s,v)=>s+v,0));
-  out.textContent=fps+' FPS · p95 '+round(ordered[Math.ceil(n*.95)-1])+' ms · '+scene.width+'×'+scene.height;
+  const p95=round(ordered[Math.ceil(n*.95)-1]);
+  out.textContent=fps+' FPS · p95 '+p95+' ms · '+scene.width+'×'+scene.height;
+  if(n>=30){
+    const path=thirdPerson.active(game)?thirdPerson.backend(game):'Classic';
+    frameReport=path+(game.ink&&thirdPerson.active(game)?' + Ink':'')+' · '+out.textContent+
+      ' · '+ordered.filter(x=>x>50).length+'/'+n+' frames over 50 ms';
+  }
 }
 function tick(now){
   monitorFrame(now);
@@ -481,8 +539,8 @@ function tick(now){
       }
       if(!game.arena&&!preview&&!trainingOnly&&hud){
         const available=unread(game).length;
-        byId('storyMenu').textContent=game.listening&&!game.life.shared&&game.life.stillTime?
-          'Listen '+floor(game.life.stillTime)+'/8':available?'Story · '+available:'Story';
+        labelHud('storyMenu',game.listening&&!game.life.shared&&game.life.stillTime?
+          'Listen '+floor(game.life.stillTime)+'/8':available?'Story · '+available:'Story');
       }
       let p=game.hero,e=game.foes[0],f=1-Math.exp(-dt*11);
       const focusX=e?p.x+clamp((e.x-p.x)*.45,-2.3,2.3):p.x;
@@ -503,7 +561,7 @@ function tick(now){
 }
 fit();layout();
 requestAnimationFrame(()=>requestAnimationFrame(()=>{
-  landscape();ready=true;byId('visit').disabled=false;byId('prologue').disabled=false;byId('pawtrail').disabled=false;byId('duel').disabled=byId('reed').disabled=false;byId('begin').disabled=byId('quiet').disabled=false;
+  landscape();ready=true;byId('scriptDuel').disabled=false;byId('visit').disabled=false;byId('prologue').disabled=false;byId('pawtrail').disabled=false;byId('duel').disabled=byId('reed').disabled=false;byId('begin').disabled=byId('quiet').disabled=false;
   byId('train').disabled=byId('garden').disabled=byId('continue').disabled=false;
   byId('status').textContent='Headphones recommended　·　V opens the sound mixer in game';
   tick(performance.now());

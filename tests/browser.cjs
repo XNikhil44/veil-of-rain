@@ -39,6 +39,23 @@ function key(code){listeners.keydown({code,timeStamp:now,preventDefault(){}})}
 function up(code){listeners.keyup({code,timeStamp:now})}
 assert.ok(ready);assert.ok(!game.assist);assert.deepEqual(slots.journey.cleared,[0]);
 const campaignBefore=JSON.stringify(slots);
+if(process.argv.includes('--ink')){
+ nodes.scriptDuel.click();play(2);
+ assert.ok(game.ink.lesson&&game.practice&&game.follow);
+ key('KeyD');play(5);up('KeyD');assert.ok(game.ink.step);
+ key('Digit1');play();assert.equal(game.ink,null);
+ key('Digit1');play();assert.ok(game.ink.lesson);
+ key('KeyE');play();assert.equal(mode,'title');
+ assert.equal(JSON.stringify(slots),campaignBefore);
+ assert.ok(!nodes.inkMode.checked);
+ nodes.begin.click();key('Digit1');play();assert.ok(game.follow&&game.ink);
+ key('ShiftLeft');key('ShiftRight');up('ShiftLeft');assert.ok(movement().run);up('ShiftRight');
+ assert.ok(!movement().run);
+ nodes.frameCheck.checked=true;play(42);key('Escape');
+ assert.match(nodes.deviceReport.textContent,/Canvas .*Ink.*p95/);
+ console.log('PASS ink lesson, campaign isolation, alternate shift keys and frame report');
+ return;
+}
 if(process.argv.includes('--story')){
  nodes.prologue.click();play(2);assert.equal(mode,'story');assert.ok(game.follow);
  const original={x:game.hero.x,z:game.hero.z};
@@ -85,7 +102,9 @@ if(touchMode){
  nodes.foxMenu.click();nodes.recallFox.click();play();assert.equal(game.life.fox.mode,'follow');
  nodes.pad.onpointerdown({...pointer(1),clientX:90,clientY:48});play(2);
  assert.ok(pad.x>.95&&game.hero.moving);
- nodes.pad.onpointercancel();assert.equal(pad.x,0);
+ nodes.pad.onpointerdown({...pointer(55),clientX:0,clientY:48});
+ nodes.pad.onpointercancel(pointer(55));assert.ok(pad.x>.95);
+ nodes.pad.onlostpointercapture(pointer(1));assert.equal(pad.x,0);
  nodes.frameCheck.checked=true;play(7);assert.match(nodes.frameReadout.textContent,/FPS · p95/);
  key('Escape');nodes.home.click();
  innerWidth=844;innerHeight=390;listeners.resize();

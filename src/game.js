@@ -44,11 +44,11 @@ function clampWorld(p,arena){
 function locomotion(p,x,z,speed,dt,grounded=true){
   const n=max(1,hypot(x,z)),tx=x/n*speed,tz=z/n*speed;
   const braking=(!x&&!z)||tx*p.vx+tz*p.vz<0;
-  const rate=p.onIce&&grounded?(braking?9:11):!grounded?5.6:p.swim?7:braking?31:18;
+  const rate=p.onIce&&grounded?(braking?9:11):!grounded?5.6:p.swim?7:braking?35:21;
   const k=1-Math.exp(-rate*dt);
   p.vx+=(tx-p.vx)*k;p.vz+=(tz-p.vz)*k;
-  if(abs(p.vx)<.015)p.vx=0;
-  if(abs(p.vz)<.015)p.vz=0;
+  if(!x&&abs(p.vx)<.015)p.vx=0;
+  if(!z&&abs(p.vz)<.015)p.vz=0;
   const run=hypot(p.vx,p.vz);
   p.gait+=(clamp(run/3.8)-p.gait)*(1-Math.exp(-15*dt));
   p.lean+=(clamp((run-4)/3)-p.lean)*(1-Math.exp(-9*dt));
@@ -100,7 +100,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   state.stage=state.cleared.length;
   const life=state.life=createLife(h,saved);
   const queue={};
-  let dodgeAim=null;
+  let dodgeAim=null,jumpAim=null;
   function save(){
     return {quiet,district:state.district,reeds:{...state.reeds},life:storeLife(life),checkpoint:{...state.checkpoint},cleared:[...state.cleared],
       owned:[...state.owned],equipped:state.equipped,tea:state.tea,parries:state.parries};
@@ -284,7 +284,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   }
   function cost(n){h.energy=max(0,h.energy-n);h.delay=.37}
   function tickDown(p,keys,dt){
-    for(const k of keys)p[k]=max(0,p[k]-dt);
+    for(const k of keys)p[k]=max(0,(p[k]??0)-dt);
   }
   function pressure(p,n){
     if(p.broken)return;
@@ -420,6 +420,10 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     e.moving=false;
     tickDown(e,['wait','open','stun','swing','hurt','clash','pressure','defenseCd','landing'],dt);
     recover(e,dt);
+    // An earned read commits the guardian to a plan during recovery.
+    // The same plan drives the attack. Defensive reactions may interrupt it.
+    if(state.ink?.readUntil>state.time&&!e.plan&&!e.broken&&!e.wind&&!e.dash&&!e.guard&&
+       (e.stun||e.swing||e.clash))e.plan=e.reply?'reply':chooseMove(e,dist(e,h));
     if(e.stun||e.swing||e.clash||e.broken)return;
     if(e.dash){
       e.dash=max(0,e.dash-dt);
@@ -463,7 +467,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
       emit('read',e.x,e.z);return;
     }
     const d=dist(h,e);
-    e.angle=facing(e,h);
+    e.angle=turnTo(e.angle,facing(e,h),1-Math.exp(-dt*24));
     if(!e.plan)e.plan=e.reply?'reply':chooseMove(e,d);
     const moveName=e.plan,a=attacks[moveName];
     const reach=moveName==='leap'?5.6:moveName==='tackle'?4.3:moveName==='rush'?5:moveName==='reply'?4:a.reach-.36;
@@ -586,7 +590,14 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
       if(state.freeze||h.lock||h.heal||h.broken||h.stun||h.dash||h.wind||h.guard||h.clash||h.swim)return;
       state.listening=false;
       if(state.district&&!state.arena){Reed.jump(h);return}
-      if(h.ground===false||state.arena&&h.energy<14)return;
+      if(h.ground===false){
+        // Accept a fresh jump only in the last 90 ms of descent.
+        if(h.jumpV<0&&h.lift+h.jumpV*.09-11*.09*.09<=0){
+          queue.jump=.1;jumpAim={x:input.x||0,z:input.z||0};
+        }
+        return;
+      }
+      if(state.arena&&h.energy<14)return;
       if(state.arena)cost(14);
       if(input.x||input.z){
         const dir=atan2(input.x||0,input.z||0);
@@ -609,7 +620,9 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if(key==='guard'){
       // A tap just before the end of a dodge can be queued. The actual
       // parry window only starts on a legal simulation tick.
-      if((h.dash||h.lock)&&max(h.dash,h.lock||0)<=.065&&!h.guardWait&&!h.stun&&!h.heal&&!h.clash){
+      const recovery=max(h.dash,h.lock||0,h.stun,h.clash);
+      if(recovery>0&&recovery<=.065&&!h.guardWait&&!h.heal){
+        for(const k in queue)delete queue[k];
         queue.guard=.075;return;
       }
       if(h.guardWait||h.dash||h.stun||h.clash||h.heal)return;
@@ -634,6 +647,9 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   }
   function consume(input){
     if(h.lock||h.stun||h.broken||h.clash||h.dash||h.guard||h.heal||state.freeze)return;
+    if(queue.jump&&h.ground){
+      delete queue.jump;action('jump',jumpAim);return;
+    }
     if(queue.guard){delete queue.guard;action('guard',input);return}
     const toll=(state.equipped===0?16:26)-(state.cleared.includes(0)?3:0),e=state.foes[0];
     const air=h.ground===false&&!!e;
@@ -747,7 +763,13 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     const pace=locomotion(h,free?x:0,free?z:0,nearPorch?min(speed,(keys.run?4.65:3.12)+max(0,h.z)*1.46):speed,dt,h.ground!==false);
     h.moving=free&&pace>.05;life.run=pace>6;
     if(h.dash){
-      move(h,h.dodgeDir,dt*(2+17*sin(PI*h.dash/.205)));
+      // Ease out on the trailing foot and carry a held direction into the run.
+      const u=h.dash/.205;
+      move(h,h.dodgeDir,dt*(2+17*sin(PI*u)));
+      if(h.dash<.05&&m){
+        const carry=clamp(1-h.dash/.05)*min(3.4,speed)/max(1,m);
+        h.vx=x*carry;h.vz=z*carry;
+      }
       if(e)h.angle=turnTo(h.angle,facing(h,e),1-Math.exp(-dt*22));
     }
     else if(h.moving){
