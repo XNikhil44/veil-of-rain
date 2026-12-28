@@ -83,7 +83,7 @@ const RainScript=(()=>{
  for(let l=0;l<256;l++){
    const stamp=stamps[clamp(4-(l>>5),0,4)],wash=clamp((l-10)*.0074);
    for(let j=0;j<30;j++){
-     const value=wash*.77+.23*(floor(wash*6)/6)+((stamp>>>j)&1?-.109:.023);
+     const value=wash*.77+.23*(floor(wash*6)/6)+((stamp>>>j)&1?-.084:.018);
      table[l*30+j]=0xff000000|clamp(14+228*value,0,255)|
        (clamp(29+205*value,0,255)<<8)|(clamp(41+170*value,0,255)<<16);
    }

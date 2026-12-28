@@ -253,3 +253,56 @@ summary{color:var(--gold);cursor:pointer;font:15px Georgia}
  #count{letter-spacing:.08em}
  #frameReadout{top:25vh}
 }
+
+/* Version 1.0. Keep the valley visible around the title and the Garden. */
+#title .cover{width:min(530px,90vw)}
+#title h1{white-space:nowrap}
+#title nav{gap:3px}
+#title nav button{font-size:clamp(18px,1.62vw,28px)}
+#title nav.trails{margin:2.4vh 0 0;padding:1.4vh 0;border-block:1px solid #f8d8a331;grid-template-columns:1fr 1fr;width:min(430px,86vw)}
+#title nav.trails button{font:16px Georgia,serif;color:#d4e0e0;padding:7px 10px 7px 0}
+#title nav.trails button:before{display:none}
+#title nav.trails button:hover,#title nav.trails button:focus-visible{color:var(--gold)}
+#title #garden{color:#a5e2d6}
+#garden span{display:inline-block;vertical-align:middle;margin-left:.9em;font:10px Arial;letter-spacing:.14em;text-transform:uppercase}
+#sanctuary{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 7px #00131e;color:#fff4d6;background:linear-gradient(180deg,#010c1c87,transparent 28%,transparent 72%,#030d1a70)}
+#sanctuary button,#gardenLevel{pointer-events:auto;touch-action:manipulation}
+.gardenHeading{position:absolute;left:5vw;top:6vh}
+.gardenHeading small{color:#abebde;letter-spacing:.23em}
+#vistaName{margin:.18em 0;font:clamp(30px,4.25vw,78px)/1.1 Georgia;letter-spacing:-.045em}
+#exitGarden,#gardenDock{background:#051922cc;box-shadow:0 6px 25px #0003;border:1px solid #beede335;backdrop-filter:blur(16px);border-radius:32px}
+#exitGarden{position:absolute;right:4vw;top:6vh;padding:11px 17px;font:14px Arial}
+#gardenDock{position:absolute;left:50%;bottom:max(5vh,20px);transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:7px 12px;max-width:95vw;width:max-content}
+#gardenDock button{display:flex;align-items:center;justify-content:center;gap:9px;color:#f4f6ed;border-radius:22px;padding:11px 13px;font:15px Georgia;min-height:44px}
+#gardenDock svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
+#gardenDock button:hover,#exitGarden:hover{background:#295356}
+#gardenDock #gardenPlay{color:#9aead5;min-width:111px}
+#gardenLevel{width:100px;margin:0 16px 0 2px;accent-color:#a3e5cf}
+#signalBars{display:inline-block;font:12px monospace;transition:transform .17s}
+#gardenDock #immerse{color:#ffe2a2}
+#unhide{opacity:0;padding:14px}
+#unhide:focus-visible{opacity:1}
+#session{bottom:auto;top:20vh;left:5vw}
+@media(max-width:680px){
+ #gardenDock{gap:0;flex-wrap:wrap;justify-content:center;width:min(372px,94vw);border-radius:23px;padding:6px}
+ #gardenDock button{font-size:14px;padding:8px 10px}
+ #gardenDock #gardenPlay{min-width:92px}
+ #gardenLevel{width:min(20vw,86px);margin:0 5px}
+ #exitGarden{font-size:12px;top:5vh;padding:10px 13px}
+ .gardenHeading{top:5vh}.gardenHeading small{font-size:9px}
+ #title nav.trails button{font-size:15px}
+ #garden span{font-size:9px}
+}
+@media(max-height:620px){
+ #title nav.trails{padding-block:3px;margin-top:7px;gap:0}
+ #title nav.trails button{font-size:14px;padding-block:4px}
+ #title h1{margin:5px 0;font-size:min(50px,11vh)}
+ #title nav button{padding-block:4px;font-size:16px}
+ #title .kicker{margin:5px 0}
+ #garden span{display:none}
+}
+@media(max-height:520px){
+ #title nav{grid-template-columns:1fr 1fr;width:min(540px,90vw)}
+ #title nav button{font-size:14px}
+ #title nav.trails{width:min(540px,90vw)}
+}

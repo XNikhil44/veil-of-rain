@@ -283,7 +283,7 @@ vec3 woodcut(vec3 colour){
  int stamp=stamps[clamp(4-int(l*8.),0,4)];
  int bit=(stamp>>((cell.y%6)*5+cell.x%5))&1;
  float v=smoothstep(.03,.78,l);
- v=mix(v,floor(v*6.)/6.,.24)+(bit==1?-.15:.032);
+ v=mix(v,floor(v*6.)/6.,.24)+(bit==1?-.105:.022);
  vec3 paper=mix(vec3(.055,.114,.16),vec3(.95,.918,.828),v);
  float red=smoothstep(.06,.2,colour.r-colour.g*1.14);
  float cyan=smoothstep(.12,.28,colour.g-colour.r)*smoothstep(.52,.7,colour.b);

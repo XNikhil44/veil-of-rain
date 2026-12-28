@@ -29,3 +29,9 @@ Each invocation uses the same 100 seeds, 1.90 and 2.65 metre offsets, two stance
 - **Variable defence** won 3,800 of 4,000. A separate seeded random stream selects a lead between −40 and +200 ms per attack. A negative lead skips the defence. Attack choices are the same as timed defence.
 
 These bots read the simulation and never need to recognize a visual cue. The test cannot estimate player win rates, enjoyment, input lag or whether every weapon is balanced. In particular, zero J-only wins after the first boss and the strong reactive scores warrant checking how easy the first defensive lesson is to understand. See [the player protocol](PLAYTEST.md).
+
+## v1.0 movement and blade contact
+
+An eligible dodge can replace a raised guard. Existing dodge costs, recovery, air limits and the guard cooldown still apply. An unaffordable dodge leaves the guard in place. The normal deflection window remains 150 ms.
+
+The blade uses two cubic curves meeting at the authored contact pose. Their tangents match on both sides of impact. The simulation also drives shoulder balance and enemy footfalls from displacement. Run `node --test tests/ink.test.cjs` for the transition and contact checks. The earlier win rates above refer to their original revisions.

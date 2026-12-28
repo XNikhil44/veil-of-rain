@@ -1,32 +1,42 @@
-# Veil of Rain · Rain Script v0.9
+# Veil of Rain · Rain Script v1.0
 
 The valley has gone quiet. Only the rain is left. Five guardians hold the sounds of the forest, and you can bring them back with a sword or with a little patience.
 
 ![The traveller and fox at the Reed Moon gate](assets/reed.jpg)
 
-## [Play v0.9 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+## [Play v1.0 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
 
-## Rain Script · 0.9
+## Rain Script · 1.0
 
 **Sound paints the valley.** Each 3D frame is printed with five tiny carved marks that change density in the light. The traveller's footsteps, the fox's paws and the clash of steel wash colour back into that print. The same events drive the ASMR mix and the moving pools of colour. The marks still work when muted.
 
-- Start **Rain Script · Ink duel**. Take a step, tap **K / Guard** on cyan, then press **J / Slash** to answer the blade. Finish the seal to bring the scene back into colour. Try again without taking damage. **E / Leave** returns to the title without changing the campaign.
-- In a journey press **1** to enable the 3D print. On touch choose **Rain Script** under **Controls & sound** or Pause, then use a 3D view. Listen near your fox or try a storm at Reed Moon. The preference is independent of campaign saves. Story scenes and the classic camera retain their own art direction.
+- Start **Ink duel**. Take a step, tap **K / Guard** on cyan, then press **J / Slash** to answer the blade. Finish the seal to bring the scene back into colour. Try again without taking damage. **E / Leave** returns to the title without changing the campaign.
+- Journey and Peaceful walk open in 3D with Rain Script by default. Press **1** to toggle the print or **Y** for the classic valley camera. On touch, change **Rain Script** in **Controls & sound** or Pause. A previously saved choice to disable ink is respected. Listen near your fox or try a storm at Reed Moon. The preference is independent of campaign saves. Story scenes and the classic camera retain their own art direction.
 - A manual deflect or perfect evade lets you see the enemy's planned attack during recovery. An enemy can still react defensively. Once the wind-up starts, follow the attack arc. Keep the manual deflect for the seal, even if auto-parry is enabled.
 - Movement carries through a dodge, camera rotation eases into lock-on, and a jump tapped in the last 90 ms of descent can launch on landing. Late guard input waits for the end of short recovery. The base 150 ms deflect window and 120 Hz simulation are unchanged.
-- The software renderer fades distant scenery earlier and skips hidden cells and dry water rows. WebGL uses a bounded nearest-light pass. Turn on **Show device FPS and frame times**, play for a few seconds, then pause for a local performance sample. See [test results and physical device checklist](PLAYTEST.md#rain-script-v09).
+- The software renderer fades distant scenery earlier and skips hidden cells and dry water rows. WebGL uses a bounded nearest-light pass. Turn on **Show device FPS and frame times**, play for a few seconds, then pause for a local performance sample. See [test results and physical device checklist](PLAYTEST.md#rain-script-v10).
+- A sidestep can replace a raised guard if you have enough stamina. This spends the usual dodge cost and keeps the guard cooldown. Try **K**, then **A + Space** in Parry practice. Enemy steps now follow the ground distance travelled.
+- Turning and stopping shift the upper body over the feet. The sword continues through contact smoothly, with a fine leading edge on the slash, shorter sparks as they cool, scarf stitching and rain falling from the hat.
+
+## Sound Garden
+
+Open **Sound Garden** on the title screen. Tap the water in **Lotus Drift** to send ripples between the koi. Use the arrows to visit **Snow Lanterns**, where snow falls across the moonlit gate. Four 3D vistas are also available. **Wallpaper** or **H** hides the controls and requests full screen when supported. Tap the scene to bring the controls back. This is an in-browser wallpaper. Keep the tab visible for audio.
+
+- **Mix** or **V** opens weather, light, season, framing and seven sound layers. The Garden remembers its own scene and mix. Master volume and mute are shared with the game.
+- **Live** means the audio meter is picking up a signal after the limiter. **M** toggles mute. If you see **Play sound**, tap it to resume audio or recover from zero volume. If all continuous layers are silent, this restores the water layer. Also check the browser tab and device volume.
+- The portable build decodes the three recordings into looping Web Audio sources. **Soft ambience** indicates a filtered noise substitute when a track cannot decode. Opening unpacked files locally uses direct media playback.
 
 ## Reed House and winter light · 0.8.1
 
-- Select **Reed House · 3D** for a visit using the peaceful slot. In your main journey, light the camp to the right of the starting path with **E / Use**. Walk north through the sliding screens. The doors open from either side and wait until you leave.
+- Select **Reed House** for a visit using the peaceful slot. In your main journey, light the camp to the right of the starting path with **E / Use**. Walk north through the sliding screens. The doors open from either side and wait until you leave.
 - Downstairs, pour tea in the dining room or read a letter in the study. Take the cedar stairs on the right, walking north. Upstairs, visit the bath, head south into the hall, then try the bedroom or the wind chime. **E / Use** interacts, **R** stands up. Walk south down the stairs to return.
 - The fox settles its paws during petting and feeding. Its tail keeps a continuous rhythm during mood changes. Buffered dodges preserve the direction of the tap. A guard tap can queue during the last 65 ms of attack lock or a dodge.
-- In **Reed Moon · 3D**, cycle **N** to snow. Walk across the frozen lake to the bell. Expect longer braking, small bursts of powder and a softer sound over ice. Dusk and rain restore swimming.
+- In **Reed Moon**, cycle **N** to snow. Walk across the frozen lake to the bell. Expect longer braking, small bursts of powder and a softer sound over ice. Dusk and rain restore swimming.
 - The custom WebGL renderer uses a procedural sky, material highlights, a clipped reflection, filtered sunlight, screen-space contact shading, half-resolution mist and a film curve. The canvas fallback uses simpler shading and reflections. During sustained slow frames the game lowers the internal resolution while retaining 120 Hz simulation steps.
 
 ## The Sixth Voice
 
-Start **The Sixth Voice · 3D** to use your Journey save with story scenes enabled. A white fox knocks twice on a loose board. Knock back, choose a thread, then follow the bells. Read at your own pace with **E**, choose with **1** or **2** and leave with **Esc**. The same controls are available as buttons. **Listen again** repeats the page’s sound. Dialogue is written and all choices work muted.
+Start **The Sixth Voice** to use your Journey save with story scenes enabled. A white fox knocks twice on a loose board. Knock back, choose a thread, then follow the bells. Read at your own pace with **E**, choose with **1** or **2** and leave with **Esc**. The same controls are available as buttons. **Listen again** repeats the page’s sound. Dialogue is written and all choices work muted.
 
 For a combat-free story, start **Peaceful walk** and open **Story**. Select **Two knocks** and enable **Show scenes after each bell** for automatic scenes. The Chronicle keeps ten memories on each save. Leave an unfinished memory to restart it later. Complete its last page to save your answer. Replays keep that answer and give no extra rewards.
 
@@ -37,14 +47,14 @@ For a combat-free story, start **Peaceful walk** and open **Story**. Select **Tw
 
 ## Pawprints in Rain
 
-Choose **Fox trail · 3D** to resume Peaceful walk with a trail already picked. Follow the little paw prints. If you stop, the fox turns and waits. Listen for two scratches, then walk up to the glint and press **E** or **Use**. Open **Fox** with **Z** and choose **Find a trail** for the next one.
+Choose **Fox trail** to resume Peaceful walk with a trail already picked. Follow the little paw prints. If you stop, the fox turns and waits. Listen for two scratches, then walk up to the glint and press **E** or **Use**. Open **Fox** with **Z** and choose **Find a trail** for the next one.
 
 - Four keepsakes are in the valley and two are in Reed Moon. Travel with **G**. Select a collected keepsake in **Fox & home** to hear it again. Each path saves its collection separately.
 - Choose **Stay**, then press **O** or select **Whistle** to call the fox back. Try **Toss cone** on open ground. Watch the ears and tail as the fox picks it up and carries it back. The return count persists.
 - Try **Pet** or **Feed berry** while standing still. The traveller kneels and reaches for the fox. Move to interrupt. Reduce motion keeps the camera at its usual distance.
 - Approach deer slowly with **C**. Running scatters nearby birds. Watch for moths after dusk and listen for wet paw steps, wings and the fox breathing between showers.
 
-**Try combat** in 3D parry practice. Let the first two cuts pass, watch the return, then deflect the falling blade on cyan. Sidestep the red shoulder tackle or clear it at the top of your jump. The next low sweep gives you a chance to jump and counter. The practice spirit cannot kill you.
+**Try combat** in Parry practice. Let the first two cuts pass, watch the return, then deflect the falling blade on cyan. Sidestep the red shoulder tackle or clear it at the top of your jump. The next low sweep gives you a chance to jump and counter. The practice spirit cannot kill you.
 
 | In combat | Keyboard | Touch |
 | --- | --- | --- |
@@ -64,13 +74,13 @@ Each combat jump costs 14 stamina. Choose one air move per jump and allow for it
 
 Choose **Code → Download ZIP** on the main branch. Extract the ZIP and open **index.html**. All graphics, scripts and ambience are included.
 
-- **Warden duel · 3D** starts a rainy, full-health rematch with a temporary character. Retry or return to the title without changing either campaign save.
-- **3D parry practice** starts a harmless sparring session. Tap K on cyan, then J to counter. A double cut can come back after the first deflection. Counter immediately to interrupt the reply or wait and deflect the second beat. Space alone retreats, while a movement key plus Space dodges in that direction.
-- **Reed Moon · 3D** starts facing a small stand of bamboo. Press J or tap Slash at the gate. More stems grow around the western grove. Cuts persist for that visit. Leave and return to reset them. Peaceful walk leaves them undisturbed.
+- **Warden duel** starts a rainy, full-health rematch with a temporary character. Retry or return to the title without changing either campaign save.
+- **Parry practice** starts a harmless sparring session. Tap K on cyan, then J to counter. A double cut can come back after the first deflection. Counter immediately to interrupt the reply or wait and deflect the second beat. Space alone retreats, while a movement key plus Space dodges in that direction.
+- **Reed Moon** starts facing a small stand of bamboo. Press J or tap Slash at the gate. More stems grow around the western grove. Cuts persist for that visit. Leave and return to reset them. Peaceful walk leaves them undisturbed.
 
 The sword path now drives the short edge trail, grip, elbow reach and shoulder rotation. Both fighters align to a common contact point on a deflection. The software renderer draws directly to the pixel canvas. WebGL culls groups of scenery outside the camera and can reuse water reflections between stationary frames.
 
-Choose **Reed Moon · 3D** to visit the lakeside district in your Journey slot. From Journey or Peaceful walk, press **G** or use **Valley → Visit Reed Moon** outside combat. Return with G or interact at the entrance. Your current weapon, stance, charms, tea and campaign progress travel with you. Continue returns to the district entrance if you last saved there. The original valley checkpoint stays available.
+Choose **Reed Moon** to visit the lakeside district in your Journey slot. From Journey or Peaceful walk, press **G** or use **Valley → Visit Reed Moon** outside combat. Return with G or interact at the entrance. Your current weapon, stance, charms, tea and campaign progress travel with you. Continue returns to the district entrance if you last saved there. The original valley checkpoint stays available.
 
 - Swim to the island, walk west to the bamboo grove and climb the wooden stairs in the eastern village. Run and jump between roof ridges to reach the northeast bell. Use **E** to ring each bell. The three bells together add four stamina per second in both areas of the current slot.
 - The **Warden of the Reeds** offers an optional duel on the north bank in Journey. Watch for a second cut below half health. The original five guardian victories remain separate. Peaceful walk has no Warden duel.
@@ -80,10 +90,10 @@ Choose **Reed Moon · 3D** to visit the lakeside district in your Journey slot. 
 
 ## Other ways to play
 
-- **Sound garden** unlocks all audio layers for a listening session. Press **V** or tap **Valley**. Try Red bridge, Night and Drizzle, then set the seven sliders by ear. You can also choose Maple pond, Bamboo pool or Bell court. This mode never writes campaign progress.
+- **Sound Garden** unlocks all audio layers for a listening session. Press **V** or tap **Mix**. Try Red bridge, Night and Drizzle, then set the seven sliders by ear. You can also choose Maple pond, Bamboo pool or Bell court. This mode never writes campaign progress.
 - **Peaceful walk** starts with the white fox. Follow the compass to a keeper, press **E** for a clue and solve the local puzzle. Hold **B** or the touch Echo button to reveal the source of a sound. Use the visual clues if you play muted. Then return to the marked bell. Each sound has its own seal. You can explore in any order.
 - **Journey** takes you to a bell for a duel. After you win, the sound and its combat benefit stay with you. You can rematch a guardian. A keeper also offers an optional echo duel on a second interaction.
-- **3D parry practice** puts you in a harmless fight. Tap **K** when the arc turns cyan, then **J** when the blades spark. Press **E** to leave.
+- **Parry practice** puts you in a harmless fight. Tap **K** when the arc turns cyan, then **J** when the blades spark. Press **E** to leave.
 
 ## The five lost sounds
 
@@ -121,7 +131,7 @@ Try Echo in the western lowlands during rain or on the snowy eastern heights. Li
 
 **Valley → Fox & home** lets you name the fox. Pet it, feed it berries found with letters, play at a lit campfire or sleep until dawn at home. Six bonds reveal three memories. At a lit Reed House, choose a table position, blade display, lantern colour, flowers, fox bed and letter display. These are preset placements.
 
-**Sound Garden → Valley → Focus, camera & saved mixes** includes three mix slots, framing options, 25- and 50-minute sessions, a five-minute break, sleep timers and wallpaper mode. A completed focus or study session unlocks the Jade robe. Press H or Show controls to restore the UI. Keep the tab active for playback. Timers use wall time and check for completion when frames resume.
+**Sound Garden → Mix → Focus, camera & saved mixes** includes three mix slots, framing options, 25- and 50-minute sessions, a five-minute break, sleep timers and wallpaper mode. A completed focus or study session unlocks the Jade robe. Press H or tap the scene to restore the UI. Keep the tab active for playback. Timers use wall time and check for completion when frames resume.
 
 ## Controls
 
@@ -194,7 +204,7 @@ Journey and Peaceful walk have **separate local saves**. Continue opens the last
 
 After five Journey victories, open Blade for **Boss Rush** or **No-hit rush**. One wound ends a no-hit attempt. Trials do not replace your checkpoint. **New Game+** asks for confirmation before replacing Journey and keeps letters, charms and weapon progress. It raises enemy health, resets the bells, outfits and ending, and leaves Peaceful walk intact. A pre-cycle backup is stored under `veil.bells.previousJourney` when local storage is available.
 
-## Prototype scope
+## Release scope
 
 Nine regions share a single continuous valley. The underground shrine is an outdoor cave landmark. The nine optional echoes reuse the five guardian rigs with different attack pools. Sneaking grants an opening in a duel. Cloth and wind use procedural animation. Real-device performance, audio balance and player pacing still need [playtesting](PLAYTEST.md).
 
@@ -213,11 +223,11 @@ node build.cjs
 
 The build bundles source, CSS and all three ambient tracks into **Veil-of-Rain.html**. Supply an unused output path to create a second copy. For optional local hosting run `python -m http.server 8000` in this directory and open [localhost](http://localhost:8000/).
 
-The optional integration check uses Node.js 24 and `@napi-rs/canvas`. After building, run `node tests/browser.cjs Veil-of-Rain.html` with that package installed. Repeat with `--touch` to exercise portrait and landscape touch handlers, including simultaneous guard presses and pointer cancellation. Use `--story` to check the prologue, fifth bell transition, epilogue and save migration. Use `--ink` to exercise Rain Script, input release and the performance report. It executes the bundled scripts using a native canvas, a simulated DOM and stubbed Web Audio. It cannot assess sound quality, browser layout or touch latency.
+The optional integration check uses Node.js 24 and `@napi-rs/canvas`. After building, run `node tests/browser.cjs Veil-of-Rain.html` with that package installed. Repeat with `--touch` to exercise portrait and landscape touch handlers, including simultaneous guard presses and pointer cancellation. Use `--story` to check the prologue, fifth bell transition, epilogue and save migration. Use `--garden` and `--garden --touch` for the six wallpapers, sound recovery and preference isolation. Use `--ink` to exercise Rain Script, input release and the performance report. It executes the bundled scripts using a native canvas, a simulated DOM and stubbed Web Audio. It cannot assess sound quality, browser layout or touch latency.
 
 - `src/story.js` defines dialogue, unlocks, replies and bond progression. `src/theatre.js` stages the animated memories in a separate 3D scene.
 - `src/living.js` manages the sky, stories and puzzles. `src/wild.js` manages animal behaviour, dry paths, fox commands and keepsakes. `src/places.js` and `src/weather.js` draw their models and effects.
-- `src/panel.js` controls preferences and trials. `src/vista.js` renders the four perspective meditation scenes.
+- `src/panel.js` controls preferences and trials. `src/vista.js` renders the four perspective meditation scenes. `src/garden.js` draws the koi pond and snow lanterns.
 - `src/valley.js` defines locations, routes, charms and guardian moves.
 - `src/world.js` bakes seeded 3D terrain into colour and depth buffers.
 - `src/game.js` simulates combat, navigation and checkpoints.

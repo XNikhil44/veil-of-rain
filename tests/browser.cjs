@@ -39,6 +39,44 @@ function key(code){listeners.keydown({code,timeStamp:now,preventDefault(){}})}
 function up(code){listeners.keyup({code,timeStamp:now})}
 assert.ok(ready);assert.ok(!game.assist);assert.deepEqual(slots.journey.cleared,[0]);
 const campaignBefore=JSON.stringify(slots);
+if(process.argv.includes('--garden')){
+ nodes.garden.click();play(3);
+ assert.equal(mode,'vista');assert.equal(game.life.vista,4);
+ assert.equal(nodes.vistaName.textContent,'Lotus Drift');
+ assert.equal(nodes.sanctuary.hidden,false);
+ assert.equal(nodes.signalText.textContent,'Soft ambience');
+ key('KeyM');assert.equal(nodes.signalText.textContent,'Play sound');
+ nodes.gardenPlay.click();assert.equal(muted,false);
+ nodes.gardenLevel.value=0;nodes.gardenLevel.oninput();
+ assert.equal(nodes.signalText.textContent,'Play sound');
+ nodes.gardenPlay.click();assert.ok(+nodes.master.value>0);
+ key('KeyH');assert.equal(hud,false);key('Escape');assert.ok(hud&&mode==='vista');
+ for(let i=0;i<6;i++){
+   if(game.life.vista>=4){
+     const a=scene.toBuffer('image/png');
+     scene.onpointerdown({clientX:152,clientY:200});play(4);
+     assert.ok(!scene.toBuffer('image/png').equals(a));
+   }
+   nodes.nextGarden.click();play(2);
+   assert.equal(game.life.vista,(5+i)%6);
+   assert.equal(nodes.weather.selectedIndex,game.life.weather);
+   assert.equal(nodes.vista.selectedIndex,game.life.vista);
+   if(!i)assert.equal(nodes.vistaName.textContent,'Snow Lanterns');
+ }
+ nodes.gardenMix.click();
+ for(const k of ['wind','rain','water']){nodes['mix'+k].value=0;nodes['mix'+k].oninput()}
+ nodes.back.click();play(3);
+ assert.equal(nodes.signalText.textContent,'Play sound');
+ nodes.gardenPlay.click();assert.ok(sound.mix.water>0);
+ nodes.exitGarden.click();
+ assert.equal(JSON.stringify(slots),campaignBefore);
+ nodes.begin.click();play();assert.ok(game.follow&&game.ink);
+ assert.equal(sound.mix.rain,1);
+ key('Digit1');key('Escape');nodes.home.click();nodes.begin.click();
+ assert.equal(game.ink,null);
+ console.log('PASS six wallpapers, motion, audio fallback, silent mix recovery, HUD, save isolation, ink opt-out');
+ return;
+}
 if(process.argv.includes('--ink')){
  nodes.scriptDuel.click();play(2);
  assert.ok(game.ink.lesson&&game.practice&&game.follow);
@@ -47,8 +85,8 @@ if(process.argv.includes('--ink')){
  key('Digit1');play();assert.ok(game.ink.lesson);
  key('KeyE');play();assert.equal(mode,'title');
  assert.equal(JSON.stringify(slots),campaignBefore);
- assert.ok(!nodes.inkMode.checked);
- nodes.begin.click();key('Digit1');play();assert.ok(game.follow&&game.ink);
+ assert.ok(nodes.inkMode.checked);
+ nodes.begin.click();play();assert.ok(game.follow&&game.ink);
  key('ShiftLeft');key('ShiftRight');up('ShiftLeft');assert.ok(movement().run);up('ShiftRight');
  assert.ok(!movement().run);
  nodes.frameCheck.checked=true;play(42);key('Escape');
@@ -198,7 +236,7 @@ assert.ok(game.arena.reed);game.phase='dead';play();nodes.resume.click();play();
 assert.equal(game.phase,'fight');assert.ok(game.arena.reed);assert.ok(game.district);
 key('Escape');nodes.home.click();nodes.quiet.click();key('KeyG');play();
 assert.ok(game.district&&game.quiet);key('KeyG');play();assert.ok(!game.district);
-key('KeyY');play();assert.ok(game.follow);key('KeyP');nodes.exitlens.click();play();key('KeyY');play();
+key('KeyY');play();assert.ok(!game.follow);key('KeyP');nodes.exitlens.click();play();key('KeyY');play();
 console.log("PASS integrated camera, photo, district, map, retry, weather, both save slots");
 console.log("PASS NG+, both endings and trial isolation");
 console.log("PASS offline scripts with simulated DOM and audio, native canvas, four vistas, training, guard, inventory, settings, peaceful ending, portrait and independent saves");

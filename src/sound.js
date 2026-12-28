@@ -15,59 +15,131 @@ const sound=(()=>{
   const layers=['brook','grove'].map(id=>({media:document.getElementById(id),level:0}));
   // Local file media may be opaque to Web Audio. Let the browser play it
   // directly when opening the unpacked sources via file://.
-  const direct=location.protocol==='file:'&&!track.src.startsWith('data:');
+  let direct=location.protocol==='file:'&&!track.src.startsWith('data:');
+  let probe,samples,blocked=false,loading=0,fallbacks=0,playing=false,epoch=0;
+  const media=[track,...layers.map(l=>l.media)];
+  // A single audio clock drives all three beds. Decoding the portable
+  // edition directly also avoids media element autoplay and CORS silence.
+  async function loop(m,destination,i){
+    loading++;
+    let source=ac.createBufferSource(),bus=destination;
+    try{
+      if(!ac.decodeAudioData)throw Error('No decoder');
+      let bytes;
+      if(m.src.startsWith('data:')){
+        const binary=atob(m.src.slice(m.src.indexOf(',')+1));
+        const data=new Uint8Array(binary.length);
+        for(let j=0;j<data.length;j++)data[j]=binary.charCodeAt(j);
+        bytes=data.buffer;
+      }else{
+        const reply=await fetch(m.src,{signal:typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(9000):undefined});
+        if(!reply.ok)throw Error('Audio unavailable');
+        bytes=await reply.arrayBuffer();
+      }
+      const buffer=await ac.decodeAudioData(bytes);
+      if(!buffer||!buffer.length)throw Error('Empty track');
+      source.buffer=buffer;
+    }catch{
+      // A failed layer gets a quiet, band-limited wash. It still uses
+      // that layer's mixer, panner and master controls.
+      fallbacks++;
+      const colour=ac.createBiquadFilter(),level=ac.createGain();
+      colour.type='bandpass';colour.frequency.value=[3200,980,380][i];
+      colour.Q.value=.63;level.gain.value=[.068,.112,.124][i];
+      colour.connect(level).connect(destination);bus=colour;source.buffer=noise;
+    }finally{loading--}
+    source.loop=true;source.connect(bus);source.start(ac.currentTime,i*.51);
+  }
+  function signal(){
+    let rms=0;
+    if(probe){
+      probe.getFloatTimeDomainData(samples);
+      for(let v of samples)rms+=v*v;
+      rms=Math.sqrt(rms/samples.length);
+    }
+    const state=mute||!master||!rain?'Muted':blocked||!playing||ac&&ac.state&&ac.state!=='running'?'Enable sound':
+      loading?'Loading sound':fallbacks?'Soft ambience':direct?'Audio on':rms>.00001?'Live':'Quiet';
+    return {rms,state};
+  }
   function mixLevels(){
-    if(!ac)return;
-    const now=ac.currentTime;
+    if(!ac&&!direct)return;
+    const now=ac?.currentTime;
     if(direct){track.muted=mute;track.volume=master*rain*wet*mix.rain}
     for(let layer of layers)if(direct){
       layer.media.muted=mute;layer.media.volume=master*rain*layer.level;
     }
+    if(!ac)return;
     out.gain.setTargetAtTime(mute?0:master,now,.035);
     bed.gain.setTargetAtTime(rain,now,.04);
     fx.gain.setTargetAtTime(effects,now,.04);
   }
+  function stereo(){
+    // Keep mono playback on older Web Audio implementations.
+    return ac.createStereoPanner?ac.createStereoPanner():ac.createGain();
+  }
   function start(){
-    if(typeof AudioContext==="undefined")return;
-    if(!ac){
-      ac=new AudioContext({latencyHint:'interactive'});
+    const token=++epoch;
+    playing=true;blocked=false;
+    const Context=globalThis.AudioContext||globalThis.webkitAudioContext;
+    if(!ac&&Context){
+      try{ac=new Context({latencyHint:'interactive'})}catch{direct=true}
+    }
+    if(!ac)direct=true;
+    if(ac&&!out){
       out=ac.createGain();fx=ac.createGain();bed=ac.createGain();
       const limiter=ac.createDynamicsCompressor();
       limiter.threshold.value=-14;limiter.ratio.value=4;
-      out.connect(limiter).connect(ac.destination);
+      out.connect(limiter);
+      if(ac.createAnalyser){
+        probe=ac.createAnalyser();probe.fftSize=1024;samples=new Float32Array(probe.fftSize);
+        limiter.connect(probe).connect(ac.destination);
+      }else limiter.connect(ac.destination);
       fx.connect(out);bed.connect(out);
       filter=ac.createBiquadFilter();filter.frequency.value=14000;
       weatherGain=ac.createGain();weatherGain.gain.value=0;
-      if(!direct)ac.createMediaElementSource(track).connect(filter).connect(weatherGain).connect(bed);
+      filter.connect(weatherGain).connect(bed);
       sceneGain=ac.createGain();sceneGain.connect(bed);output=fx;
       noise=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate);
       const ch=noise.getChannelData(0);
       for(let i=0;i<ch.length;i++)ch[i]=Math.random()*2-1;
       for(let layer of layers)if(!direct){
         layer.gain=ac.createGain();layer.gain.gain.value=0;
-        layer.pan=ac.createStereoPanner();
-        ac.createMediaElementSource(layer.media).connect(layer.gain).connect(layer.pan).connect(bed);
+        layer.pan=stereo();
+        layer.gain.connect(layer.pan).connect(bed);
       }
-      mixLevels();
+      if(!direct){
+        const buses=[filter,...layers.map(l=>l.gain)];
+        media.forEach((m,i)=>loop(m,buses[i],i));
+      }
     }
-    ac.resume().catch(()=>{});
-    for(let m of [track,...layers.map(l=>l.media)])m.play().catch(()=>{});
+    mixLevels();
+    const failed=()=>{if(token===epoch)blocked=true};
+    if(ac)ac.resume().catch(failed);
+    if(direct)for(const m of media)m.play().catch(failed);
   }
   function air(x,z,listening=false,g=null){
-    if(!ac)return;
+    if(!ac){
+      if(playing&&direct){
+        wet=g?skyAt(g).rain:.6;
+        layers[0].level=listening?.76*mix.water:0;
+        layers[1].level=listening?.64*mix.wind:0;
+        mixLevels();
+      }
+      return;
+    }
     const yaw=g&&typeof thirdPerson!=='undefined'&&thirdPerson.active(g)?thirdPerson.lens.yaw:0;
     const env=g?skyAt(g):{rain:.54,wind:1,night:true},r=g?.life;
     const t=ac.currentTime,free=!g||r.ambient;
     if(g?.district){
       const near=clamp((19-hypot(x/1.23,z+6))/10);
-      wet=env.rain*mix.rain;
-      if(direct)track.volume=master*rain*wet;
-      else weatherGain.gain.setTargetAtTime(wet,t,.4);
+      wet=env.rain;
+      if(direct)track.volume=master*rain*wet*mix.rain;
+      else weatherGain.gain.setTargetAtTime(wet*mix.rain,t,.4);
       bed.gain.setTargetAtTime(rain,t,.18);
       const amounts=[near*.7*mix.water,(env.snow?.24:.53)*mix.wind];
       layers.forEach((layer,i)=>{
         if(direct){layer.level=amounts[i];layer.media.volume=master*rain*layer.level}
-        else{layer.gain.gain.setTargetAtTime(amounts[i],t,.37);layer.pan.pan.setTargetAtTime(i?ear(-16-x,-z,yaw).pan*.65:ear(-x,-6-z,yaw).pan,t,.24)}
+        else{layer.gain.gain.setTargetAtTime(amounts[i],t,.37);layer.pan.pan?.setTargetAtTime(i?ear(-16-x,-z,yaw).pan*.65:ear(-x,-6-z,yaw).pan,t,.24)}
       });
       filter.frequency.setTargetAtTime(g.hero.swim?4300:14000,t,.25);
       if(!mute&&t>(next.reed||0)){
@@ -77,22 +149,23 @@ const sound=(()=>{
       }
       return;
     }
-    const hush=t<silence?.045:1;
-    bed.gain.setTargetAtTime(rain*hush,t,.085);
+    const hush=!free&&t<silence?.045:1;
+    bed.gain.setTargetAtTime(rain*hush*(free?1.48:1),t,.085);
     const has=i=>free||activeVoice(g,i);
     const spring=closest({x,z},springs),camp=closest({x,z},camps);
     const river=min(...bridges.map(b=>abs(z-b))),near=dist({x,z},spring);
     const lake=env.area?.kind==='lake',bamboo=env.area?.kind==='bamboo';
     const water=free||lake?1:clamp(1-min(river,near)/11);
     const sheltered=dist(camp,{x,z})<3||!!g?.interior;
+    const pool=free&&r?.vista===4,frost=free&&r?.vista===5;
     const strength=listening?.95:.66;
     wet=(env.snow?.1:env.rain)*(1-.54*(g?.interior||0))*(.93+.049*sin(t*.186)+.021*sin(t*.423));
-    if(g&&r.elapsed%77>67.8&&r.elapsed%77<68.05&&!g.arena)silence=t+.83;
+    if(g&&!free&&r.elapsed%77>67.8&&r.elapsed%77<68.05&&!g.arena)silence=t+.83;
     if(direct)track.volume=master*rain*wet*mix.rain;
     else weatherGain.gain.setTargetAtTime(wet*mix.rain,t,.55);
-    const amounts=[has(2)?strength*water*mix.water:0,has(0)?strength*mix.wind*
+    const amounts=[has(2)?strength*water*mix.water*(frost?.54:1):0,has(0)?strength*mix.wind*(pool?.57:1)*
       clamp((free||bamboo?.83:.3)+.23*env.wind):0];
-    const pans=[lake?ear(-x,-44-z,yaw).pan:near<river?ear(spring.x-x,spring.z-z,yaw).pan:
+    const pans=[pool?.28*sin(t*.22):lake?ear(-x,-44-z,yaw).pan:near<river?ear(spring.x-x,spring.z-z,yaw).pan:
       ear(0,bridges.reduce((a,b)=>abs(z-b)<abs(z-a)?b:a)-z,yaw).pan,.43*sin(t*.19+yaw)];
     layers.forEach((layer,i)=>{
       if(direct){
@@ -100,7 +173,7 @@ const sound=(()=>{
         layer.media.volume=master*rain*layer.level;
       }else{
         layer.gain.gain.setTargetAtTime(amounts[i],t,.4);
-        layer.pan.pan.setTargetAtTime(pans[i],t,.3);
+        layer.pan.pan?.setTargetAtTime(pans[i],t,.3);
       }
     });
     const under=min(...shrines.map(b=>hypot(z-b.z,x-b.x)));
@@ -112,7 +185,7 @@ const sound=(()=>{
       next[id]=t+lo+Math.random()*(hi-lo);fn(Math.random()*1.6-.8);
     }
     output=sceneGain;
-    const fire=free?.64:r.camps.includes(camp.i)?clamp(1-dist(camp,{x,z})/9):0;
+    const fire=free?(pool?.09:frost?.27:.64):r.camps.includes(camp.i)?clamp(1-dist(camp,{x,z})/9):0;
     if(fire&&has(1)&&mix.fire)chance('fire',.064,.28,p=>{
       const pan=free?-.38:ear(camp.x-x,camp.z-z,yaw).pan;
       voice(420,83,.062*mix.fire*fire,.46,pan,0,true);
@@ -163,8 +236,8 @@ const sound=(()=>{
       src.buffer=noise;src.loop=span>3;tone=ac.createBiquadFilter();tone.type='bandpass';tone.Q.value=.77;
       src.connect(tone);
     }
-    const now=ac.currentTime+delay,env=ac.createGain(),p=ac.createStereoPanner();
-    p.pan.value=clamp(pan,-1,1);
+    const now=ac.currentTime+delay,env=ac.createGain(),p=stereo();
+    if(p.pan)p.pan.value=clamp(pan,-1,1);
     tone.frequency.setValueAtTime(f,now);
     tone.frequency.exponentialRampToValueAtTime(stop,now+span);
     env.gain.setValueAtTime(0,now);
@@ -350,6 +423,6 @@ const sound=(()=>{
       }
     }
   }
-  return {start,cue,air,mix,stop(){track.pause();layers.forEach(l=>l.media.pause());if(ac)ac.suspend()},
+  return {start,cue,air,mix,signal,stop(){track.pause();layers.forEach(l=>l.media.pause());playing=false;epoch++;if(ac)ac.suspend()?.catch(()=>{})},
     levels(a,b,c,d){master=a;rain=b;effects=c;mute=d;mixLevels()}};
 })();

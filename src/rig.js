@@ -90,8 +90,17 @@ function cutPath(p,side,time){
   if(sweep){through[3]=.68;through[1]=-.25}
   const release=min(span*.69,overhead?.153:.114);
   if(time < -release)return mixKey(rest,load,ease((time+span)/max(.001,min(.24,span-release))));
-  if(time<0)return mixKey(load,through,(1+time/release)**2);
-  if(time<.101)return mixKey(through,end,1-(1-time/.101)**2);
+  // The two Hermite segments share the velocity at blade contact.
+  // A reversing axis rests at its extremum instead of overshooting it.
+  if(time<.101){
+    const before=time<0,u=before?1+time/release:time/.101;
+    const weight=u*u*(3-2*u),tangent=before?release*u*u*(u-1):.101*u*(1-u)*(1-u);
+    return through.map((v,i)=>{
+      const a=(v-load[i])/release,b=(end[i]-v)/.101;
+      const speed=a*b>0?2*a*b/(a+b):0;
+      return (before?load[i]+(v-load[i])*weight:v+(end[i]-v)*weight)+tangent*speed;
+    });
+  }
   return mixKey(end,rest,ease((time-.108)/.102));
 }
 function actor(p,t,seated=false,contact=null,pose={}){
@@ -124,6 +133,9 @@ function actor(p,t,seated=false,contact=null,pose={}){
   const trail=(point,amount)=>spring?add3(point,mul3([spring.x,spring.y,spring.z],amount)):point;
   const across=clamp(((p.vx||0)*cos(a)-(p.vz||0)*sin(a))/5,-1,1);
   const ahead=clamp(((p.vx||0)*sin(a)+(p.vz||0)*cos(a))/4,-1,1);
+  const balance=!pose.cinema&&!down&&!p.swim&&!path&&!p.clash&&p.balance;
+  const sideLoad=balance?(balance.x*cos(a)-balance.z*sin(a))*(1-air):0;
+  const forwardLoad=balance?(balance.x*sin(a)+balance.z*cos(a))*(1-air):0;
   const swim=!!pose.swim;
   const breathing=.009*sin(t*3.15+(enemy?.83:0));
   const flinch=p.hurt?sin(PI*clamp(p.hurt/(enemy?.105:.26))):0;
@@ -133,7 +145,7 @@ function actor(p,t,seated=false,contact=null,pose={}){
   const pivot=.064*weight*side;
   const drive=pose.drive??(dodge[0]*cos(slip)+(active?.18*(1-swing):-.07*charge+.25*ease((charge-.7)/.3))-.18*flinch);
   const sit=seated?(pose.cinema?1:p.resting??1):0,run=pose.cinema?0:p.lean??(p.running&&p.moving?1:0);
-  const bend=pose.bend??(leanIn+(down?.35*(seated?sit:1):p.stun?.18:dodge[2]*.64+run*.19+brace*.073+(flight?.[2]??air*.16)+landed*.26+dive*.46+(swim?.63:0)));
+  const bend=pose.bend??(leanIn+forwardLoad+(down?.35*(seated?sit:1):p.stun?.18:dodge[2]*.64+run*.19+brace*.073+(flight?.[2]??air*.16)+landed*.26+dive*.46+(swim?.63:0)));
   const recovery=path?ease(swing)*sin(swing*PI):0;
   const turnLag=path||p.clash||ready?-.14*side*recovery:p.twist||0;
   const yaw=pose.yaw??((path?.[5]||0)+turnLag-.155*stride+.046*across-.22*brace+drag*.26*sin(slip)+.21*flinch);
@@ -145,7 +157,7 @@ function actor(p,t,seated=false,contact=null,pose={}){
   const torso=(u,v,w)=>{
     let y=v-.81;
     let f=w*cos(yaw)-u*sin(yaw);
-    return at(u*cos(yaw)-pivot*clamp(y/.1)/sc+w*sin(yaw)+y*(across*.085+.35*drag*sin(slip)),.81-drop+y*cos(bend)-f*sin(bend),
+    return at(u*cos(yaw)-pivot*clamp(y/.1)/sc+w*sin(yaw)+y*(sideLoad+across*.085+.35*drag*sin(slip)),.81-drop+y*cos(bend)-f*sin(bend),
       f*cos(bend)+y*sin(bend)+drive*y);
   };
   const robe=p.hurt?0xe88961:enemy?p.color:p.robe||0x284263;
@@ -172,9 +184,11 @@ function actor(p,t,seated=false,contact=null,pose={}){
       const ground=pose.groundAt||((x,z)=>height(z)+.085);
       const adjust=(x,z)=>pose.cinema||swim||air?0:clamp(ground(x,z)-floorY,-.18,.18);
       foot[1]+=adjust(foot[0],foot[2]);
+      // Roll from toe to heel only during the raised part of a stride.
+      const roll=clamp(raise*5)*gait[0]*.52*(1-air)*(1-(planted?.weight||0));
       const sole=(y,w)=>{
         const pt=add3(foot,mul3(dir(0,y,w),sc));
-        pt[1]+=adjust(pt[0],pt[2])-adjust(foot[0],foot[2])-w*fold*.47-w*heel*4.7;
+        pt[1]+=adjust(pt[0],pt[2])-adjust(foot[0],foot[2])+w*(roll-fold*.47-heel*4.7);
         return pt;
       };
       const knee=joint(hip,foot,dir((.24+sit*1.22)*j,0,1),.446*sc);
@@ -226,11 +240,25 @@ function actor(p,t,seated=false,contact=null,pose={}){
         for(let i=0;i<=12;i++){
           const u=i/12,b=trail(torso(.13*j+u*(.19*j+.25+.16*sin(t*5-u*5)+.23*(p.windCloth||0)*sin(t*2-u*3)),1.39-u*(.54-.29*gaitWeight)+u*.11*sin(t*6-u*7),-.13-u*(1.03+.19*j+drag*.55)),u*u*1.39);
           const tip=add3(b,[0,-.1+u*.048,.03*j]);
-          if(i)quad(top,b,tip,bottom,j===1?sash:0xb6222b);
+          if(i){
+            const twist=.17+.15*cos(t*4-u*6+j);
+            const hem=lerp3(b,tip,twist),prior=lerp3(top,bottom,twist);
+            quad(top,b,hem,prior,j===1?0xff8754:0xea4a39);
+            quad(prior,hem,tip,bottom,j===1?sash:0xb6222b);
+          }
           top=b;bottom=tip;
         }
       }
       dress('kasa',torso,robe);
+      if(!pose.cinema&&p.wet>.24&&!p.swim&&p.windCloth)for(let j=0;j<4;j++){
+        const u=(t*1.64+j*.73)%1,theta=j*2.4+floor(t*1.64+j*.73);
+        const drop=torso(.46*sin(theta),1.61,.46*cos(theta));
+        drop[1]-=u*u*1.37;
+        drop[0]+=u*(.17*p.windCloth-.069*(p.vx||0));
+        drop[2]-=u*.069*(p.vz||0);
+        const r=.014*(1-u*u);
+        segment(drop,add3(drop,[0,.019+u*.072,0]),r,r*.31,0xc4e4f2,3);
+      }
     }else{
       if(p.kind==='reed'||p.kind==='practice')dress('kasa',torso,trim);
       else dress('kabuto',torso,robe);
@@ -335,14 +363,17 @@ function actor(p,t,seated=false,contact=null,pose={}){
   if(path&&p.airMove!=='tackle'&&!bind&&clock>-.047&&clock<.155&&sheathed<.1){
     const tint=enemy?0xff9956:p.focus?0xffd387:spin?0xe2abff:0xa3e8ff;
     let edge=add3(steel(1.525),mul3(up,.08*sc)),inside=steel(1.41);
+    let filament=lerp3(edge,inside,.28);
     const tail=min(.083,clock+(enemy?p.duration||.48:p.windTime||.061));
     for(let i=1;i<=10;i++){
       const u=i/10,v=cutPath(p,side,clock-tail*u);
       const d=axis(v[0],v[1]),hand=torso(v[2],v[3],v[4]);
       const point=add3(hand,mul3(d,1.525*sc*long));point[1]+=.08*sc;
       const inset=add3(point,mul3(d,-.166*sc*(1-u)));
-      quad(edge,point,inset,inside,i<3?0xfffdeb:shade(tint,1-.53*u));
-      edge=point;inside=inset;
+      const hair=lerp3(point,inset,.28);
+      quad(edge,point,hair,filament,i<5?0xfffdeb:tint);
+      quad(filament,hair,inset,inside,shade(tint,1-.58*u));
+      edge=point;inside=inset;filament=hair;
     }
   }
 }

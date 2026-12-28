@@ -43,8 +43,11 @@ function clampWorld(p,arena){
 // faster than a sprint accelerates. Distances drive the feet and footfalls.
 function locomotion(p,x,z,speed,dt,grounded=true){
   const n=max(1,hypot(x,z)),tx=x/n*speed,tz=z/n*speed;
-  const braking=(!x&&!z)||tx*p.vx+tz*p.vz<0;
-  const rate=p.onIce&&grounded?(braking?9:11):!grounded?5.6:p.swim?7:braking?35:21;
+  // Blend the braking rate with the change in direction. A tiny stick
+  // correction across 90 degrees should not flip the response in one tick.
+  const dot=tx*p.vx+tz*p.vz;
+  const braking=(!x&&!z)?1:clamp(-dot/max(.01,hypot(tx,tz)*hypot(p.vx,p.vz))*1.65+.24);
+  const rate=p.onIce&&grounded?(braking?9:11):!grounded?5.6:p.swim?7:21+14*braking;
   const k=1-Math.exp(-rate*dt);
   p.vx+=(tx-p.vx)*k;p.vz+=(tz-p.vz)*k;
   if(!x&&abs(p.vx)<.015)p.vx=0;
@@ -61,6 +64,13 @@ function turnTo(a,b,rate){
 // at a different refresh rate must never advance either spring or foot.
 function followThrough(p,dt,x,z){
   const vx=clamp((p.x-x)/dt,-12,12),vz=clamp((p.z-z)/dt,-12,12);
+  // Project acceleration onto the rig later, after lock-on and turning.
+  // Compare two filtered speeds so a collision cannot snap the shoulders.
+  const load=p.balance??={x:0,z:0,vx:0,vz:0};
+  const lag=1-Math.exp(-10*dt),response=1-Math.exp(-29*dt);
+  load.vx+=(vx-load.vx)*lag;load.vz+=(vz-load.vz)*lag;
+  load.x+=(clamp((vx-load.vx)*.023,-.1,.1)-load.x)*response;
+  load.z+=(clamp((vz-load.vz)*.023,-.1,.1)-load.z)*response;
   const previous=p.lastHeading??p.angle;
   const turn=atan2(sin(p.angle-previous),cos(p.angle-previous));
   p.lastHeading=p.angle;
@@ -157,7 +167,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     for(let k of ['guard','guardWait','dash','swing','wind','cool','chain','riposte','stun','clash','hurt','heal','inv','rest'])h[k]=0;
     for(let k of Object.keys(queue))delete queue[k];
     Object.assign(h,{vx:0,vz:0,gait:0,lean:0,autoWait:0,blocking:false,posture:0,pressure:0,broken:0,evade:0,
-      lift:0,jumpV:0,ground:true,lastHeading:null,twist:0,feet:null,cloth:null,airUsed:false,airMove:null,landWeight:0,jumpBuffer:0,art:null,focus:false,moonCd:0,thrustCd:0,delay:0,moving:false});
+      lift:0,jumpV:0,ground:true,lastHeading:null,twist:0,feet:null,cloth:null,balance:null,airUsed:false,airMove:null,landWeight:0,jumpBuffer:0,art:null,focus:false,moonCd:0,thrustCd:0,delay:0,moving:false});
     life.zones=[];Object.assign(h,{kick:0,bind:0,brace:0,repeats:0,lock:0,precision:0,sideStep:0});state.finisher=null;h.energy=100;state.contact=null;state.freeze=0;
   }
   let road=null;
@@ -497,11 +507,11 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     }else if(e.turn&&!state.practice&&e.wait>.24&&d<2.38){
       // Step off the line during recovery, keeping the committed wind-up readable.
       move(e,e.angle+(e.turn%2?1:-1)*1.84,dt*1.42);
-      e.walk+=dt*5.8;e.moving=true;
+      e.moving=true;
     }else if(d>1.78){
-      move(e,e.angle,(enraged?4:3.15)*dt);if(floor(e.walk/PI)!==floor((e.walk+dt*10)/PI))emit('bamboo',e.x,e.z);e.walk+=dt*10;e.moving=true;
+      move(e,e.angle,(enraged?4:3.15)*dt);e.moving=true;
     }else if(e.wait>.28&&e.kind==='fox'){
-      move(e,e.angle+PI/2,dt*2.3);e.walk+=dt*9;e.moving=true;
+      move(e,e.angle+PI/2,dt*2.3);e.moving=true;
     }
   }
   function beginFinish(e,broken){
@@ -646,7 +656,10 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     }
   }
   function consume(input){
-    if(h.lock||h.stun||h.broken||h.clash||h.dash||h.guard||h.heal||state.freeze)return;
+    if(h.lock||h.stun||h.broken||h.clash||h.dash||h.heal||state.freeze)return;
+    // A valid sidestep may replace a raised guard. Preserve the guard
+    // cooldown and only lower the blade after checking the cost below.
+    if(h.guard&&!queue.dodge)return;
     if(queue.jump&&h.ground){
       delete queue.jump;action('jump',jumpAim);return;
     }
@@ -655,7 +668,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     const air=h.ground===false&&!!e;
     if(air&&h.airUsed)return;
     if(queue.dodge&&!h.rest&&(!state.arena||h.energy>=toll)){
-      delete queue.dodge;
+      delete queue.dodge;h.guard=0;
       if(air){h.airUsed=true;h.airMove='slip'}
       if(state.arena)cost(toll);
       h.dodgeDir=dodgeAim??(e?facing(h,e)+PI:h.angle);
@@ -664,6 +677,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
       h.dash=.205;h.rest=life.stance===2?.31:.43;h.inv=life.stance===2?.253:.218;h.swing=h.wind=0;h.blocking=false;
       emit('dash',h.x,h.z);return;
     }
+    if(h.guard)return;
     if(!air&&queue.hit&&e?.broken&&!state.practice&&dist(h,e)<3.9){
       delete queue.hit;beginFinish(e,true);return;
     }
@@ -774,7 +788,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     }
     else if(h.moving){
       const dir=atan2(h.vx,h.vz);
-      if(!h.swing&&!h.guard&&!h.wind)h.angle=turnTo(h.angle,e?facing(h,e):dir,dt*(e?30:21));
+      if(!h.swing&&!h.guard&&!h.wind)h.angle=turnTo(h.angle,e?facing(h,e):dir,1-Math.exp(-dt*(e?34:23)));
       const beforeX=h.x,beforeZ=h.z;
       move(h,dir,dt*pace);
       const stepSize=hypot(h.x-beforeX,h.z-beforeZ);
@@ -782,11 +796,18 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
       const prev=floor(h.walk/PI);
       h.walk+=stepSize*(h.swim?1.72:2.34-.42*h.lean);
       if(prev!==floor(h.walk/PI)&&h.ground!==false)emit(House.inside(state)?'wood':state.district?Reed.foot(h,state.reeds.sky):crossing(h.z)?'wood':onLake(h)?'splash':skyAt(state).snow?'snowStep':life.rainwater>.24?'mud':'foot',h.x,h.z);
-    }else if(e&&!h.swing&&!h.wind)h.angle=turnTo(h.angle,facing(h,e),dt*30);
+    }else if(e&&!h.swing&&!h.wind)h.angle=turnTo(h.angle,facing(h,e),1-Math.exp(-dt*34));
     h.guard=max(0,h.guard-dt);
     if(e){
       const oldX=e.x,oldZ=e.z;
       enemy(e,dt);
+      // Separate walking from knockback, aerial moves and body separation.
+      if(e.moving&&!e.lift&&!e.dash&&!e.stun){
+        const travel=hypot(e.x-oldX,e.z-oldZ),before=floor(e.walk/PI);
+        e.moving=travel>.00001;
+        e.walk+=travel*2.82;
+        if(floor(e.walk/PI)!==before)emit('bamboo',e.x,e.z);
+      }
       const smooth=1-Math.exp(-dt*21);
       e.vx=(e.vx||0)*(1-smooth)+(e.x-oldX)/dt*smooth;
       e.vz=(e.vz||0)*(1-smooth)+(e.z-oldZ)/dt*smooth;

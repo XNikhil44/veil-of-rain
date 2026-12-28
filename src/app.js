@@ -59,12 +59,17 @@ sync();
    }
  }
 function fit(){
+  tick.vistaAt=0;
   const portraitScene=mode==='story'&&innerWidth/innerHeight<.87;
   const ratio=innerWidth/innerHeight/(portraitScene?.56:1);
   const duel=mode!=='title'&&!!game.arena;
   scene.height=round(clamp((duel?560:705)/ratio,duel?315:352,664));
   scene.width=round(clamp(scene.height*ratio,320,1000));
-  if(mode==='story'||mode!=='title'&&thirdPerson.active(game)){
+  if(mode==='vista'||mode==='photo'&&photoFrom==='vista'){
+    const art=game.life.vista>=4;
+    scene.height=round(min(innerHeight,art?980:660,(art?1560:980)/ratio));
+    scene.width=round(scene.height*ratio);
+  }else if(mode==='story'||mode!=='title'&&thirdPerson.active(game)){
     const cpu=mode==='run'&&thirdPerson.backend(game)==='Canvas';
     const maxH=cpu?min(306,554/ratio):min(760,1280/ratio);
     const scale=mode==='run'?(cpu?max(.72,pixelBudget):pixelBudget):1;
@@ -76,7 +81,7 @@ function fit(){
   }
 }
 const inkMode=byId('inkMode');
-inkMode.checked=read('inkMode',false)===true;
+inkMode.checked=read('inkMode',true)===true;
 function applyInk(){
   if(inkMode.checked){
     if(!game.ink)RainScript.start(game,!!game.lesson);
@@ -109,8 +114,10 @@ function layout(keepInput=false){
   byId('listen').textContent=game.listening?'Stand':'Listen';
   byId('mute').hidden=game.listening;
   byId('tools').hidden=!['run','vista'].includes(mode)||(!hud&&!touchMode)||wasCinema;
+  byId('sanctuary').hidden=mode!=='vista'||!hud;
   byId('unhide').hidden=mode!=='vista'||hud;
-  if(mode==='vista'&&!hud)byId('tools').hidden=true;
+  if(mode==='vista'){fit();refreshGarden()}
+  if(mode==='vista')byId('tools').hidden=true;
   if(mode==='vista'){byId('bag').hidden=byId('mute').hidden=byId('pause').hidden=true;byId('listen').textContent=preview?'Exit':'Stand'}else byId('pause').hidden=false;
   byId('touch').hidden=!touchMode||mode!=='run'||game.listening||wasCinema;
   byId('health').hidden=game.quiet;
@@ -189,13 +196,14 @@ function eventCue(type,x,z,n){
 function launch(quiet,saved=null,training=false){
   if(!ready)return;
   frameReport=null;stopSession();preview=false;trainingOnly=training;vistaOpen=false;note='';expiry=0;sound.start();wasListening=false;game=journey(quiet,saved,eventCue);game.assist=byId('assist').checked;game.blood=!game.quiet&&byId('blood').checked;particles.length=0;
-  hud=true;mode='run';applySettings();applyInk();
+  hud=true;mode='run';game.follow=true;applySettings();applyInk();
   if(training){game.follow=true;game.hero.x=dojo.x;game.hero.z=dojo.z;game.action('use')}
   else message(quiet?'Find a keeper by following the compass. Use Echo to listen.':'Five guardians stole the valley’s sounds. Find a bell.',4);
   fit();cam.x=game.hero.x;cam.z=game.hero.z-2.2;layout();
 }
 function title(){
-  inkMode.checked=read('inkMode',false)===true;
+  inkMode.checked=read('inkMode',true)===true;
+  if(preview)exitImmersion();
   stopSession();preview=false;trainingOnly=false;vistaOpen=false;mode='title';particles.length=0;game=journey();fit();layout();sound.air(0,3,false,game);
 }
 function toggle(){
@@ -315,10 +323,17 @@ addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   if(!e.repeat&&(e.code==='KeyV'||e.code==='Escape')&&mode==='field'){closeField();return}
   if(!e.repeat&&e.code==='KeyV'&&['run','vista'].includes(mode)){openField();return}
+  if(!e.repeat&&mode==='vista'&&!hud&&e.code==='Escape'){gardenHud(true);return}
   if(!e.repeat&&mode==='vista'&&['KeyR','Escape'].includes(e.code)){leaveView();return}
   if(!e.repeat&&mode==='photo'&&['KeyP','Escape'].includes(e.code)){exitPhoto();return}
   if(!e.repeat&&e.code==='KeyP'&&['run','vista'].includes(mode)){photo();return}
-  if(mode==='vista'&&e.code==='KeyH'&&!e.repeat){hud=!hud;layout();return}
+  if(mode==='vista'&&!e.repeat){
+    if(e.code==='KeyH'){gardenHud(!hud);return}
+    if(e.code==='KeyM'){byId('gardenPlay').click();return}
+    if(e.target?.id!=='gardenLevel'&&['ArrowLeft','ArrowRight'].includes(e.code)){
+      e.preventDefault();changeGarden(e.code==='ArrowLeft'?-1:1);return;
+    }
+  }
   if(mode==='run'&&!e.repeat&&!game.finisher){
     if(e.code==='Digit1'){
       inkMode.checked=!inkMode.checked;inkMode.onchange();
@@ -354,6 +369,14 @@ addEventListener('keyup',e=>{
 });
 scene.oncontextmenu=e=>e.preventDefault();
 scene.onpointerdown=e=>{
+  if(mode==='vista'){
+    if(!hud){gardenHud(true);return}
+    if(game.life.vista>=4&&!byId('still').checked){
+      gardenArt.touch(e.clientX/innerWidth,e.clientY/innerHeight,game.life.elapsed,game.life.zoom);
+      sound.cue('drop',e.clientX/innerWidth*2-1);
+    }
+    return;
+  }
   // Lock-on frees the primary mouse button for a strike on press.
   // Outside combat, a short click and a camera drag still share that button.
   if(mode==='run'&&thirdPerson.active(game)&&
@@ -527,7 +550,15 @@ function tick(now){
   if(mode==='vista'||mode==='field'&&returnTo==='vista'){
     if(mode==='vista')game.life.elapsed+=dt;
     sound.air(game.hero.x,game.hero.z,true,game);
-    if(mode==='vista')vista(ctx,game,byId('still').checked);
+    if(mode==='vista'){
+      if(now>=(tick.meterAt||0)){gardenMeter();tick.meterAt=now+116}
+      // An idle backdrop can sleep between frames. Input and audio keep
+      // their own clocks and reduced motion draws only when invalidated.
+      const still=byId('still').checked;
+      if(!tick.vistaAt||!still&&now>=tick.vistaAt){
+        vista(ctx,game,still);tick.vistaAt=now+31;
+      }
+    }
   }else if(mode==='field')sound.air(game.hero.x,game.hero.z,game.listening,game);
   if(mode==='run'||mode==='title'){
     clock+=dt;

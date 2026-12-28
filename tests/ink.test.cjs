@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const src=['valley','world','living','wild','story','game','reed','../forge/moves','rig','ink'].map(k=>fs.readFileSync(path.resolve(__dirname,'../src/'+k+'.js'),'utf8')).join('\n');
-const {journey,STEP,RainScript,dojo,House}=Function('ImageData',src+';return {journey,STEP,RainScript,dojo,House}')(class {data=new Uint8Array(4)});
+const {journey,STEP,RainScript,dojo,House,cutPath}=Function('ImageData',src+';return {journey,STEP,RainScript,dojo,House,cutPath}')(class {data=new Uint8Array(4)});
 function drill(){
  const g=journey(false,null,(...a)=>RainScript.cue(g,...a),()=>.32);
  Object.assign(g.hero,dojo);g.action('use');RainScript.start(g,true);return g;
@@ -55,4 +55,28 @@ test('first step does not create NaN timers and stairs cannot trigger the bath',
  play(g,3);for(const [k,v] of Object.entries(g.hero))if(typeof v==='number')assert.ok(Number.isFinite(v),k);
  g.loft=true;Object.assign(g.hero,{x:9.001,z:-7.2});
  assert.ok(House.ramp(g.hero.x,g.hero.z));assert.equal(g.nearby(),null);
+});
+test('guard can transition to a paid dodge without resetting its cooldown',()=>{
+ const g=drill(),h=g.hero;
+ g.action('guard');const wait=h.guardWait;
+ g.action('dodge',{x:1});
+ assert.equal(h.guard,0);assert.ok(h.dash);assert.equal(h.energy,74);
+ assert.equal(h.guardWait,wait);
+ const b=drill();b.hero.energy=3;b.action('guard');b.action('dodge',{x:1});
+ assert.ok(b.hero.guard);assert.equal(b.hero.dash,0);assert.equal(b.hero.energy,3);
+});
+test('blade angles and grip share a tangent on both sides of impact',()=>{
+ const dt=1e-6;
+ for(const p of [{windTime:.061},{art:'heavy',windTime:.31},{move:'sweep',kind:'reed',duration:.48},{art:'moon',windTime:.19},{art:'thrust',windTime:.16},{airMove:'leap'}]){
+   const a=cutPath(p,1,-dt),b=cutPath(p,1,0),c=cutPath(p,1,dt);
+   for(let i=0;i<6;i++)assert.ok(Math.abs((b[i]-a[i])/dt-(c[i]-b[i])/dt)<.01);
+ }
+});
+test('turn load eases out at rest and cannot move a planted character',()=>{
+ const g=journey(),h=g.hero;
+ play(g,12,{x:1});assert.ok(h.balance.x>0);
+ play(g,11,{x:-1});assert.ok(h.balance.x<0);
+ play(g,130,{});const x=h.x;
+ assert.ok(Math.abs(h.balance.x)<.0001);
+ play(g,25,{});assert.equal(x,h.x);
 });

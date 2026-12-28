@@ -1,25 +1,30 @@
 // Shared preferences, separate journeys. The sound garden never writes a campaign.
 const choices=['weather','light','season','difficulty','vista','zoom'];
 const soundKeys=Object.keys(sound.mix);
-const prefs=read('garden',{});
+const valleyPrefs=read('garden',{}),gardenPrefs=read('wallpaper',{vista:4,weather:1,light:4});
+const defaults={...sound.mix};
+let prefs=valleyPrefs;
 const gates={wind:0,fire:1,water:2,chimes:3,wild:4};
 let section=0,photoFrom='run';
 function applySettings(){
+  prefs=preview?gardenPrefs:valleyPrefs;
   for(const k of choices){
     const val=prefs[k]??(k==='difficulty'?1:0);
     byId(k).selectedIndex=game.life[k]=val;
   }
   for(const k of soundKeys){
-    sound.mix[k]=clamp(prefs[k]??sound.mix[k]);
+    sound.mix[k]=clamp(prefs[k]??defaults[k]);
     byId('mix'+k).value=round(sound.mix[k]*100);
   }
 }
 function remember(){
   for(const k of choices)prefs[k]=game.life[k];
-  Object.assign(prefs,sound.mix);write('garden',prefs);
+  Object.assign(prefs,sound.mix);write(preview?'wallpaper':'garden',prefs);
 }
 for(const k of choices)byId(k).onchange=()=>{
-  game.life[k]=byId(k).selectedIndex;remember();showBook();
+  game.life[k]=byId(k).selectedIndex;
+  if(preview&&k==='vista')gardenScene();
+  remember();showBook();
 };
 for(const k of soundKeys)byId('mix'+k).oninput=()=>{
   sound.mix[k]=+byId('mix'+k).value/100;remember();
@@ -46,6 +51,7 @@ function showBook(){
     byId('mix'+k).disabled=locked;byId('row'+k).title=locked?(game.district?'Available in the main valley':'Restore '+shrines[gates[k]].name):'';
   }
   byId('rest').hidden=preview||!!game.arena;
+  byId('lifeTab').hidden=byId('styleTab').hidden=preview;
   byId('rest').textContent=game.listening?'Stand':'Meditate';
   byId('view').disabled=!!game.arena||game.district;
   byId('view').textContent=returnTo==='vista'?'View scene':'Open vista';
@@ -81,7 +87,7 @@ function openField(tab=0){
   if(!['run','vista'].includes(mode)||game.finisher)return;
   returnTo=mode;mode='field';section=tab;showBook();layout();byId('field').scrollTop=0;
 }
-function closeField(){mode=returnTo;layout()}
+function closeField(){mode=returnTo;fit();layout()}
 byId('travel').onclick=()=>{closeField();game.travel()};
 byId('reedSky').onclick=()=>{changeSky();showBook()};
 byId('reedHome').onclick=()=>{
@@ -100,16 +106,17 @@ byId('sprint').onclick=()=>{game.life.running=!game.life.running;showBook()};
 byId('rest').onclick=()=>{mode='run';game.action('listen');layout()};
 byId('garden').onclick=()=>{
   if(!ready)return;
-  launch(true);preview=true;game.life.ambient=true;game.action('listen');mode='vista';layout();
+  launch(true);preview=true;applySettings();game.life.ambient=true;
+  game.action('listen');mode='vista';layout();
 };
 byId('view').onclick=()=>{
   if(!game.listening)game.action('listen');
   mode='vista';hud=true;layout();
 };
 function leaveView(){
-  hud=true;
+  exitImmersion();hud=true;fit();
   if(preview){title();return}
-  stopSession();hud=true;mode='run';if(game.listening)game.action('listen');layout();
+  stopSession();hud=true;mode='run';if(game.listening)game.action('listen');fit();layout();
 }
 function photo(){
   if(game.finisher)return;
@@ -119,7 +126,7 @@ function photo(){
   else paint(ctx,game,cam,clock,0,byId('still').checked);
   mode='photo';layout();
 }
-function exitPhoto(){mode=photoFrom;layout()}
+function exitPhoto(){mode=photoFrom;fit();layout()}
 byId('exitlens').onclick=exitPhoto;
 byId('photo').onclick=photo;
 byId('capture').onclick=()=>{
@@ -224,8 +231,8 @@ byId('timer').onclick=()=>{
   sessionEnd=Date.now()+[25,50,30,60,5][sessionKind]*60000;
   byId('view').click();
 };
-byId('wall').onclick=()=>{byId('view').click();hud=false;layout()};
-byId('unhide').onclick=()=>{hud=true;layout()};
+byId('wall').onclick=()=>{byId('view').click();gardenHud(false)};
+byId('unhide').onclick=()=>gardenHud(true);
 byId('stash').onclick=()=>{
   remember();const ok=write('preset'+byId('preset').selectedIndex,prefs);
   byId('focusInfo').textContent=ok?'Weather, camera and sound mix saved.':'Storage unavailable.';
@@ -236,3 +243,81 @@ byId('recall').onclick=()=>{
   byId('focusInfo').textContent=saved?'Mix restored.':'Save a mix in this slot first.';
 };
 applySettings();
+
+const gardenNames=['Maple Pond','Red Bridge','Bamboo Pool','Bell Court','Lotus Drift','Snow Lanterns'];
+let immersive=false;
+function exitImmersion(){
+  if(immersive&&document.fullscreenElement)document.exitFullscreen()?.catch(()=>{});
+  immersive=false;
+}
+function gardenHud(show){
+  hud=show;
+  if(!show&&document.documentElement?.requestFullscreen&&!document.fullscreenElement){
+    document.documentElement.requestFullscreen().then(()=>{
+      immersive=true;
+      if(hud||mode!=='vista')exitImmersion();
+    }).catch(()=>{});
+  }
+  if(show)exitImmersion();
+  layout();
+}
+document.addEventListener('fullscreenchange',()=>{
+  if(!document.fullscreenElement&&mode==='vista'&&!hud){immersive=false;hud=true;layout()}
+});
+function gardenScene(){
+  const r=game.life;
+  r.weather=[1,3,1,4,1,5][r.vista];
+  r.light=[3,4,1,4,4,4][r.vista];
+  r.season=[0,0,3,0,3,1][r.vista];
+  for(const k of choices)byId(k).selectedIndex=r[k];
+}
+function changeGarden(direction){
+  const r=game.life;
+  r.vista=(r.vista+direction+gardenNames.length)%gardenNames.length;
+  if(preview){
+    gardenScene();remember();
+  }
+  byId('vista').selectedIndex=r.vista;
+  fit();refreshGarden();
+}
+function refreshGarden(){
+  const i=game.life.vista;
+  labelHud('vistaName',gardenNames[i]);
+  labelHud('vistaIndex','　0'+(i+1)+' / 06');
+  labelHud('exitGarden',preview?'Exit　×':'Return　×');
+  byId('gardenLevel').value=byId('master').value;
+  gardenMeter();
+}
+function gardenMeter(){
+  const {state,rms}=sound.signal();
+  const off=state==='Enable sound'||state==='Muted'||preview&&silentBeds();
+  labelHud('signalText',off?'Play sound':state);
+  byId('gardenPlay').setAttribute('aria-label',off?'Play sound':'Mute sound');
+  byId('signalBars').style.transform='scaleY('+clamp(rms*29,.18,1)+')';
+}
+function silentBeds(){
+  const sky=skyAt(game);
+  return !sound.mix.wind&&!sound.mix.water&&(!sound.mix.rain||!sky.rain&&!sky.snow);
+}
+function enableGarden(){
+  if(+byId('master').value===0)byId('master').value=65;
+  if(+byId('ambient').value===0)byId('ambient').value=75;
+  if(preview&&silentBeds()){
+    sound.mix.water=defaults.water;remember();applySettings();
+  }
+  muted=false;sync();sound.start();refreshGarden();
+}
+byId('gardenLevel').oninput=()=>{
+  byId('master').value=byId('gardenLevel').value;
+  if(+byId('master').value&&(muted||sound.signal().state==='Enable sound'))enableGarden();
+  else{sync();gardenMeter()}
+};
+byId('gardenPlay').onclick=()=>{
+  if(byId('signalText').textContent==='Play sound')enableGarden();
+  else{muted=true;sync();gardenMeter()}
+};
+byId('prevGarden').onclick=()=>changeGarden(-1);
+byId('nextGarden').onclick=()=>changeGarden(1);
+byId('exitGarden').onclick=leaveView;
+byId('gardenMix').onclick=()=>openField();
+byId('immerse').onclick=()=>gardenHud(false);

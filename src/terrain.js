@@ -375,7 +375,19 @@ function actors(g,dynamic){
    tri(A,add3(A,[w,-w,w]),add3(A,[-b.vx*.04,-b.vy*.053,-b.vz*.04]),b.kind==='chip'?0xffdc8b:0x9c1425);
    continue;
   }
-  tri(A,add3(A,[.022,.024,.022]),add3(A,[-b.vx*.035,-(b.vy-14*dt)*.035,-b.vz*.035]),dt<.24?0xfffca9:0xff7d29);
+  if(A[1]<land(A[0],A[2]))continue;
+  const fade=clamp(1-dt/.57),r=.032*fade,tail=.044*fade;
+  const B=add3(A,[-b.vx*tail,-(b.vy-14*dt)*tail,-b.vz*tail]);
+  const hot=dt<.155?0xfff6bc:dt<.31?0xffb554:0xe96627;
+  tri(A,add3(A,[r,r,r]),B,hot);
+  if(dt<.19){
+   tri(A,add3(A,[-r,r,-r]),B,0xffc457);
+   if(b.kind==='parry'||b.kind==='steel'){
+    const s=r*(1.6+.7*cos(b.vx*5+dt*49));
+    tri(add3(A,[0,s*2,0]),add3(A,[s*.36,0,s*.36]),add3(A,[0,-s*2,0]),0xffffee);
+    tri(add3(A,[s,0,-s]),add3(A,[0,s*.38,0]),add3(A,[-s,0,s]),0xffec92);
+   }
+  }
  }
  if(district)for(let [i,b] of bells.entries())if(g.bits&(1<<i)){
   let y=(i===2?4.8:land(b.x,b.z))+3.35;

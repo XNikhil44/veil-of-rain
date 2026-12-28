@@ -236,7 +236,7 @@ function draw(t){
   if(water[round(ry)*W+round(rx)])glow(rx,ry,q*r*.82,'#ff733a',k*.43)
  }
  if(s)glow(...pos(0,1.36,-4.42).slice(0,2),64,'#ff9e24',.39)
- for(let i=0;i<188;i++){
+ for(let i=0;i<188*env.rain;i++){
   let u=(dither(100+i)+t*(.81+dither(i+782)*.73))%1;if(u<0)u++
   let x=floor(W*dither(500+i)),y=floor(horizon+(H-horizon)*dither(300+i))
   const wet=water[y*W+x]
@@ -291,6 +291,7 @@ function draw(t){
  ctx.fillStyle=vg;ctx.fillRect(0,0,W,H)
 }
 return (canvas,g,still)=>{
+ if(g.life.vista>=4){gardenArt.draw(canvas,g,still);return}
  const old=target,prevCamera=cinematicCamera,treeCount=trees.length,oldSeed=seed
  try{
   ctx=canvas;W=ctx.canvas.width;H=ctx.canvas.height

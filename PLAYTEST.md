@@ -87,3 +87,15 @@ Each scene renders 26 warm-up frames then 100 timed frames with two simulation s
 1. Enable the frame display. Compare 30 seconds of the ink lesson with regular practice. Pause after each and record the renderer, resolution, FPS, p95 and frames over 50 ms. Keep model, OS, browser, orientation and thermal state with the results. The game keeps this report in memory only.
 2. Move, touch the stick with a second finger, release that second finger, then turn the screen. Check that the first finger controls movement and releases cleanly. Guard while moving. Interrupt a press by switching apps.
 3. Ask a first-time player to complete the seal without coaching. Note when they notice the wash and the planned move. Compare muted, headphone and reduced motion runs. Record missed deflect cues and whether the blade masks the rain.
+
+## Rain Script v1.0
+
+28 December 2026. All 100 tests passed with Node 24. The bundled integration harness passed the default, touch, story, ink and both Garden runs. It uses a simulated DOM, native Canvas and stubbed audio. The new cases cover blade velocity through contact, guard cancellation with and without stamina, turn recovery, wallpaper changes, rendered frame changes, audio fallback, zero-volume recovery, campaign isolation and saved ink choices.
+
+Cloud Chrome showed the 3D Journey on launch and accepted movement, guard, dodge and slash in the preview. The Garden meter registered non-zero samples on Lotus Drift and Snow Lanterns. Switching scenes, mute, unmute and hiding and restoring the dock worked. The meter is upstream of device volume.
+
+### Still to check on hardware
+
+- Try a cold launch on iOS Safari and Android Chrome. Check a locked screen and a tab switch. If audio needs a new gesture, use Play sound. Listen for pops at the loop boundary and check that the mix stays gentle with headphones.
+- Change scenes in portrait and landscape. Confirm touch ripples line up after zoom and full screen. Check that a tap restores the controls.
+- Use the phone checklist above to measure performance and ask independent players to try the first bell. No physical phone, headphone listening test or external playtest is included in these results.
