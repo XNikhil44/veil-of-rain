@@ -71,7 +71,7 @@ function fit(){
     widthPx=round(heightPx*ratio);
   }else if(mode==='story'||mode!=='title'&&thirdPerson.active(game)){
     const cpu=mode==='run'&&thirdPerson.backend(game)==='Canvas';
-    const maxH=cpu?min(306,554/ratio):min(900,1600/ratio);
+    const maxH=sceneLimit(ratio,cpu);
     const scale=mode==='run'?(cpu?max(.72,pixelBudget):max(.62,pixelBudget)):1;
     heightPx=round(min(maxH,innerHeight)*scale);widthPx=round(heightPx*ratio);
   }

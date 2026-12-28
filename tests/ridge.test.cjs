@@ -116,3 +116,43 @@ test('default compass advances on its own from the opening kite to the archive',
  }
  assert.ok(g.ridge.end);answer(g);assert.equal(g.target(),Ridge.stops[0]);
 });
+test('each direction starts and ends continuously with one latch, landing and grounded recovery',()=>{
+ for(const ring of Ridge.rings){
+   const events=[],g=journey(true,null,(type)=>events.push(type),()=>.15);
+   g.toRidge();g.ridge.bits=3;
+   const h=g.hero,[x,z]=ring.to;
+   Object.assign(h,{x:ring.x,z:ring.z,y:Ridge.ground(ring.x,ring.z),angle:1.1});
+   g.action('use');assert.equal(h.angle,1.1);assert.ok(g.line);
+   let tucked=false;
+   for(let i=0;i<160&&g.line;i++){
+     const {x:X,y:Y,z:Z,angle}=h;
+     const pose=Ridge.heroPose(g);assert.deepEqual(Ridge.heroPose(g),pose);
+     if(pose.feet[1][1]>.28&&pose.feet[-1][0]<-.32)tucked=true;
+     g.step(STEP);
+     assert.ok(Math.hypot(X-h.x,Y-h.y,Z-h.z)<.37);
+     assert.ok(Math.abs(h.angle-angle)<.19);
+   }
+   assert.ok(tucked&&h.ground&&!g.line&&h.landing);
+   assert.equal(h.x,x);assert.equal(h.z,z);assert.equal(h.y,Ridge.ground(x,z));
+   for(const type of ['hook','land'])assert.equal(events.filter(a=>a===type).length,1);
+ }
+});
+test('sentry sequence has one draw, cut, kneel and sheathe even with repeated commands',()=>{
+ const events=[],g=journey(false,null,type=>events.push(type),()=>.15);
+ g.toRidge();const h=g.hero;h.z=-170;
+ const p=Ridge.patrol(g);
+ Object.assign(h,{x:p.x,z:p.z+2.3,angle:0});g.action('stealth');g.action('hit');
+ assert.equal(h.angle,0);
+ let last=Ridge.heroPose(g);
+ for(let i=0;i<122&&g.execution;i++){
+   const {x,z,angle}=h;
+   g.action('hit');g.action('jump');g.step(STEP);
+   assert.ok(Math.abs(h.angle-angle)<.19&&Math.hypot(x-h.x,z-h.z)<.07);
+   if(!g.execution)break;
+   const pose=Ridge.heroPose(g);
+   assert.ok(Math.abs(pose.blade-last.blade)<.16);
+   assert.ok(pose.drop>=0&&pose.drop<.23);last=pose;
+ }
+ assert.deepEqual(events.filter(x=>['draw','slash','knee','sheathe'].includes(x)),['draw','slash','knee','sheathe']);
+ assert.ok(h.ground&&!g.execution&&g.life.sheathe===1);
+});

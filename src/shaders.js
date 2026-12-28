@@ -283,11 +283,11 @@ vec3 woodcut(vec3 colour){
  int stamp=stamps[clamp(4-int(l*8.),0,4)];
  int bit=(stamp>>((cell.y%6)*5+cell.x%5))&1;
  float v=pow(clamp(l,0.,1.),.84);
- v=mix(v,floor(v*9.)/9.,.06)+(bit==1?-.027:.007);
+ v=mix(v,floor(v*9.)/9.,.06)+(bit==1?-.014:.0035);
  vec3 paper=mix(vec3(.102,.153,.208),vec3(.94,.922,.863),v);
  float red=smoothstep(.06,.2,colour.r-colour.g*1.14);
  float cyan=smoothstep(.12,.28,colour.g-colour.r)*smoothstep(.52,.7,colour.b);
- return mix(paper,colour,max(.412+.588*wet,max(red,cyan)));
+ return mix(paper,colour,max(.5294+.4706*wet,max(red,cyan)));
 }
 vec3 curve(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
 vec3 srgb(vec3 x){return mix(12.92*x,1.055*pow(x,vec3(1./2.4))-.055,step(.0031308,x));}
@@ -306,8 +306,13 @@ void main(){
  }
  ao*=.03*(1.-smoothstep(48.,80.,d));
  float r=dot(edge,edge);
- vec2 shift=px*edge*r*.36;
- vec3 c=vec3(texture(imageTex,uv+shift).r,texture(imageTex,uv).g,texture(imageTex,uv-shift).b);
+ // Keep the channels registered at the edges of the frame. Sharpen
+ // mid-contrast detail gently and soften only high contrast stair steps.
+ vec3 c=texture(imageTex,uv).rgb;
+ vec3 mean=.25*(texture(imageTex,uv+vec2(px.x,0.)).rgb+texture(imageTex,uv-vec2(px.x,0.)).rgb
+              +texture(imageTex,uv+vec2(0.,px.y)).rgb+texture(imageTex,uv-vec2(0.,px.y)).rgb);
+ vec3 detail=c-mean;
+ c=max(vec3(0.),c+detail*mix(.19,-.17,smoothstep(.13,.38,length(detail))));
  vec3 mist=texture(mistTex,uv).rgb;
  // Lift the toe of the curve without flattening the lanterns or pale sky.
  vec3 base=pow(c,vec3(2.2))*(1.-ao);

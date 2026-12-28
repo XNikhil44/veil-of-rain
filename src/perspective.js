@@ -1,6 +1,21 @@
+// Same pixel budget in either orientation. Portrait used to inherit the
+// short landscape height, leaving just 141 pixels across a 390px phone.
+function sceneLimit(ratio,cpu){
+ const wide=cpu?704:1600,short=cpu?396:900;
+ return ratio>=1?min(short,wide/ratio):min(wide,short/ratio);
+}
 function camera(g,w,h){
  let p=g.p,r=g.yaw,b=g.pitch,d=g.zoom;
  const film=g.game?.film;
+ if(!g.still&&g.game?.line)r+=.37*sin(PI*g.game.line.u)**2;
+ const move=!g.still&&g.game?.execution;
+ const cut=move?ease(move.t/.39)*(1-ease((move.t-.51)/.49)):0;
+ if(cut){
+   // Use the nearer shoulder. Keep the input axes and user zoom untouched.
+   const rear=PI-move.aim,side=sin(r-rear)>.12?1:-1;
+   r=turnTo(r,rear+side*1.34,cut);
+   b+=(.25-b)*cut;d+=(min(d,3.36)-d)*cut;
+ }
  const close=!film&&!g.duel&&p.affection&&!g.still?ease(p.affection.u/.3)*(1-ease((p.affection.u-.69)/.31)):0;
  if(close){
    r=turnTo(r,PI-p.angle-1.29,close);
@@ -20,6 +35,7 @@ function camera(g,w,h){
  let R=[cw,0,sw],F=[sw*cb,-sb,-cw*cb],U=[sw*sb,cb,-cw*sb];
  let focus=[p.x,max(p.y+.99,.47),p.z];
  if(g.focusY!==undefined)focus[1]=g.focusY;
+ if(cut)focus=lerp3(focus,[move.p.x,p.y+.82,move.p.z],cut*.46);
  if(!g.duel&&p.affection&&!g.still){
    const amount=close;
    const fox=p.affection.fox;
@@ -287,9 +303,11 @@ const thirdPerson=(()=>{
      cache[idx]={canvas,air,render:renderer(canvas,air,terrain(g.district,idx===2))};
    }
    const {canvas,air,render}=cache[idx];
-   if(render.software&&(ctx.canvas.height>306||ctx.canvas.width>554)){
-     const ratio=ctx.canvas.width/ctx.canvas.height;
-     ctx.canvas.height=round(min(306,554/ratio));ctx.canvas.width=round(ctx.canvas.height*ratio);
+   if(render.software){
+     const ratio=ctx.canvas.width/ctx.canvas.height,cap=round(sceneLimit(ratio,true));
+     if(ctx.canvas.height>cap+1){
+       ctx.canvas.height=cap;ctx.canvas.width=round(cap*ratio);
+     }
    }
    if(canvas.width!==ctx.canvas.width||canvas.height!==ctx.canvas.height){
      canvas.width=air.width=ctx.canvas.width;canvas.height=air.height=ctx.canvas.height;
@@ -298,13 +316,13 @@ const thirdPerson=(()=>{
    const floor=(x,z)=>g.district?Reed.land(x,z):height(z)+.076+House.level(g,x,z);
    const p={...hero,y:g.district&&!enemy?hero.y:floor(hero.x,hero.z),
      sensing:r.sense,wet:env.rain,robe:robes[r.outfit],weapon:r.weapon,stance:r.stance,sheathe:r.sheathe,
-     stealth:r.stealth,running:r.run,resting:r.rest,windCloth:still?0:env.wind};
+     stealth:r.crouch||0,running:r.run,resting:r.rest,windCloth:still?0:env.wind};
    let e=enemy?{...enemy,y:floor(enemy.x,enemy.z)}:null;
    const sky=g.district?g.reeds.sky:env.snow?2:env.rain>.16?1:0;
    const k=still?1:1-Math.exp(-dt*8);
-   if(g.line){
-     const u=clamp(g.line.t/1.24);
-     lens.yaw=turnTo(lens.yaw,PI-p.angle,1-Math.exp(-dt*5));
+   if(g.line&&!still){
+     const a=PI-g.line.aim,gap=turnTo(lens.yaw,a,1)-lens.yaw;
+     lens.yaw+=clamp(gap*(1-Math.exp(-dt*6)),-4*dt,4*dt)*ease(g.line.t/.21);
      lens.pitch+=(.28-lens.pitch)*k;
    }
    if(g.interior&&!g.film)lens.yaw=turnTo(lens.yaw,0,1-Math.exp(-dt*6*g.interior));
@@ -338,7 +356,7 @@ const thirdPerson=(()=>{
    }else lock=framing=undefined;
    const contact=g.contact;
    sparks=sparks.filter(v=>g.time-v.t<.57);
-   const view={...lens,zoom:lens.zoom+(g.line?sin(PI*g.line.t/1.24)*1.5:0),day:g.district?(sky===2?.71:1):env.daylight,lock,framing,game:g,p,e,sky,duel:!!enemy,still,focusY:focus,
+   const view={...lens,zoom:lens.zoom+(g.line&&!still?sin(PI*g.line.u)**2*1.13:0),day:g.district?(sky===2?.71:1):env.daylight,lock,framing,game:g,p,e,sky,duel:!!enemy,still,focusY:focus,
      pace:still?0:p.lean,time:g.time,bits:g.reeds.bits,sparks,tracks,waves,
      touch:contact?{...contact,y:contact.y+floor(contact.x,contact.z)}:null};
    if(render.software)render(view,ctx);

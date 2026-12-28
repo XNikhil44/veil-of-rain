@@ -419,14 +419,26 @@ function ridgeActors(g,t){
    for(let side of [-1,1])tri([x,y,z],[x+side*.108,y+flap,z-.05],[x+side*.063,y+flap,z+.095],0xffebba);
  }
  if(game.line){
-   const r=game.line,from=g.hand||[p.x,p.y+1.4,p.z],u=clamp(r.t/.16);
-   const end=lerp3(from,r.pin,u);
-   const point=n=>{
-     const q=lerp3(from,end,n);
-     q[1]-=sin(n*PI)*(.11+1.12*(1-u));return q;
-   };
-   for(let i=0;i<12;i++)bone(point(i/12),point((i+1)/12),.031,.031,0xf9c476,4);
-   cone(...end,.16,.045,.32,0xffdb79);
+   const r=game.line,from=g.hand||[p.x,p.y+1.4,p.z];
+   const cast=ease((r.t-.025)/.135),release=ease((r.u-.63)/.2),length=cast*(1-release);
+   if(length>.002){
+     const end=lerp3(from,r.pin,length),slack=(1-ease(r.u/.12))*.67+.046+.51*release;
+     const point=n=>{
+       const q=lerp3(from,end,n);
+       q[1]-=sin(n*PI)*slack*length;return q;
+     };
+     for(let i=0;i<12;i++)bone(point(i/12),point((i+1)/12),.028,.028,0xf9c476,4);
+     const axis=norm3(sub3(end,from)),side=[cos(r.aim),0,-sin(r.aim)];
+     const claw=(a,b)=>add3(end,add3(mul3(axis,a),mul3(side,b)));
+     for(const j of [-1,1]){
+       const tip=claw(.075,j*.145);
+       bone(claw(-.18,0),tip,.046,.034,0xffde99,5);
+       bone(tip,claw(-.055,j*.17),.036,.004,0xfff4dc,5);
+     }
+     const flash=sin(PI*clamp((r.t-.16)/.14));
+     if(flash>0)for(const j of [-1,1])
+       bone(end,claw(-.42*flash,j*.45*flash),.062,.003,0xfff7cb,4);
+   }
  }
  for(const o of Ridge.rings){
    if(dist(p,o)>32)continue;
@@ -438,12 +450,29 @@ function ridgeActors(g,t){
    }
  }
  if(game.arena)return;
- const k=game.execution,q=k?.p||Ridge.patrol(game);
+ const k=game.execution,age=game.fallen?t-game.fallen.at:Infinity;
+ const fading=age>=0&&age<.48&&dist(game.fallen.p,p)<7;
+ const q=k?.p||(fading?game.fallen.p:Ridge.patrol(game));
  if(q){
-   const u=k?ease((k.t-.32)/.56):0;
-   actor({...q,kind:'ronin',color:0x805372,walk:t*4,moving:!k,sheathe:1,wind:0,swing:0},t,false,null,
-     {floor:land(q.x,q.z),drop:u*.74,bend:.08+u*1.13});
-   if(!k){
+   const clock=k?k.t:fading?1+age:0,hit=ease((clock-.34)/.115),knee=ease((clock-.45)/.22);
+   const fall=ease((clock-.59)/.36),stagger=hit*(1-knee),fade=ease((clock-1)/.48);
+   const y=land(q.x,q.z),saved=target;
+   // Dissolve upwards into the same paper flecks as the ridge wind.
+   if(fade)target={...saved,triangle(a,b,c,color){
+     if((a[1]+b[1]+c[1])/3>y+1.4*fade)collect(a,b,c,color);
+   }};
+   try{
+     actor({...q,kind:'ronin',color:0x805372,walk:t*4,gait:1-ease(clock/.2),sheathe:1,wind:0,swing:0},t,false,null,
+       {floor:y,groundAt:land,drop:.08*stagger+.45*knee+.14*fall,bend:.08-.19*stagger+.45*knee+.54*fall,
+        yaw:-.31*hit+.4*fall,drive:.09*stagger,collapse:knee,
+        feet:knee?{1:[.126+.21*knee,0],'-1':[-.126-.2*knee,0]}:undefined});
+   }finally{target=saved}
+   if(fade)for(let i=0;i<19;i++){
+     const a=i*2.4+fade,x=q.x+(.16+fade*.63)*sin(a),z=q.z+(.16+fade*.63)*cos(a);
+     const h=y+fade*(1.2+i%5*.27),s=.065*sin(PI*fade);
+     tri([x-s,h,z],[x+s,h+s,z+s],[x,h+s*2,z-s],i%3?0xffdb94:0x86eadb);
+   }
+   if(!k&&!fading){
      const y=land(q.x,q.z)+2.43;
      cone(q.x,y,q.z,.145,0,.26,q.behind?0x6bfde0:game.alarm?0xff4325:0xffbc63);
      const ray=a=>[q.x+sin(a)*4,y-2.36,q.z+cos(a)*4];
@@ -647,7 +676,7 @@ function actors(g,dynamic){
  const game=g.game;
  actor(p,t,game.listening,g.touch,{line:game.line,view:g,travel:district,floor:p.y,swim:p.swim,
    groundAt:House.inside(game)?(x,z)=>House.level(game,x,z)+.076:district?(x,z)=>max(g.sky===2?.02:-50,Reed.floorAt(x,z),p.y>3.35?Reed.roof(x,z):-50):undefined,
-   landing:p.landing||0,air:district&&!g.e&&p.ground===false?clamp((p.y-max(Reed.floorAt(p.x,p.z),Reed.roof(p.x,p.z)))/.54):undefined});
+   landing:p.landing||0,air:district&&!g.e&&p.ground===false?clamp((p.y-max(Reed.floorAt(p.x,p.z),Reed.roof(p.x,p.z)))/.54):undefined,...Ridge.heroPose(game)});
  if(g.e){
   let pose={measure:{},floor:g.e.y,groundAt:district?Reed.land:undefined};
   actor(g.e,t,false,g.touch,pose);g.tip=pose.measure.tip;

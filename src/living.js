@@ -135,6 +135,7 @@ function onLake(h){
 }
 function lifeStep(g,dt,emit=()=>{}){
   const r=g.life,h=g.hero,f=r.fox;
+  r.crouch=clamp((r.crouch||0)+dt*(r.stealth?6:-5));
   r.elapsed+=dt;r.pulse+=dt;r.mood=max(0,r.mood-dt);
   r.birds=g.arena?min(4,r.birds+dt):max(0,r.birds-dt);
   const env=skyAt(g);

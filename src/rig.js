@@ -117,7 +117,7 @@ function actor(p,t,seated=false,contact=null,pose={}){
   const cycle=(phase/tau)%1;
   const dodge=p.dash?motion('dodge',1-p.dash/.205):[0,0,0];
   const clock=active?.21-p.swing:-p.wind;
-  const path=!pose.cinema&&(active||p.wind)?cutPath(p,side,clock):null;
+  const path=!pose.cinema&&!pose.execution&&(active||p.wind)?cutPath(p,side,clock):null;
   const slip=enemy?p.side||0:(p.dodgeDir??a)-a;
   const brace=pose.cinema?0:p.brace??(ready?1:0);
   // Lead with the hips, then let the blade settle back into neutral.
@@ -145,13 +145,14 @@ function actor(p,t,seated=false,contact=null,pose={}){
   const pivot=.064*weight*side;
   const drive=pose.drive??(dodge[0]*cos(slip)+(active?.18*(1-swing):-.07*charge+.25*ease((charge-.7)/.3))-.18*flinch);
   const sit=seated?(pose.cinema?1:p.resting??1):0,run=pose.cinema?0:p.lean??(p.running&&p.moving?1:0);
-  const bend=pose.bend??(leanIn+forwardLoad+(down?.35*(seated?sit:1):p.stun?.18:dodge[2]*.64+run*.19+brace*.073+(flight?.[2]??air*.16)+landed*.26+dive*.46+(swim?.63:0)));
+  const crouch=ease(p.stealth||0);
+  const bend=pose.bend??(.14*crouch+leanIn+forwardLoad+(down?.35*(seated?sit:1):p.stun?.18:dodge[2]*.64+run*.19+brace*.073+(flight?.[2]??air*.16)+landed*.26+dive*.46+(swim?.63:0)));
   const recovery=path?ease(swing)*sin(swing*PI):0;
   const turnLag=path||p.clash||ready?-.14*side*recovery:p.twist||0;
   const yaw=pose.yaw??((path?.[5]||0)+turnLag-.155*stride+.046*across-.22*brace+drag*.26*sin(slip)+.21*flinch);
-  const drop=pose.drop??(kneel+(down?.39*(seated?sit:1):dodge[1]+.068*brace+.071*(active?1-ease(swing/.36):charge)+.04*abs(stride)+.171*landed+.06*air+.072*dive+breathing+.038*flinch));
+  const drop=pose.drop??(.155*crouch+kneel+(down?.39*(seated?sit:1):dodge[1]+.068*brace+.071*(active?1-ease(swing/.36):charge)+.04*abs(stride)+.171*landed+.06*air+.072*dive+breathing+.038*flinch));
   const sway=.042*cos(phase)*gaitWeight*(1-air)+pivot;
-  const base=[p.x+sway*cos(a),floorY-(p.stealth?.155:0),p.z-sway*sin(a)];
+  const base=[p.x+sway*cos(a),floorY,p.z-sway*sin(a)];
   const dir=(u,v,w)=>[u*cos(a)+w*sin(a),v,w*cos(a)-u*sin(a)];
   const at=(u,v,w)=>add3(base,mul3(dir(u,v,w),sc));
   const torso=(u,v,w)=>{
@@ -238,7 +239,7 @@ function actor(p,t,seated=false,contact=null,pose={}){
       for(let j of [-1,1]){
         let top,bottom;
         for(let i=0;i<=12;i++){
-          const u=i/12,b=trail(torso(.13*j+u*(.19*j+.25+.16*sin(t*5-u*5)+.23*(p.windCloth||0)*sin(t*2-u*3)),1.39-u*(.54-.29*gaitWeight)+u*.11*sin(t*6-u*7),-.13-u*(1.03+.19*j+drag*.55)),u*u*1.39);
+          const u=i/12,b=trail(torso(.13*j+u*(.19*j+.25+.16*sin(t*5-u*5)+.23*(p.windCloth||0)*sin(t*2-u*3)),1.39-u*(.54-.29*gaitWeight-.49*(pose.trail||0))+u*.11*sin(t*6-u*7),-.13-u*(1.03+.19*j+drag*.55+.47*(pose.trail||0))),u*u*1.39);
           const tip=add3(b,[0,-.1+u*.048,.03*j]);
           if(i){
             const twist=.17+.15*cos(t*4-u*6+j);
@@ -292,10 +293,11 @@ function actor(p,t,seated=false,contact=null,pose={}){
   }
   const sheathed=pose.sheathe??(pose.cinema||enemy||active||bind?0:clamp(p.sheathe||0));
   const long=pose.cinema||enemy?1:[1,1.27,.76,1.57,.51][p.weapon]||1;
-  if(!pose.cinema&&!enemy&&!bind&&!active&&!p.wind&&!ready&&p.stance)
+  if(!pose.cinema&&!pose.execution&&!enemy&&!bind&&!active&&!p.wind&&!ready&&p.stance)
     blade=[blade,dir(-.13,.93,.345),dir(-.69,-.31,.65),dir(.18,.42,.89)][p.stance];
   // Slide the scabbard back along the sash as the traveller kneels.
   const tuck=affection?.fox.contact*.41||0;
+  if(pose.execution&&!pose.edgeOnly)segment(torso(-.33,.82,.12),torso(-.51,.46,-1.15*long),.051,.036,ink);
   if(sheathed){
     grip=lerp3(grip,torso(-.29,.87,.31-tuck),sheathed);
     blade=norm3(lerp3(blade,dir(-.19,-.29,-.945),sheathed));
@@ -311,7 +313,7 @@ function actor(p,t,seated=false,contact=null,pose={}){
   const steel=d=>add3(grip,mul3(blade,d*sc*long));
   for(let j of [-1,1]){
     let shoulder=torso(j*.27,1.24,0),fist=steel(j===1?0:-.17);
-    if(!pose.cinema&&p.weapon===2&&j<0&&!p.clash&&!sheathed){
+    if(!pose.cinema&&!pose.execution&&p.weapon===2&&j<0&&!p.clash&&!sheathed){
       fist=torso(-.41,.99,.57+.22*follow);
       segment(fist,add3(fist,dir(-.46,.62,.87)),.046,.012,0xd5eeff);
     }
@@ -319,7 +321,7 @@ function actor(p,t,seated=false,contact=null,pose={}){
       const rest=j<0?torso(-.28,.97,.26):at(.33,.15,.48);
       fist=lerp3(add3(held,mul3(heldAxis,j===1?0:-.17)),rest,ease(pose.release*1.24));
     }
-    if(sheathed){
+    if(sheathed||pose.execution){
       if(pose.cinema&&j<0)fist=lerp3(fist,torso(-.33,.83,.14),ease(sheathed*2));
       fist=lerp3(fist,torso(.315*j,.69+.21*run+.25*air,.084-.38*j*stride),pose.relax??sheathed);
     }
@@ -331,11 +333,16 @@ function actor(p,t,seated=false,contact=null,pose={}){
       if(affection.feed&&affection.u<.49)segment(fist,add3(fist,[0,.082,0]),.061,.035,0xec402f);
     }
     if(!pose.cinema&&p.throwing&&j>0)fist=torso(...motion('toss',p.throwing));
-    if(pose.line&&j<0){
-      const rope=pose.line;
-      const reach=add3(shoulder,mul3(norm3(sub3(rope.pin,shoulder)),.68));
-      fist=lerp3(fist,reach,ease(rope.t/.14)*(1-ease((rope.t-1.07)/.17)));
-      pose.view.hand=fist;
+    if(pose.execution&&j<0)
+      fist=lerp3(fist,torso(-.33,1.19,.62),pose.braceHand);
+    if(pose.line){
+      const rope=pose.line,u=rope.u;
+      if(j<0){
+        const length=.69-.18*ease(u/.21)*(1-ease((u-.29)/.25));
+        const reach=add3(shoulder,mul3(norm3(sub3(rope.pin,shoulder)),length));
+        fist=lerp3(fist,reach,ease(rope.t/.14)*(1-ease((u-.71)/.26)));
+        pose.view.hand=fist;
+      }else fist=lerp3(fist,torso(.52,.96,-.44),pose.air);
     }
     if(swim)fist=torso(j*(.5+.28*sin(phase)),1.28+.2*cos(phase),.57*cos(phase));
     const spread=.76+.19*brace+.082*weight;
@@ -347,11 +354,12 @@ function actor(p,t,seated=false,contact=null,pose={}){
   }
   const transverse=norm3(cross3(blade,abs(blade[1])>.96?[0,0,1]:[0,1,0]));
   const up=cross3(transverse,blade);
-  if(sheathed>.77){
+  const cover=pose.execution?pose.relax:sheathed;
+  if(cover>.77){
     segment(grip,torso(-.24,1.0,.65-tuck),.037,.034,ink);
     segment(grip,steel(.032),.078,.076,gold);
   }
-  if(sheathed<.98)dress('katana',(x,y,z)=>add3(steel(z),add3(mul3(transverse,x*sc),mul3(up,y*sc))),
+  if(cover<.98)dress('katana',(x,y,z)=>add3(steel(z),add3(mul3(transverse,x*sc),mul3(up,y*sc))),
     metal,(pose.stain||0)*(1-sheathed),!!p.wind&&enemy);
   if(!pose.cinema&&!enemy){
     if(p.sensing)segment(torso(-.14,1.56,.18),torso(.14,1.56,.18),.033,.033,0x132337);

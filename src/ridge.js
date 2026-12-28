@@ -148,7 +148,8 @@ const Ridge=(()=>{
    if(!h.ground||h.swing||h.wind||h.dash||h.heal||h.stun)return false;
    if(key==='hit'&&p?.behind){
      reset();stopOuting(g);g.listening=false;g.alarm=0;
-     h.angle=facing(h,p);g.execution={p,t:0,x:h.x,z:h.z};emit('draw',h.x,h.z);return true;
+     g.execution={p,t:0,x:h.x,z:h.z,angle:h.angle,aim:facing(h,p),low:g.life.crouch||0};
+     emit('draw',h.x,h.z);return true;
    }
    if(key!=='use'||!o)return false;
    reset();stopOuting(g);g.listening=false;
@@ -157,24 +158,59 @@ const Ridge=(()=>{
        emit('story',h.x,h.z,o.key?'Free the loom first':'Take the hook at Kite Landing first');g.waypoint=stops[o.key];return true;
      }
      const [x,z]=o.to,y=ground(x,z);
-     h.angle=facing(h,{x,z});h.ground=false;g.life.stealth=false;
-     g.line={from:[h.x,h.y,h.z],to:[x,y,z],pin:[x,y+4,z],t:0};
+     h.ground=false;g.life.stealth=false;
+     const span=hypot(x-h.x,z-h.z);
+     g.line={from:[h.x,h.y,h.z],to:[x,y,z],pin:[x,y+4,z],t:0,u:0,
+       span,flight:clamp(.58+.021*span,.92,1.1),angle:h.angle,aim:facing(h,{x,z}),low:g.life.crouch||0};
      emit('launch',h.x,h.z);
    }else{
      h.angle=facing(h,o);g.postScene=visit(g,o);emit('leafFold',h.x,h.z);
    }
    return true;
  }
+ // These poses are sampled from the same simulation clock as contact and
+ // sound. A second render (or a missed frame) cannot advance the action.
+ function heroPose(g){
+   const r=g.line,k=g.execution;
+   if(r){
+     const {t,u}=r,pull=ease(u/.29)*(1-ease((u-.56)/.44));
+     const load=ease(t/.14)*(1-ease(u/.13)),air=ease(u/.17)*(1-ease((u-.79)/.21));
+     const tuck=ease(u/.35)*(1-ease((u-.54)/.4));
+     return {air,drop:.16*load+.05*tuck+.155*ease(r.low)*(1-ease(t/.14)),
+       bend:.24*load-.15*pull+.31*air-.12*tuck,yaw:.25*load+.19*pull,
+       drive:.07*air,sheathe:1,trail:pull,
+       feet:{1:[.126+.23*tuck,.31*tuck],'-1':[-.126-.25*air,.21*air+.1*tuck]}};
+   }
+   if(!k)return {};
+   const t=k.t,reach=ease(t/.24),cut=ease((t-.21)/.26);
+   const pull=ease((t-.51)/.36),recover=ease((t-.63)/.37);
+   const lead=sin(PI*clamp(t/.31))**2,step=sin(PI*clamp((t-.37)/.35))**2;
+   const load=reach*(1-cut),strike=cut*(1-pull);
+   // Sweep through the contact at .35s. Animate the angle through one
+   // revolution to avoid interpolating opposite unit vectors at the draw.
+   return {execution:true,drop:.155*ease(g.life.crouch)+.058*load-.057*strike,
+     bend:.14*ease(g.life.crouch)+.19*load+.055*strike,
+     yaw:-.41*load+.54*strike,drive:.1*load+.06*strike,
+     hand:[-.29+.14*reach+.53*cut-.67*pull,.87+.25*load+.17*strike,.31+.23*load+.16*strike],
+     blade:-2.943+1.36*reach+2.9*cut+2.023*pull,pitch:-.29+.51*load+.15*strike,
+     sheathe:0,relax:g.life.sheathe,braceHand:ease(t/.3)*(1-ease((t-.4)/.23)),
+     feet:{1:[.126+.25*reach*(1-recover),.14*lead],'-1':[-.126-.24*load,.11*step]}};
+ }
  function step(g,dt,emit,begin){
    const h=g.hero,r=g.line,k=g.execution;
    if(r){
      g.time+=dt;const prev=r.t;r.t+=dt;
      if(prev<.16&&r.t>=.16)emit('hook',h.x,h.z);
-     const u=clamp((r.t-.16)/1.08),v=ease(u);
+     h.angle=turnTo(r.angle,r.aim,ease(r.t/.23));
+     const u=r.u=clamp((r.t-.16)/r.flight),v=ease(u);
      [h.x,h.y,h.z]=lerp3(r.from,r.to,v);
-     h.y+=sin(PI*u)**2*5.6;g.life.sheathe=1;
+     // Load the line at rest, coast past the high point, then carry a little
+     // downward velocity into the existing grounded compression spring.
+     const arc=clamp(3.25+.098*r.span,4.9,5.8);
+     h.y+=16*arc*u*u*(1-u)**2+4*u**3*(1-u);
+     g.life.sheathe=1;g.life.crouch=0;
      if(u>=1){
-       g.line=null;h.ground=true;h.vy=0;h.landing=.65;
+       g.line=null;h.ground=true;h.vy=0;h.landing=1;
        Object.assign(g.life.fox,{x:h.x-.85,z:h.z+.6,paws:[],speed:0});
        emit('land',h.x,h.z);emit('yip',h.x,h.z);
      }
@@ -182,13 +218,21 @@ const Ridge=(()=>{
    }
    if(k){
      g.time+=dt;const t=k.t;k.t+=dt;
-     const u=ease(k.t/.31),p=k.p;
-     h.x=k.x+(p.x-.83*sin(h.angle)-k.x)*u;h.z=k.z+(p.z-.83*cos(h.angle)-k.z)*u;
-     g.life.sheathe=clamp(1-k.t*6);
-     if(t<.27&&k.t>=.27){h.swing=.21;emit('slash',h.x,h.z)}
+     const u=ease(k.t/.33),p=k.p,a=k.aim;
+     h.angle=turnTo(k.angle,a,ease(k.t/.22));
+     // Step to the exposed shoulder. The lead foot holds while the rear
+     // foot comes through on recovery.
+     const side=.26*ease(k.t/.28),back=.76+.24*ease((k.t-.48)/.35);
+     h.x=k.x+(p.x-back*sin(a)-k.x)*u+side*cos(a);
+     h.z=k.z+(p.z-back*cos(a)-k.z)*u-side*sin(a);
+     g.life.crouch=k.low+(1-k.low)*ease(k.t/.19);
+     g.life.sheathe=1-ease(k.t/.17)+ease((k.t-.78)/.22);
+     if(t<.3&&k.t>=.3){h.swing=.21;emit('slash',h.x,h.z)}
      else h.swing=max(0,h.swing-dt);
-     if(t<.4&&k.t>=.4)emit('knee',p.x,p.z);
-     if(k.t>=.92){g.execution=null;complete(g,p.id,emit,true)}
+     if(t<.61&&k.t>=.61)emit('knee',p.x,p.z);
+     if(k.t>=1){
+       g.fallen={p,at:g.time};g.execution=null;complete(g,p.id,emit,true);
+     }
      return true;
    }
    const p=patrol(g);
@@ -200,5 +244,5 @@ const Ridge=(()=>{
    }else g.alarm=0;
    return false;
  }
- return {lands,towers,stops,rings,links,guards,duels,active,has,tile,ground,walkable,target,turn,nearby,place,commit,complete,patrol,interact,step};
+ return {lands,towers,stops,rings,links,guards,duels,active,has,tile,ground,walkable,target,turn,nearby,place,commit,complete,patrol,interact,step,heroPose};
 })();

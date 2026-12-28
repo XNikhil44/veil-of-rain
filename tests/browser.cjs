@@ -39,6 +39,34 @@ function key(code){listeners.keydown({code,timeStamp:now,preventDefault(){}})}
 function up(code){listeners.keyup({code,timeStamp:now})}
 assert.ok(ready);assert.ok(!game.assist);assert.deepEqual(slots.journey.cleared,[0]);
 const campaignBefore=JSON.stringify(slots);
+if(process.argv.includes('--motion')){
+ assert.ok(touchMode);
+ let id=0;
+ function tap(action){
+   const el=document.querySelectorAll('[data-action]').find(b=>b.dataset.action===action);
+   const e={pointerId:++id,timeStamp:now,preventDefault(){}};
+   assert.ok(!el.hidden);el.onpointerdown(e);el.onpointerup?.(e);
+ }
+ function rotate(){[innerWidth,innerHeight]=[innerHeight,innerWidth];listeners.resize();play()}
+ nodes.ridgeStart.click();play(2);tap('use');play();
+ for(let i=0;i<3;i++)nodes.answerOne.click();
+ play();assert.ok(scene.width>=230&&scene.height>490);
+ const h=game.hero;
+ h.z=-170;
+ const p=Ridge.patrol(game);Object.assign(h,{x:p.x,z:p.z+2.1});
+ tap('stealth');play(2);assert.ok(game.life.stealth);
+ tap('hit');play(3);assert.ok(game.execution);rotate();assert.ok(h.swing);
+ tap('hit');tap('jump');play(12);assert.equal(game.ridge.silent,64);
+ assert.ok(!game.execution&&!game.arena&&h.ground);
+ Object.assign(h,{x:0,z:-194,angle:0});play(2);
+ tap('use');play(4);rotate();assert.ok(scene.height>scene.width);
+ assert.ok(game.line&&h.y>4);tap('jump');tap('use');play(15);
+ assert.ok(!game.line&&h.ground&&h.y===10);assert.equal(Ridge.tile(h.x,h.z),1);
+ nodes.pad.onpointerdown({pointerId:++id,clientX:48,clientY:3,preventDefault(){}});play(2);
+ assert.ok(h.moving);
+ console.log('PASS touch sneak, attack, grapple, rotation during both actions, input recovery');
+ return;
+}
 if(process.argv.includes('--ridge')){
  nodes.ridgeStart.click();play(2);assert.ok(Ridge.active(game));assert.equal(game.nearby(),Ridge.stops[0]);
  key('KeyE');play();assert.equal(mode,'letter');

@@ -1,10 +1,17 @@
-# Veil of Rain · Cloudbreak v1.2
+# Veil of Rain · Cloudbreak v1.2.1
 
 The valley has gone quiet. Only the rain is left. Five guardians hold the sounds of the forest, and you can bring them back with a sword or with a little patience.
 
 ![The traveller and fox at the Reed Moon gate](assets/reed.jpg)
 
-## [Play v1.2 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+## [Play v1.2.1 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+
+## 1.2.1 · Crossing the gap
+
+- **Grapple** with **E / Hook**. The traveller loads the line, pulls from the wrist, tucks the legs and reels the hook in before landing. The flight time varies with distance.
+- **Silent takedowns** use a shoulder step, a continuous draw cut and a stagger into a kneel. The camera briefly moves to the side to show both characters. Reduce motion keeps the camera steady for both actions.
+- **Clarity** improves in portrait mode. The 3D canvas now uses its longer side vertically. Lighter ink hatching and fewer rain streaks on small screens help keep the blade visible.
+- **Sound Garden → Mix → Headphone check** samples a longer window to catch soft cues at lower frame rates. The result describes the signal inside the browser. Check the left and right sides by ear at a comfortable volume.
 
 ## 1.2 · Cloudbreak
 
@@ -252,7 +259,7 @@ node build.cjs
 
 The build bundles source, CSS and all three ambient tracks into **Veil-of-Rain.html**. Supply an unused output path to create a second copy. For optional local hosting run `python -m http.server 8000` in this directory and open [localhost](http://localhost:8000/).
 
-The optional integration check uses Node.js 24 and `@napi-rs/canvas`. After building, run `node tests/browser.cjs Veil-of-Rain.html` with that package installed. Repeat with `--touch` to exercise portrait and landscape touch handlers, including simultaneous guard presses and pointer cancellation. Use `--story` to check the prologue, fifth bell transition, epilogue and save migration. Use `--timing` to compare a counter across five frame rates. The recorded audio checks use FFmpeg if installed. Use `--garden` and `--garden --touch` for the six wallpapers, sound recovery and preference isolation. Use `--ink` to exercise Rain Script, input release and the performance report. It executes the bundled scripts using a native canvas, a simulated DOM and stubbed Web Audio. It cannot assess sound quality, browser layout or touch latency.
+The optional integration check uses Node.js 24 and `@napi-rs/canvas`. After building, run `node tests/browser.cjs Veil-of-Rain.html` with that package installed. Repeat with `--touch` to exercise portrait and landscape touch handlers, including simultaneous guard presses and pointer cancellation. Use `--motion --touch` to rotate the simulated screen mid-grapple and mid-takedown, then check that the stick responds on landing. Use `--story` to check the prologue, fifth bell transition, epilogue and save migration. Use `--timing` to compare a counter across five frame rates. The recorded audio checks use FFmpeg if installed. Use `--garden` and `--garden --touch` for the six wallpapers, sound recovery and preference isolation. Use `--ink` to exercise Rain Script, input release and the performance report. It executes the bundled scripts using a native canvas, a simulated DOM and stubbed Web Audio. It cannot assess sound quality, browser layout or touch latency.
 
 - `src/story.js` defines dialogue, unlocks, replies and bond progression. `src/theatre.js` stages the animated memories in a separate 3D scene.
 - `src/living.js` manages the sky, stories and puzzles. `src/wild.js` manages animal behaviour, dry paths, fox commands and keepsakes. `src/places.js` and `src/weather.js` draw their models and effects.

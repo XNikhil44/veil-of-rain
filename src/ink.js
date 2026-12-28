@@ -83,7 +83,7 @@ const RainScript=(()=>{
  for(let l=0;l<256;l++){
    const stamp=stamps[clamp(4-(l>>5),0,4)],wash=clamp(l/255)**.84;
    for(let j=0;j<30;j++){
-     const value=wash*.94+.06*(floor(wash*9)/9)+((stamp>>>j)&1?-.027:.007);
+     const value=wash*.94+.06*(floor(wash*9)/9)+((stamp>>>j)&1?-.014:.0035);
      table[l*30+j]=0xff000000|clamp(26+214*value,0,255)|
        (clamp(39+196*value,0,255)<<8)|(clamp(53+167*value,0,255)<<16);
    }
@@ -110,7 +110,7 @@ const RainScript=(()=>{
        const v=rgb[i],r=v&255,g=v>>8&255,b=v>>16&255;
        const shade=table[((r+2*g+b)>>2)*30+row+x%5];
        if(r>g*1.54&&r>76||g>r*1.52&&b>165)continue;
-       const a=105+((mask[i]*150+127)/255|0);
+       const a=135+((mask[i]*120+127)/255|0);
        if(a===255)continue;
        const m=256-a;
        rgb[i]=0xff000000|(((shade&0xff00ff)*m+(v&0xff00ff)*a)>>>8&0xff00ff)|

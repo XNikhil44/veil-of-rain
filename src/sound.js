@@ -44,7 +44,7 @@ const sound=(()=>{
   // Local file media may be opaque to Web Audio. Let the browser play it
   // directly when opening the unpacked sources via file://.
   let direct=location.protocol==='file:'&&!track.src.startsWith('data:');
-  let duck,stereoBus,channels,check;
+  let duck,stereoBus,channels,check,earSamples;
   let probe,samples,blocked=false,loading=0,fallbacks=0,playing=false,epoch=0;
   const media=[track,...layers.map(l=>l.media)];
   // A single audio clock drives all three beds. Decoding the portable
@@ -127,8 +127,11 @@ const sound=(()=>{
         if(ac.createChannelSplitter&&ac.createStereoPanner){
           const splitter=ac.createChannelSplitter(2);
           limiter.connect(splitter);
+          // Around 90 ms of output history at 44.1/48 kHz so a slow
+          // visual frame need not miss the start of a quiet test tone.
+          earSamples=new Float32Array(4096);
           channels=[0,1].map(i=>{
-            const meter=ac.createAnalyser();meter.fftSize=1024;
+            const meter=ac.createAnalyser();meter.fftSize=earSamples.length;
             splitter.connect(meter,i);return meter;
           });
         }
@@ -504,15 +507,15 @@ const sound=(()=>{
     if(time>=2){
       const passed=check.score.every(x=>x>.0002);
       check=null;
-      return passed?'Left → right signals verified. Did they match your headphones?':'Inconclusive. Keep this tab open and retry.';
+      return passed?'Browser verified left → right. Did you hear the same order?':'Inconclusive. Keep this tab open and retry.';
     }
     const side=time<1?0:1;
     if(time%1>.28){
       const rms=channels.map(meter=>{
-        meter.getFloatTimeDomainData(samples);
+        meter.getFloatTimeDomainData(earSamples);
         let energy=0;
-        for(const v of samples)energy+=v*v;
-        return Math.sqrt(energy/samples.length);
+        for(const v of earSamples)energy+=v*v;
+        return Math.sqrt(energy/earSamples.length);
       });
       check.score[side]=max(check.score[side],rms[side]-4*rms[1-side]);
     }

@@ -63,10 +63,11 @@ function effects(g,canvas,c,lights,composite=false){
  if(g.game.ink)RainScript.trace(ctx,g,c);
  if(g.still||g.game.interior>.52)return;
  if(g.sky===1){
-  ctx.lineWidth=.85;ctx.strokeStyle='#c1ecee6a';ctx.beginPath();
+  ctx.lineWidth=.85;ctx.strokeStyle='#c1ecee52';ctx.beginPath();
   const ink=g.game.ink&&!g.game.film;
-  if(ink)ctx.strokeStyle='#d9f6ff66';
-  for(let i=0;i<(ink?320:700);i++){
+  if(ink)ctx.strokeStyle='#d9f6ff4a';
+  const count=(ink?320:700)*clamp(Math.sqrt(w*h/620000),.43,1);
+  for(let i=0;i<count;i++){
    let x=(i*377.57+t*101*(1+i%3*.14))%(w+90)-45,y=(i*133.133+t*(730+i%9*45))%(h+45)-30;
    if(ink&&i%9===0){
      x=(x+w*.5*(1+sin(i*3.71)))%w;
