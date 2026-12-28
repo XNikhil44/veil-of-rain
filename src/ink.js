@@ -1,7 +1,7 @@
 // Rain Script. The sound events, including muted ones, are the score.
 // Store world-space origins so the wash stays on the path when the camera turns.
 const RainScript=(()=>{
- const sizes={foot:1.1,mud:1.25,wood:1.1,splash:1.55,snowStep:1,iceStep:1.4,paw:.75,
+ const sizes={hook:2.3,foot:1.1,mud:1.25,wood:1.1,splash:1.55,snowStep:1,iceStep:1.4,paw:.75,
    snuffle:1.25,yip:2.7,fur:1.3,shoji:1.9,echo:2.1,tinyBell:2.4,bell:4.2,
    bamboo:.92,dash:1.35,slash:1.2,steel:2.35,block:1.8,auto:2.3,parry:5.6,
    riposte:4.1,evade:3.4,break:4.5,split:2.1,guard:.82,whistle:2.6};
@@ -81,11 +81,11 @@ const RainScript=(()=>{
  // 8-bit weights instead of rebuilding a palette at each pixel.
  const table=new Uint32Array(256*30);
  for(let l=0;l<256;l++){
-   const stamp=stamps[clamp(4-(l>>5),0,4)],wash=clamp((l-10)*.0074);
+   const stamp=stamps[clamp(4-(l>>5),0,4)],wash=clamp(l/255)**.84;
    for(let j=0;j<30;j++){
-     const value=wash*.77+.23*(floor(wash*6)/6)+((stamp>>>j)&1?-.084:.018);
-     table[l*30+j]=0xff000000|clamp(14+228*value,0,255)|
-       (clamp(29+205*value,0,255)<<8)|(clamp(41+170*value,0,255)<<16);
+     const value=wash*.94+.06*(floor(wash*9)/9)+((stamp>>>j)&1?-.027:.007);
+     table[l*30+j]=0xff000000|clamp(26+214*value,0,255)|
+       (clamp(39+196*value,0,255)<<8)|(clamp(53+167*value,0,255)<<16);
    }
  }
  let mask=new Uint8Array(0);
@@ -110,8 +110,7 @@ const RainScript=(()=>{
        const v=rgb[i],r=v&255,g=v>>8&255,b=v>>16&255;
        const shade=table[((r+2*g+b)>>2)*30+row+x%5];
        if(r>g*1.54&&r>76||g>r*1.52&&b>165)continue;
-       const a=mask[i];
-       if(!a){rgb[i]=shade;continue}
+       const a=105+((mask[i]*150+127)/255|0);
        if(a===255)continue;
        const m=256-a;
        rgb[i]=0xff000000|(((shade&0xff00ff)*m+(v&0xff00ff)*a)>>>8&0xff00ff)|

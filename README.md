@@ -1,10 +1,21 @@
-# Veil of Rain · The Last Post v1.1
+# Veil of Rain · Cloudbreak v1.2
 
 The valley has gone quiet. Only the rain is left. Five guardians hold the sounds of the forest, and you can bring them back with a sword or with a little patience.
 
 ![The traveller and fox at the Reed Moon gate](assets/reed.jpg)
 
-## [Play v1.1 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+## [Play v1.2 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+
+## 1.2 · Cloudbreak
+
+An answer arrives on a kite. Above the valley, a girl is still counting the people she pulled out of the flood. One name has vanished from the register.
+
+- Choose **Cloudbreak** to use your Journey save. If you finished The Last Post, revisit First Snow and choose **Follow the kite**. Your earlier choice changes the opening. Either campaign can also enter from **I → Visit Cloudbreak**.
+- Take the sky hook with **E / Use** at Kite Landing. Approach a gold ring and press **E / Hook** on solid ground. Follow the compass across two chasms or ask your fox to **Find a trail**. There are four two-way crossings, including two to hidden islands. The five land masses cover a span of 185 m north to south and 160 m east to west, including the gaps.
+- In Journey, press **C / Sneak**, approach a patrolling sentry from behind and press **J / Slash** when the silent takedown prompt appears. A full alert starts a duel. You can also slip around the patrol. The two bosses are immune to stealth kills.
+- Deflect Iori’s quick follow-ups at Storm Loom to unlock Split Sky. At Chime Court, move clear of Tsuru’s staggered bell strikes. Peaceful walk replaces both fights with questions about the people on the line.
+- Both hidden memories unlock a third choice at Rain Archive. Fold the page to keep exploring before you choose. Rest stops and cleared patrols are saved independently from The Last Post.
+- Rain Script retains more colour and shadow detail, with a lighter print pattern and less grain. WebGL scales up to 1600 × 900 when the display and frame budget allow. **1** toggles the print. Approach a ravine to hear the water beneath the wind.
 
 ## 1.1 · The Last Post
 

@@ -19,7 +19,7 @@ const Post=(()=>{
    ...[-23,0,23].map(x=>[x,-62,x,-74]),[0,-39,0,-62],[0,-74,0,-118],[-23,-74,-32,-92],[23,-74,29,-84],
    [-32,-92,0,-101],[29,-84,0,-101],[-23,-74,0,-78],[23,-74,0,-78]];
  const has=(g,id)=>!!(g.post.bits&(1<<id));
- const active=g=>g.district&&g.hero.z<-27;
+ const active=g=>g.district&&g.hero.z<-27&&g.hero.z>=-135;
  const crossing=x=>min(abs(x),abs(abs(x)-23));
  const width=z=>z> -42?4+39*ease((-z-30)/12):43-35*ease((-z-105)/9);
  function passable(x,z,bridge){
@@ -113,7 +113,7 @@ const Post=(()=>{
        'A blue scarf for a child, a red thread for the fox. Both cut from the same cloth.',
        'The wooden tag reads “Nobody is buried here. This is where I waited.”'
      ];
-     return scene(spot.name,[reminders[id]],['Rest and refill tea'],'rest');
+     return scene(spot.name,[reminders[id]],id===5?['Rest and refill tea','Follow the kite to Cloudbreak']:['Rest and refill tea'],'rest');
    }
    if(id===0)return scene('An undelivered letter',[
      'The mailbag is stitched shut with a strand of red silk. '+f+' picks out the knot with two teeth. Inside, every envelope is dry.',
@@ -160,6 +160,7 @@ const Post=(()=>{
    if(!page||page.page!==page.lines.length-1||!Number.isInteger(index)||!page.answers[index])return;
    const {id,task}=page,r=g.post,h=g.hero;
    g.postScene=null;
+   if(task==='rest'&&id===5&&index===1){g.toRidge();return}
    if(task==='gate'||task==='hint'){g.waypoint=task==='gate'?stops[0]:null;return}
    if(task==='fight'){begin(duels[id]);return}
    if((task==='knock'||task==='address')&&index!==1){

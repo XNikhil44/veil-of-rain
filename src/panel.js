@@ -39,8 +39,8 @@ function showBook(){
   byId('reedHome').hidden=!safe||!game.district||returnTo==='vista';
   for(let id of ['weather','light','season'])byId(id).disabled=!!game.district;
   byId('stereoCheck').hidden=!preview;
-  byId('region').textContent=preview?'Sound garden':env.area?.name||closest(p,camps).name;
-  byId('objective').textContent=(game.district?'Find the island, bamboo grove and rooftop bells. U to jump, G to return.':preview?'All layers unlocked. Choose a vista and set your mix.':
+  byId('region').textContent=preview?'Sound garden':Ridge.active(game)?'Cloudbreak':Post.active(game)?'The Last Post':env.area?.name||closest(p,camps).name;
+  byId('objective').textContent=(Ridge.active(game)?'Cloudbreak · Follow the gold rings. Use the sky hook at a cliff edge. Open Map to return to The Last Post.':Post.active(game)?'The Last Post · Follow the trail map and deliver the letter.':game.district?'Find the island, bamboo grove and rooftop bells. U to jump, G to return.':preview?'All layers unlocked. Choose a vista and set your mix.':
     game.stage===5?chapter(game):game.quiet?'Find a keeper, solve their puzzle and ring the bell.':'Defeat guardians to restore the five sounds.')+
     '　'+String(floor(env.hour)).padStart(2,'0')+'h · '+(env.snow?'Snow':skies[env.weather]);
   for(let [idx,k] of ['senses','diary','loadout','den'].entries()){
@@ -85,7 +85,7 @@ function showBook(){
   byId('trials').textContent='Complete Journey to unlock five consecutive duels. No-hit ends on the first wound. Rush victories '+r.best+'.';
 }
 function openField(tab=0){
-  if(!['run','vista'].includes(mode)||game.finisher)return;
+  if(!['run','vista'].includes(mode)||game.finisher||game.line||game.execution)return;
   returnTo=mode;mode='field';section=tab;showBook();layout();byId('field').scrollTop=0;
 }
 function closeField(){mode=returnTo;fit();layout()}

@@ -71,8 +71,8 @@ function fit(){
     widthPx=round(heightPx*ratio);
   }else if(mode==='story'||mode!=='title'&&thirdPerson.active(game)){
     const cpu=mode==='run'&&thirdPerson.backend(game)==='Canvas';
-    const maxH=cpu?min(306,554/ratio):min(760,1280/ratio);
-    const scale=mode==='run'?(cpu?max(.72,pixelBudget):pixelBudget):1;
+    const maxH=cpu?min(306,554/ratio):min(900,1600/ratio);
+    const scale=mode==='run'?(cpu?max(.72,pixelBudget):max(.62,pixelBudget)):1;
     heightPx=round(min(maxH,innerHeight)*scale);widthPx=round(heightPx*ratio);
   }
   // Resizing resets the backing store even when the value did not change.
@@ -130,7 +130,7 @@ function layout(keepInput=false){
   byId('touch').hidden=!touchMode||mode!=='run'||game.listening||wasCinema;
   byId('health').hidden=game.quiet;
   byId('continue').hidden=!save;
-  if(save)byId('continue').textContent='Continue '+(save.quiet?'walk':'journey')+' · '+save.cleared.length+'/5';
+  if(save)byId('continue').textContent='Continue '+(save.quiet?'walk':'journey')+' · '+(save.onRidge?'Cloudbreak':save.onRoute?'The Last Post':save.cleared.length+'/5');
   byId('help').textContent=touchMode?'':game.quiet?'WASD Move　·　E Use　·　R Listen　·　I Map　·　H Hide HUD　·　Esc Pause':
     'WASD Move　·　J Slash　·　K Guard　·　Space Dodge　·　Q Tea　·　E Use　·　R Listen　·　I Map';
   for(let b of document.querySelectorAll('[data-action]'))
@@ -159,7 +159,8 @@ function eventCue(type,x,z,n){
   if(type==='travel'){
     thirdPerson.reset(game);fit();layout();
     cam.x=game.hero.x;cam.z=game.hero.z-2;particles.length=0;
-    if(Post.active(game)&&Post.has(game,0))message('The Last Post  ·  '+Post.stops[game.post.camp].name,3);
+    if(Ridge.active(game))message(Ridge.has(game,0)?'Cloudbreak  ·  '+Ridge.stops[game.ridge.camp].name:touchMode?'Tap Use at the kite':'E · Take the sky hook    I · Map',4);
+    else if(Post.active(game)&&Post.has(game,0))message('The Last Post  ·  '+Post.stops[game.post.camp].name,3);
     else if(Post.active(game))message(touchMode?'Use the red post box · Map shows the trail':'E · Read the letter    I · Trail map',4);
     else message(game.district&&!game.quiet?(touchMode?'Tap Slash to slice the bamboo':'J · Cut the bamboo   /   Drag · Look around'):game.district?'Reed Moon  ·  Swim to the island, find the grove and cross the roofs.':'Back in the valley',3.1);
   }
@@ -223,6 +224,7 @@ function toggle(){
     case 'guide':title();return;
     case 'dead':{
       const b=game.arena,s=game.save(),retry=game.life.trial;
+      if(b.ridge){launch(false,s);game.toRidge(b.ridge);thirdPerson.reset(game);return}
       if(b.post){launch(false,s);game.toPost(b.post);thirdPerson.reset(game);return}
       if(b.reed){
         game=journey(false,s,eventCue);game.travel();applySettings();applyInk();sync();particles.length=0;
@@ -256,6 +258,7 @@ byId('scriptDuel').onclick=()=>{
 };
 byId('duel').onclick=quickDuel;
 byId('begin').onclick=()=>launch(false,slots.journey);
+byId('ridgeStart').onclick=()=>{if(ready){launch(false,slots.journey);game.toRidge()}};
 byId('postStart').onclick=()=>{
   if(!ready)return;
   launch(false,slots.journey);game.toPost();
@@ -297,7 +300,7 @@ byId('pawtrail').onclick=()=>{
 };
 byId('quiet').onclick=()=>launch(true,slots.peaceful);
 byId('train').onclick=()=>launch(false,null,true);
-byId('continue').onclick=()=>{const {district,onRoute}=save;launch(save.quiet,save);if(onRoute)game.toPost();else if(district)game.travel()};
+byId('continue').onclick=()=>{const {district,onRoute,onRidge}=save;launch(save.quiet,save);if(onRidge)game.toRidge();else if(onRoute)game.toPost();else if(district)game.travel()};
 byId('guide').onclick=()=>{sound.start();mode='guide';layout()};
 byId('resume').onclick=byId('pause').onclick=toggle;
 byId('home').onclick=title;
@@ -506,23 +509,36 @@ function updateHud(){
     else if(p.lock)line='Recovering';
     else line=p.riposte?'Counter now':game.practice?(touchMode?'Leave   ·   No damage':'E to leave   ·   No damage'):'';
   }else if(b){
-    const turn=Post.active(game)?Post.turn(game,b):game.district?b:nextTurn(p,b);
+    const turn=Ridge.active(game)?Ridge.turn(game,b):Post.active(game)?Post.turn(game,b):game.district?b:nextTurn(p,b);
     const arrow=['↑','↗','→','↘','↓','↙','←','↖'][(round((atan2(turn.x-p.x,p.z-turn.z)-(thirdPerson.active(game)?thirdPerson.lens.yaw:0))*4/PI)%8+8)%8];
-    line=arrow+'  '+Math.ceil(dist(p,b))+' m'+(turn!==b?(Post.active(game)?'   ·   trail':'   ·   via bridge'):'');
+    line=arrow+'  '+Math.ceil(dist(p,b))+' m'+(turn!==b?(Ridge.active(game)?'   ·   hook':Post.active(game)?'   ·   trail':'   ·   via bridge'):'');
   }
   labelHud('distance',thirdPerson.active(game)&&RainScript.forecast(game)||line);
   const label=o?.type==='post'?(Post.has(game,o.id)?'Rest at '+o.name:o.prompt):o?.type==='room'?o.name:o?.type==='keepsake'?'Pick up '+o.name:o?.type==='veil'?o.name:o?.type==='keeper'?(hasReply(game.life,o.i)?'Reply from '+o.npc:game.life.met.includes(o.i)&&!game.quiet&&!game.life.guardians.includes(o.i)?'Duel '+ward(o).boss:'Speak to '+o.npc):o?.type==='letter'?'Read '+o.name:o?.type==='stone'?o.name:o?.type==='camp'?'Rest at '+o.name:o===dojo?'Practise parries':charms.includes(o)?'Take '+o.name:springs.includes(o)?'Rest at spring':
     game.cleared.includes(shrines.indexOf(o))&&!game.quiet?'Rematch':'Ring bell';
   if(game.district&&!e){
     const total=Reed.bells.filter((_,i)=>Reed.ring(game,i)).length;
-    if(Post.active(game))labelHud('count','THE LAST POST  ·  '+(game.post.ending?'Delivered':(Number(Post.has(game,1))+Number(Post.has(game,2)))+'/2 seals'));
+    if(Ridge.active(game))labelHud('count',game.life.stealth?'CLOUDBREAK  ·  SNEAK':'CLOUDBREAK  ·  '+(game.ridge.end?'Returned':(Number(Ridge.has(game,1))+Number(Ridge.has(game,2)))+'/2 knots'));
+    else if(Post.active(game))labelHud('count','THE LAST POST  ·  '+(game.post.ending?'Delivered':(Number(Post.has(game,1))+Number(Post.has(game,2)))+'/2 seals'));
     else labelHud('count','REED MOON  ·  '+total+'/3  ·  '+['Dusk','Rain','Snow'][game.reeds.sky]);
   }
   const near=!e&&o;
   const cutting=o?.type!=='keepsake'&&game.district&&!game.quiet&&!e&&game.canes.some(c=>!c.cut&&dist(c,p)<2.1);
   labelHud('tip',cutting?(touchMode?'Slash · Cut bamboo':'J · Cut bamboo'):near?(touchMode?'Use':'E')+'　·　'+(!game.district||o?.type==='keepsake'||o?.type==='post'?label:o===Reed.court?'Challenge the Warden':o===Reed.gatePoint?'Return to valley':'Ring '+o.name):'');
-  byId('foxMenu').hidden=!!e||trainingOnly||preview;
-  byId('storyMenu').hidden=!!e||trainingOnly||preview;
+  const ridge=Ridge.active(game)&&!e;
+  byId('crouch').hidden=!ridge||game.quiet;
+  if(ridge){
+    const q=Ridge.patrol(game),ring=o?.type==='ring';
+    labelHud('crouch',game.life.stealth?'Stand':'Sneak');
+    labelHud('interact',ring?'Hook':'Use');
+    if(q?.behind)labelHud('hitButton','Silent');
+    const cmd=touchMode?(ring?'Hook':'Use'):'E';
+    labelHud('tip',game.line?'':game.execution?'Silent takedown':q?.behind?(touchMode?'Slash':'J')+' · Silent takedown':
+      o?cmd+' · '+(ring?(Ridge.has(game,o.key)?'Grapple · '+o.name:'Locked · '+Ridge.stops[o.key].name):Ridge.has(game,o.id)?'Rest at '+o.name:o.prompt):
+      q?.d<13?(game.alarm?'Spotted  '+Math.ceil(game.alarm*100)+'%':game.life.stealth?'Stay behind the sentry':(touchMode?'Sneak':'C')+' · Sneak behind the sentry'):'');
+  }
+  byId('foxMenu').hidden=!!e||trainingOnly||preview||!!game.line||!!game.execution;
+  byId('storyMenu').hidden=!!e||trainingOnly||preview||!!game.line||!!game.execution;
   const area=regionAt(p),r=game.life;
   const clue=area&&!e&&!r.solved.includes(area.i)&&(game.quiet||area.i>=5)&&r.met.includes(area.i);
   labelHud('notice',game.time<expiry?note:r.fox.lead&&!near?(r.fox.dig>=.85?'A glint by the paws':r.fox.waiting?r.name+' is waiting for you':'Follow '+r.name+' · '+(touchMode?'Fox → Whistle':'O to recall')):game.district?(!e&&b?.name==='Roof stairs'?'Climb the stairs, then run and jump from each ridge.':''):clue?tasks[area.i]+'  '+sealHint(game,area.i):
@@ -542,7 +558,7 @@ function updateHud(){
   }
   labelHud('help',touchMode?'':e?(inAir?'J Plunge   ·   T Tackle   ·   Space Air dodge':
       'U Jump   ·   J Slash   ·   T Heavy   ·   K Guard   ·   Space Dodge   ·   X Stance   ·   Q Tea'):
-    game.district?'Z Fox   ·   Drag Look   ·   Shift Run   ·   U Jump   ·   E Use   ·   N Sky   ·   G Return   ·   V Valley':'Z Fox   ·   WASD Move   ·   U Jump   ·   E Use   ·   G Reed Moon   ·   Y Camera   ·   V Valley   ·   I Map');
+    Ridge.active(game)?(game.quiet?'E Use / Grapple   ·   Z Fox   ·   I Map   ·   N Sky':'E Use / Grapple   ·   C Sneak   ·   J Strike   ·   I Map   ·   Z Fox'):game.district?'Z Fox   ·   Drag Look   ·   Shift Run   ·   U Jump   ·   E Use   ·   N Sky   ·   G Return   ·   V Valley':'Z Fox   ·   WASD Move   ·   U Jump   ·   E Use   ·   G Reed Moon   ·   Y Camera   ·   V Valley   ·   I Map');
 }
 // Rolling display cadence, collected in memory only. This does not measure
 // physical input-to-photon latency. Menus, tab switches and loads reset it.
@@ -625,7 +641,7 @@ function tick(now){
 }
 fit();layout();
 requestAnimationFrame(()=>requestAnimationFrame(()=>{
-  landscape();ready=true;byId('postStart').disabled=false;byId('scriptDuel').disabled=false;byId('visit').disabled=false;byId('prologue').disabled=false;byId('pawtrail').disabled=false;byId('duel').disabled=byId('reed').disabled=false;byId('begin').disabled=byId('quiet').disabled=false;
+  landscape();ready=true;byId('ridgeStart').disabled=false;byId('postStart').disabled=false;byId('scriptDuel').disabled=false;byId('visit').disabled=false;byId('prologue').disabled=false;byId('pawtrail').disabled=false;byId('duel').disabled=byId('reed').disabled=false;byId('begin').disabled=byId('quiet').disabled=false;
   byId('train').disabled=byId('garden').disabled=byId('continue').disabled=false;
   byId('status').textContent='Headphones recommended　·　V opens the sound mixer in game';
   tick(performance.now());
@@ -639,7 +655,7 @@ function showLetter(){
   const end=page.page===page.lines.length-1;
   labelHud('postBy',page.speaker);
   labelHud('postLine',page.lines[page.page]);
-  labelHud('postStep','THE LAST POST   /   '+(page.page+1)+' OF '+page.lines.length);
+  labelHud('postStep',(page.ridge?'CLOUDBREAK   /   ':'THE LAST POST   /   ')+(page.page+1)+' OF '+page.lines.length);
   const labels=end?page.answers:['Continue'];
   postAnswers.forEach((id,i)=>{
     byId(id).hidden=!labels[i];labelHud(id,labels[i]||'');
@@ -652,8 +668,9 @@ function turnLetter(i){
   else if(page.page<page.lines.length-1){
     if(i)return;
     page.page++;
-    if(page.id===0&&page.page===1)sound.cue('twoTaps');
-    else if(page.id===5&&page.page===2)sound.cue('yip');
+    if(page.ridge&&page.id===0&&page.page===1)sound.cue('hook');
+    else if(page.id===0&&page.page===1)sound.cue('twoTaps');
+    else if(!page.ridge&&page.id===5&&page.page===2)sound.cue('yip');
     else sound.cue('leafFold');
     showLetter();return;
   }else if(page.answers[i]){

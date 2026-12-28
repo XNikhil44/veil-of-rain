@@ -171,7 +171,8 @@ const sound=(()=>{
     const env=g?skyAt(g):{rain:.54,wind:1,night:true},r=g?.life;
     const t=ac.currentTime,free=!g||r.ambient;
     if(g?.district){
-      const near=z< -27?max(clamp(1-abs(z+68)/14),clamp(1-hypot(x-29,z+84)/16)):clamp((19-hypot(x/1.23,z+6))/10);
+      const ridge=z< -135,waterZ=z< -240?-276:-205;
+      const near=ridge?clamp(1-abs(z-waterZ)/27):z< -27?max(clamp(1-abs(z+68)/14),clamp(1-hypot(x-29,z+84)/16)):clamp((19-hypot(x/1.23,z+6))/10);
       wet=env.rain;
       if(direct)track.volume=master*rain*wet*mix.rain;
       else weatherGain.gain.setTargetAtTime(wet*mix.rain,t,.4);
@@ -179,7 +180,7 @@ const sound=(()=>{
       const amounts=[near*.7*mix.water,(env.snow?.24:.53)*mix.wind];
       layers.forEach((layer,i)=>{
         if(direct){layer.level=amounts[i];layer.media.volume=master*rain*layer.level}
-        else{layer.gain.gain.setTargetAtTime(amounts[i],t,.37);layer.pan.pan?.setTargetAtTime(i?ear(-16-x,(z< -27?-52:0)-z,yaw).pan*.65:z< -27?ear(29-x,-84-z,yaw).pan*.72:ear(-x,-6-z,yaw).pan,t,.24)}
+        else{layer.gain.gain.setTargetAtTime(amounts[i],t,.37);layer.pan.pan?.setTargetAtTime(i?ear(-16-x,(z< -27?-52:0)-z,yaw).pan*.65:ridge?ear(-x,waterZ-z,yaw).pan*.55:z< -27?ear(29-x,-84-z,yaw).pan*.72:ear(-x,-6-z,yaw).pan,t,.24)}
       });
       filter.frequency.setTargetAtTime(g.hero.swim?4300:14000,t,.25);
       if(!mute&&t>(next.reed||0)){
@@ -298,6 +299,9 @@ const sound=(()=>{
     };
     const tap=(f,k,d)=>voice(f,f*.35,k,d,pan,0,true);
     switch(type){
+      case 'hook':
+        voice(1520,810,.042,.19);voice(2800,1250,.018,.23,pan,.022);
+        voice(670,132,.032,.72,pan,.04,true);break;
       case 'shoji':
         voice(710,265,.032,.27,pan,0,true);voice(181,121,.026,.16,pan,.202);break;
       case 'paper':case 'leafFold':

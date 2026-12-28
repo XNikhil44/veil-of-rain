@@ -222,6 +222,26 @@ const guardWindow=g=>(g.life.stance===3?.105:PARRY)+(g.equipped===1?.035:0);
 const omens=['Double draw','Ember trail','Crosscurrent','Stone pulse','Borrowed echoes'];
 function signature(g,e,emit){
   if(g.practice||g.arena.outpost)return;
+  if(g.arena.ridge){
+    const id=g.arena.ridge;
+    if(id>2)return;
+    const stage=e.hp<e.maxHp*.3?3:e.hp<e.maxHp*.69?2:1;
+    if(stage>e.stage)emit('phase',e.x,e.z,id===1?'Crossed threads':'Echoing names');
+    e.stage=stage;
+    if(e.move==='reply')return;
+    if(id===1){
+      e.follow=stage===3||e.move==='rush'||stage===2&&e.turn%2===0;
+      if(stage>1&&e.move==='sweep')e.wind=e.duration*=1.23;
+    }else if(e.turn%2===0||e.move==='quake'){
+      const h=g.hero;
+      for(let i=0;i<stage;i++){
+        const delay=1.45+.42*i;
+        g.life.zones.push({x:h.x+(i===1?1.96:i===2?-1.96:0),z:h.z,life:delay,duration:delay,radius:1.26,color:'#ed824a'});
+      }
+      emit('tinyBell',h.x,h.z);
+    }
+    return;
+  }
   if(g.arena.post){
     const runner=g.arena.post===1;
     const stage=e.hp<e.maxHp*.33?3:e.hp<e.maxHp*.68?2:1;

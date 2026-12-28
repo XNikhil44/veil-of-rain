@@ -25,6 +25,7 @@ function stopOuting(g){
 }
 function foxLand(g,x,z){return g.district?max(g.reeds.sky===2?.018:-5,Reed.land(x,z)):height(z)+House.level(g,x,z)}
 function dryPaws(g,x,z){
+  if(g.district&&z< -135)return Ridge.walkable(x,z);
   if(g.district&&z< -109&&!Post.has(g,4))return false;
   if(g.district&&z< -26&&Post.passable(x,z,Post.has(g,3)))return true;
   if(g.district)return hypot(x,z)<28.8&&(g.reeds.sky===2||Reed.land(x,z)>.08)&&Reed.roof(x,z)<0;
@@ -66,12 +67,18 @@ function reedTrail(g,from,goal){
 function foxOrder(g,cmd,emit=()=>{}){
   const r=g.life,h=g.hero,f=r.fox;
   f.accepted=false;
-  if(g.phase!=='road'||r.ambient||g.arena)return '';
+  if(g.phase!=='road'||r.ambient||g.arena||g.execution||g.line)return '';
   if(h.swim||h.ground===false||g.district&&(Reed.roof(h.x,h.z)>0&&h.y>3||!dryPaws(g,h.x,h.z)))return 'Return to open ground first.';
   if(h.wind||h.swing||h.dash||h.heal)return 'Let your stance settle first.';
   let mark,toy,route;
   if(cmd==='seek'){
-    if(g.district&&Post.active(g)){
+    if(g.district&&Ridge.active(g)){
+      const tile=Ridge.tile(h.x,h.z);
+      const o=tile===3||tile===4?Ridge.stops[tile+1]:
+        tile===0&&!Ridge.has(g,4)?Ridge.rings[4]:tile===1&&!Ridge.has(g,5)?Ridge.rings[6]:null;
+      if(!o)return 'Try the western edge of Kite Landing or the east of Storm Loom.';
+      mark={...o,z:o.z+.98,stop:o};
+    }else if(g.district&&Post.active(g)){
       const clues=Post.has(g,0)?[6,7].filter(i=>!Post.has(g,i)):[0];
       if(!clues.length)return 'Both memories are home. Follow the compass to finish the letter.';
       const stop=closest(h,clues.map(i=>Post.stops[i]));
@@ -104,7 +111,7 @@ function foxOrder(g,cmd,emit=()=>{}){
 }
 function digSpot(g){
   const f=g.life.fox;
-  return f.lead&&f.lead.type!=='post'&&f.dig>=.85&&dist(g.hero,f.lead)<1.95?f.lead:null;
+  return f.lead&&!f.lead.stop&&f.dig>=.85&&dist(g.hero,f.lead)<1.95?f.lead:null;
 }
 function collectEcho(g,emit){
   const o=digSpot(g);

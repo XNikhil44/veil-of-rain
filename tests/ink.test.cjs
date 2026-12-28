@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const src=['valley','world','living','wild','story','game','post','reed','../forge/moves','rig','ink'].map(k=>fs.readFileSync(path.resolve(__dirname,'../src/'+k+'.js'),'utf8')).join('\n');
+const src=['valley','world','living','wild','story','game','post','ridge','reed','../forge/moves','rig','ink'].map(k=>fs.readFileSync(path.resolve(__dirname,'../src/'+k+'.js'),'utf8')).join('\n');
 const {journey,STEP,RainScript,dojo,House,cutPath}=Function('ImageData',src+';return {journey,STEP,RainScript,dojo,House,cutPath}')(class {data=new Uint8Array(4)});
 function drill(){
  const g=journey(false,null,(...a)=>RainScript.cue(g,...a),()=>.32);
@@ -79,4 +79,16 @@ test('turn load eases out at rest and cannot move a planted character',()=>{
  play(g,130,{});const x=h.x;
  assert.ok(Math.abs(h.balance.x)<.0001);
  play(g,25,{});assert.equal(x,h.x);
+});
+test('Rain Script retains highlight steps, lifts dark fabric and reduces hatch contrast',()=>{
+ const g=journey();RainScript.start(g);g.ink.waves=[];
+ function block(l){
+   const v=new Uint32Array(30).fill(0xff000000|l*65793);
+   RainScript.print(v,{sizeV:[5,6]},g,false);
+   return Array.from(v,q=>q>>8&255);
+ }
+ const dark=block(22),paper=block(200);
+ assert.ok(Math.min(...dark)>22);
+ assert.ok(Math.max(...dark)-Math.min(...dark)<8);
+ assert.ok(Math.max(...paper)<Math.min(...block(240)));
 });

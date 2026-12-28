@@ -122,3 +122,13 @@ Run `node --test tests/*.test.cjs` and build a fresh offline page with `node bui
 - In Peaceful walk, try the wrong answer before the right one. Attempt the tower early. Return with both seals and the key. Use separate test saves to compare the final choices. Revisit the tower to verify the reward is granted only once.
 
 The automated story tests use fixed movement inputs, controlled enemy health for finisher coverage and saved game fixtures. They do not measure hardware latency or how difficult these fights feel to players.
+
+## Cloudbreak v1.2
+
+Run `node --test tests/*.test.cjs`, then build a fresh bundle with `node build.cjs /tmp/cloudbreak.html`. Run `node tests/browser.cjs /tmp/cloudbreak.html --ridge` with and without `--touch`. This uses the native canvas, simulated DOM, touch profile and audio. Physical phones, headphones and player difficulty require separate checks.
+
+- Check the title entry, both save slots, the First Snow transition and Continue. After taking the hook, confirm the compass switches from Kite Landing to Storm Loom without selecting a marker.
+- Try to jump a gap and use a locked ring. Traverse all four links in both directions, including the hidden islands. Call the fox on arrival and verify it appears on the correct bank.
+- Test sight and noise from opposite sides of the sentry. Let the alert drain, sneak up and strike. Reload to verify the sentry stays gone. Try a frontal approach in another save.
+- Check Iori’s follow-ups, Tsuru’s delayed rings and the three outcomes at Rain Archive. The automated finisher tests set enemy health low to isolate the transition after a winning hit.
+- Compare Rain Script on and off with **1** in the same position. Check dark clothing, sunlit grass, red cloth and cyan timing cues. The palette test checks highlight separation and limits dark stamp contrast on canvas.

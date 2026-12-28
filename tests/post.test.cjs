@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const ctx=vm.createContext({ImageData:class{constructor(w,h){this.data=new Uint8ClampedArray(w*h*4)}}});
-for(const file of ['valley','world','living','wild','story','game','../forge/moves','rig','post','reed','perspective']){
+for(const file of ['valley','world','living','wild','story','game','../forge/moves','rig','post','ridge','reed','perspective']){
   vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../src/'+file+'.js'),'utf8'),ctx);
 }
 const {journey,STEP,Reed,Post,dist}=vm.runInContext('({journey,STEP,Reed,Post,dist})',ctx);

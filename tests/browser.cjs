@@ -39,6 +39,32 @@ function key(code){listeners.keydown({code,timeStamp:now,preventDefault(){}})}
 function up(code){listeners.keyup({code,timeStamp:now})}
 assert.ok(ready);assert.ok(!game.assist);assert.deepEqual(slots.journey.cleared,[0]);
 const campaignBefore=JSON.stringify(slots);
+if(process.argv.includes('--ridge')){
+ nodes.ridgeStart.click();play(2);assert.ok(Ridge.active(game));assert.equal(game.nearby(),Ridge.stops[0]);
+ key('KeyE');play();assert.equal(mode,'letter');
+ for(let i=0;i<3;i++)nodes.answerOne.click();
+ play();assert.equal(game.ridge.bits,1);assert.equal(game.target(),Ridge.stops[1]);
+ key('KeyI');assert.equal(nodes.maplabel.textContent,'Cloudbreak');
+ nodes.closepack.click();play();
+ const h=game.hero;
+ Object.assign(h,{z:-192,y:4});play(2);
+ key('KeyE');play(6);assert.ok(game.line&&h.y>4);
+ play(15);assert.equal(Ridge.tile(h.x,h.z),1);assert.ok(!game.line);
+ Ridge.place(game,1);play(2);
+ key('KeyE');play();for(let i=0;i<3;i++)nodes.answerOne.click();play(2);
+ assert.equal(game.arena,Ridge.duels[1]);
+ game.phase='dead';play();nodes.resume.click();play();
+ assert.equal(game.arena,Ridge.duels[1]);
+ key('Escape');nodes.home.click();nodes.continue.click();play();
+ assert.ok(Ridge.active(game));key('KeyI');nodes.northTrail.click();play();
+ assert.ok(Post.active(game));key('KeyI');nodes.ridgeTrail.click();play();
+ assert.ok(Ridge.active(game)&&Ridge.has(game,0));
+ key('Escape');nodes.home.click();nodes.quiet.click();play();key('KeyI');nodes.ridgeTrail.click();play();
+ assert.ok(game.quiet&&Ridge.active(game));assert.equal(game.ridge.bits,0);
+ assert.equal(slots.journey.ridge.bits,1);
+ console.log('PASS Cloudbreak scene, map, hook, retry, Continue and save isolation');
+ return;
+}
 if(process.argv.includes('--post')){
  nodes.postStart.click();play(2);assert.ok(Post.active(game));
  assert.equal(game.nearby(),Post.stops[0]);

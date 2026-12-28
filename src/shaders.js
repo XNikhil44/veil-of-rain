@@ -32,7 +32,7 @@ void main(){
   }
  }else if(kind==3)p.x+=sin(T*1.7+p.y+p.z)*.074;
  color=dye;P=p;
- vec2 uv=(p.xz-lightDir.xz/lightDir.y*p.y)/132.+vec2(0.,.15);
+ vec2 uv=(p.xz-lightDir.xz/lightDir.y*p.y+vec2(0.,hero.z< -135.?152.:0.))/(hero.z< -135.?205.:132.)+vec2(0.,.15);
  shadowCoord=vec3(uv+.5,.7-p.y*.025);
  if(mode==2.){
   gl_Position=vec4(uv*2.,shadowCoord.z*2.-1.,1.);
@@ -86,7 +86,7 @@ void main(){
   if(kind!=1 && depth<dot(hero+vec3(0.,.86,0.)-eye,forwardV)-.66 && clearCone<.31 && hash(gl_FragCoord.xy)>smoothstep(.19,.31,clearCone))discard;
  }
  
- float mist=1.-exp(-max(0.,D-3.)*(weather==0.?.022:weather==1.?.043:.032));
+ float mist=1.-exp(-max(0.,D-3.)*(weather==0.?.017:weather==1.?.032:.026));
  float snow=step(1.5,weather);
  float night=step(.5,weather);
  vec3 c=color;
@@ -141,7 +141,7 @@ void main(){
  float grain=hash(floor(gl_FragCoord.xy))-.5;
  if(kind==1){
   float detail=field(P.xz*2.2);
-  c*=.81+detail*.38+grain*.23;
+  c*=.81+detail*.38+grain*.081;
   if(P.y<0.)c=mix(c,vec3(.02,.21,.204),clamp(-P.y*.73,0.,1.));
   if(snow>.1){
     c=mix(vec3(.65,.72,.81),vec3(.97,.98,1.),detail);
@@ -171,7 +171,7 @@ void main(){
    shaded+=(env*(.07+.36*rim)+vec3(1.,.66,.39)*spec*lit)*pow(1.-rough,2.);
  }
  shaded*=mix(vec3(.49,.62,.86),vec3(1.),day);
- if(kind==5)shaded=mix(shaded,c,.37);
+ if(kind==5)shaded=mix(shaded,c,.56)+vec3(.042,.05,.063)*(1.-smoothstep(.1,.55,c.g));
  if(kind==5&&P.y<-.14)shaded=mix(shaded,vec3(.01,.19,.2),min(1.,-P.y*1.55));
  if((color.r>.83&&color.g>.53&&color.b<.57&&kind==0)||kind==6)shaded=c*1.2;
  if(kind==1||kind==2){
@@ -189,7 +189,7 @@ void main(){
   }
   shaded+=vec3(1.,.46,.116)*warmth*(.59+.021*sin(T*7.+P.z));
  }
- pixel=vec4(mix(shaded,haze,mist)+grain*.021,1.);
+ pixel=vec4(mix(shaded,haze,mist)+grain*.009,1.);
 }`;
 const skyVS=`#version 300 es
 void main(){
@@ -254,7 +254,7 @@ void main(){
  for(int i=0;i<30;i++){
    float forest=1.-smoothstep(1.,5.,abs(p.x+16.));
    float density=exp(-max(0.,p.y)*.48)*(.38+.62*noise(p.xz*.24+T*.025))*(1.+forest);
-   vec2 s=(p.xz-lightDir.xz/lightDir.y*p.y)/132.+vec2(.5,.65);
+   vec2 s=(p.xz-lightDir.xz/lightDir.y*p.y+vec2(0.,hero.z< -135.?152.:0.))/(hero.z< -135.?205.:132.)+vec2(.5,.65);
    float lit=step(.699-p.y*.025,texture(depthTex,s).r);
    sum+=density;sun+=density*lit;p+=dp;
  }
@@ -282,12 +282,12 @@ vec3 woodcut(vec3 colour){
  ivec2 cell=ivec2(p.x,sizeV.y-p.y)/scale;
  int stamp=stamps[clamp(4-int(l*8.),0,4)];
  int bit=(stamp>>((cell.y%6)*5+cell.x%5))&1;
- float v=smoothstep(.03,.78,l);
- v=mix(v,floor(v*6.)/6.,.24)+(bit==1?-.105:.022);
- vec3 paper=mix(vec3(.055,.114,.16),vec3(.95,.918,.828),v);
+ float v=pow(clamp(l,0.,1.),.84);
+ v=mix(v,floor(v*9.)/9.,.06)+(bit==1?-.027:.007);
+ vec3 paper=mix(vec3(.102,.153,.208),vec3(.94,.922,.863),v);
  float red=smoothstep(.06,.2,colour.r-colour.g*1.14);
  float cyan=smoothstep(.12,.28,colour.g-colour.r)*smoothstep(.52,.7,colour.b);
- return mix(paper,colour,max(wet,max(red,cyan)));
+ return mix(paper,colour,max(.412+.588*wet,max(red,cyan)));
 }
 vec3 curve(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
 vec3 srgb(vec3 x){return mix(12.92*x,1.055*pow(x,vec3(1./2.4))-.055,step(.0031308,x));}
@@ -304,15 +304,18 @@ void main(){
    float dz=d-metres(tap);
    if(tap<1.&&z<1.)ao+=smoothstep(.04,.24,dz)*(1.-smoothstep(.3,1.5,dz));
  }
- ao*=.041*(1.-smoothstep(48.,80.,d));
+ ao*=.03*(1.-smoothstep(48.,80.,d));
  float r=dot(edge,edge);
- vec2 shift=px*edge*r*1.23;
+ vec2 shift=px*edge*r*.36;
  vec3 c=vec3(texture(imageTex,uv+shift).r,texture(imageTex,uv).g,texture(imageTex,uv-shift).b);
  vec3 mist=texture(mistTex,uv).rgb;
- vec3 rgb=curve((pow(c,vec3(2.2))*(1.-ao)+mist*.62)*.91)+bloom*.014;
+ // Lift the toe of the curve without flattening the lanterns or pale sky.
+ vec3 base=pow(c,vec3(2.2))*(1.-ao);
+ vec3 fill=vec3(.02,.027,.034)*(1.-smoothstep(.0,.24,base.g));
+ vec3 rgb=curve((base+fill+mist*.44)*.92)+bloom*.009;
  rgb*=mix(vec3(.94,.98,1.04),vec3(1.045,1.006,.968),smoothstep(.08,.73,rgb.g));
- rgb*=1.-r*.21;
- rgb+=(hash(gl_FragCoord.xy+floor(T*29.))-.5)*.007;
+ rgb*=1.-r*.12;
+ rgb+=(hash(gl_FragCoord.xy+floor(T*29.))-.5)*.002;
  vec3 colour=srgb(max(rgb,vec3(0)));
  pixel=vec4(inkBase<0.?colour:woodcut(colour),1.);
 }`;

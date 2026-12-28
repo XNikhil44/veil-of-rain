@@ -9,7 +9,7 @@ class Batch{
  }
  values(){return this.a.subarray(0,this.n)}
 }
-function terrain(district){
+function terrain(district,ridge=false){
 const {bells,houses,path,roof}=Reed;
 const land=district?Reed.land:(x,z)=>height(z);
 let batch,ox=0,oy=0,oz=0,material=0;
@@ -298,6 +298,173 @@ function postActors(g,t){
  }
 }
 
+// Render Cloudbreak separately so the valley never pays for the five new islands.
+function ridgeScene(light){
+ seed=907;const fixed=batch=staticBatch=new Batch(260000);
+ const path=(x,z,i)=>i<3?min(abs(x-(i===1?12*ease((-z-216)/24):i===2?12*(1-ease((-z-287)/20)):0)),
+   i===0&&x<0?abs(z+178):i===1&&x>3?abs(z+226):100):min(abs(z+(i===3?178:226)),abs(abs(x)-71));
+ for(const [i,[l,r,a,b,y,c]] of Ridge.lands.entries()){
+   material=1;
+   const step=light?2:1;
+   for(let x=l;x<r;x+=step)for(let z=a;z<b;z+=step){
+     const X=min(r,x+step),Z=min(b,z+step),d=path(x+.5,z+.5,i);
+     const p=(x,z)=>[x,land(x,z),z];
+     quad(p(x,z),p(X,z),p(X,Z),p(x,Z),shade(mix(c,0xad8060,clamp((2.36-d)*.86)),rand(.91,1.07)));
+   }
+   material=0;
+   for(const [A,B,C,D] of [[l,a,r,a],[r,a,r,b],[r,b,l,b],[l,b,l,a]]){
+     const n=Math.ceil(hypot(A-C,B-D)/2);
+     const top=k=>[A+(C-A)*k/n,land(A+(C-A)*k/n,B+(D-B)*k/n),B+(D-B)*k/n];
+     for(let j=0;j<n;j++){
+       const u=top(j),v=top(j+1);
+       quad(u,v,[v[0],-7,v[2]],[u[0],-7,u[2]],shade(0x41475c,rand(.63,1)));
+       cone(u[0],-8,u[2],rand(.6,1.2),rand(.3,.9),u[1]+7.7,shade(0x48526a,rand(.74,1)),5);
+     }
+   }
+   for(let j=0;j<(i<3?105:12);j++){
+     const x=rand(l+1,r-1),z=rand(a+1,b-1);
+     if(path(x,z,i)<4||Ridge.stops.some(o=>hypot(x-o.x,z-o.z)<8)||Ridge.guards.some(o=>hypot(x-o.x,z-o.z)<7))continue;
+     if(i<3&&abs(x)<8&&abs(z+215)<7)continue;
+     if(j%6===0)maple(x,z,rand(.74,1.32),i!==1);
+     else place(x,land(x,z)-.13,z,()=>tree(0,0,rand(1,2.78),false));
+   }
+ }
+ for(const [x,z] of Ridge.towers)pagoda(x,z);
+ for(const o of Ridge.stops){
+   const {x,z,id}=o,y=land(x,z);
+   if(id!==1&&id!==2)place(x,y,z-1,()=>gate(0));
+   if(id===3||id===4)place(x,y,z,()=>bell(0,0));
+   if(id===1||id===2){
+     for(const j of [-1,1])for(let n=-2;n<=2;n++){
+       const X=x+j*6,Z=z+n*2.7;
+       box(X,y,Z,.11,4.5,.11,ink);
+       if(id===1){
+         box(X,y+1,Z,.11,3.15,1.21,n%2?0x146d71:0xb63c2b);
+         for(let a=0;a<3;a++)box(X,y+1.3+a*.16,Z,.14,.05,1.21,0xf7d7a1);
+       }else{
+         bone([X,y+4.5,Z],[X-j*.9,y+4.5,Z],.064,.073,ink);
+         cone(X-j*.85,y+3.1,Z,.36,.17,1.4,0xe4ae59);
+       }
+       lantern(X-j*.52,Z,y,.93);
+     }
+   }
+   if(id!==1&&id!==2)for(const j of [-1,1])lantern(x+2*j,z+.45,y,1);
+   if(id===0||id===5){
+     for(let j=0;j<9;j++){
+       const x0=x-3.9+j*.97;
+       bone([x0,y+2.66,z-1],[x0+.38,y+2.21,z-1],.016,.015,gold,4);
+       box(x0+.38,y+1.85,z-1,.22,.47,.028,j%2?0xf1ca93:0xc24729,.16*j);
+     }
+   }
+   if(id===3){
+     for(let j of [-1,1])for(let a=0;a<7;a++){
+       box(x+3.6*j,y+.34*a,z,1.9,.09,.83,0x522425);
+       for(let n=0;n<9;n++)box(x+j*(2.85+.18*n),y+.34*a+.09,z,.13,.23,.55,[0xc69265,0x315555,0xb04635][(a+n)%3]);
+     }
+   }
+ }
+ for(const o of Ridge.rings){
+   const y=land(o.x,o.z);
+   const side=o.i<2?1:0,dx=side*1.6,dz=(1-side)*1.6;
+   for(const s of [-1,1]){
+     const x=o.x+s*dx,z=o.z+s*dz;
+     box(x,y,z,.23,4.62,.23,0x9d3421);
+     lantern(x,z,y+2.72,.88);
+   }
+   bone([o.x-dx*1.26,y+4.6,o.z-dz*1.26],[o.x+dx*1.26,y+4.6,o.z+dz*1.26],.14,.14,ink);
+   const rim=a=>[o.x+dx*.29*sin(a),y+4+.47*cos(a),o.z+dz*.29*sin(a)];
+   for(let i=0;i<16;i++)bone(rim(i*tau/16),rim((i+1)*tau/16),.082,.082,0xffc158,5);
+   for(let i=0;i<4;i++)box(o.x,y+.026,o.z+(i-1.5)*.51,2.55,.05,.47,0x835338);
+ }
+ // Chipped basalt shoulders, with broad streams spilling into the valley.
+ for(const z of [-213,-284]){
+   for(let i=0;i<85;i++){
+     const x=rand(-47,47),h=land(x,z);
+     if(abs(x+9)<3.5||abs(x-23)<3.5||abs(x-(z===-213?0:12))<3)continue;
+     cone(x,-6,z+rand(.3,2.4),rand(1.2,3.5),rand(.43,1.9),h+rand(1.57,5.57),shade(0x34465a,rand(.74,1.22)),5);
+     if(i%3===0)place(x,h-.57,z,()=>tree(0,0,rand(.56,1.96),false));
+   }
+   for(const x of [-9,23])for(let i=-4;i<=4;i++){
+     const X=x+i*.42,Y=land(X,z),Z=z+2.9+.1*cos(i);
+     quad([X,Y,z],[X+.45,Y,z],[X+.46,Y-.75,Z],[X,Y-.75,Z],0x9ecbd2);
+     quad([X,Y-.75,Z],[X+.46,Y-.75,Z],[X+.66,-5,Z+1],[X,-5,Z+1],shade(0x689eaf,rand(.93,1.21)));
+   }
+ }
+ for(let i=0;i<95;i++){
+   const x=rand(-86,86),z=pick([-206,-276])+rand(-4,4);
+   cone(x,-5,z,rand(2,6),.28,rand(1.7,5),0x8595a5,7);
+ }
+ const meadow=batch=new Batch(165000);
+ for(let j=0;j<(light?12500:54000);j++){
+   const x=rand(-47,47),z=rand(-329,-146),i=Ridge.tile(x,z);
+   if(i<0||path(x,z,i)<1.95)continue;
+   const y=land(x,z),h=rand(.09,.46),c=i===2?0xd6dada:i===1?0x82afa4:0xc8ac6f;
+   meadow.add(x-.05,y-.05,z,0x254443,2);meadow.add(x+.05,y-.05,z,0x314b42,2);
+   meadow.add(x+.11,y+h,z,c,2,h);
+ }
+ return {fixed,meadow,water:new Batch(3),lights:pointsOfLight};
+}
+function ridgeActors(g,t){
+ const {game,p}=g;
+ for(const z of [-213,-284])if(abs(p.z-z)<34)for(const x of [-9,23]){
+   const y=land(x,z);
+   for(let j=0;j<44;j++){
+     const d=(t*7+j*2.3)%(y+3),X=x+1.59*sin(j*1.98),Z=z+3.1+d/(y+4);
+     tri([X,y-1-d,Z],[X+.13,y-1.3-d,Z],[X+.075,y-1.93-d,Z+.04],0xb8dfed);
+   }
+ }
+ if(abs(p.x)>55)for(let i=0;i<32;i++){
+   const o=Ridge.stops[p.x<0?4:5],a=i*2.4+t*.62,x=o.x+sin(a)*(1.5+i%4),z=o.z+cos(a)*(1.5+i%4);
+   const y=land(x,z)+1.7+.8*sin(t*1.24+i),flap=sin(t*9+i)*.092;
+   for(let side of [-1,1])tri([x,y,z],[x+side*.108,y+flap,z-.05],[x+side*.063,y+flap,z+.095],0xffebba);
+ }
+ if(game.line){
+   const r=game.line,from=g.hand||[p.x,p.y+1.4,p.z],u=clamp(r.t/.16);
+   const end=lerp3(from,r.pin,u);
+   const point=n=>{
+     const q=lerp3(from,end,n);
+     q[1]-=sin(n*PI)*(.11+1.12*(1-u));return q;
+   };
+   for(let i=0;i<12;i++)bone(point(i/12),point((i+1)/12),.031,.031,0xf9c476,4);
+   cone(...end,.16,.045,.32,0xffdb79);
+ }
+ for(const o of Ridge.rings){
+   if(dist(p,o)>32)continue;
+   const y=land(o.x,o.z)+4;
+   const k=Ridge.has(game,o.key)?0x83ffe5:0xf29255;
+   for(let j=0;j<3;j++){
+     const a=t*2.3+j*2.094;
+     cone(o.x+sin(a)*.28,y+cos(a)*.28,o.z,.056,.003,.18,k,5);
+   }
+ }
+ if(game.arena)return;
+ const k=game.execution,q=k?.p||Ridge.patrol(game);
+ if(q){
+   const u=k?ease((k.t-.32)/.56):0;
+   actor({...q,kind:'ronin',color:0x805372,walk:t*4,moving:!k,sheathe:1,wind:0,swing:0},t,false,null,
+     {floor:land(q.x,q.z),drop:u*.74,bend:.08+u*1.13});
+   if(!k){
+     const y=land(q.x,q.z)+2.43;
+     cone(q.x,y,q.z,.145,0,.26,q.behind?0x6bfde0:game.alarm?0xff4325:0xffbc63);
+     const ray=a=>[q.x+sin(a)*4,y-2.36,q.z+cos(a)*4];
+     if(game.life.stealth||game.alarm)for(let i=-8;i<8;i++)
+       bone(ray(q.angle+i*.13),ray(q.angle+(i+1)*.13),.025,.025,0xe5a058,4);
+   }
+ }
+ for(const o of Ridge.stops){
+   if(dist(o,p)>34)continue;
+   const {x,z,id}=o,y=land(x,z),done=Ridge.has(game,id);
+   if(Ridge.duels[id]&&!done)
+     actor({...Ridge.duels[id],x,z,angle:facing(o,p),walk:0,wind:0,swing:0,sheathe:1},t,false,null,{floor:y});
+   const Y=y+2.57+.21*sin(t*1.42+x),X=x+.41*cos(t*.71+z);
+   const P=[X,Y,z],tone=done?0x72e3d2:0xffbe5a;
+   tri([X-.41,Y,z], [X,Y+.47,z], [X,Y-.53,z],tone);
+   tri([X+.41,Y,z], [X,Y+.47,z], [X,Y-.53,z],done?0xe1fffc:0xb72d1b);
+   if([0,5].includes(id))bone([x,y,z],P,.018,.018,0xf9d39e,4);
+   for(let j=0;j<6;j++)box(X+.08*sin(t*4+j*.7),Y-.61-j*.115,z,.066,.13,.04,tone);
+ }
+}
+
 function districtScene(light=false){
  seed=4186;const fixed=staticBatch=batch=new Batch(390000),lights=pointsOfLight;
  material=1;
@@ -478,7 +645,7 @@ function actors(g,dynamic){
  material=5;
  let p=g.p;
  const game=g.game;
- actor(p,t,game.listening,g.touch,{travel:district,floor:p.y,swim:p.swim,
+ actor(p,t,game.listening,g.touch,{line:game.line,view:g,travel:district,floor:p.y,swim:p.swim,
    groundAt:House.inside(game)?(x,z)=>House.level(game,x,z)+.076:district?(x,z)=>max(g.sky===2?.02:-50,Reed.floorAt(x,z),p.y>3.35?Reed.roof(x,z):-50):undefined,
    landing:p.landing||0,air:district&&!g.e&&p.ground===false?clamp((p.y-max(Reed.floorAt(p.x,p.z),Reed.roof(p.x,p.z)))/.54):undefined});
  if(g.e){
@@ -493,10 +660,10 @@ function actors(g,dynamic){
    }
    for(let i of game.cleared){let b=shrines[i];cone(b.x,3.14,b.z,.22,0,.54,0x83f9dc)}
  }else{
-   material=0;canes(game,p);postActors(g,t);
+   material=0;if(ridge)ridgeActors(g,t);else{canes(game,p);postActors(g,t)}
    const f=game.life.fox;
    wildModels(game,t,o=>dist(p,o)<17);
-   if(!game.arena&&(g.sky===2||land(f.x,f.z)>.05)&&dist(f,p)<8)spiritFox(game,t);
+   if(!game.line&&!game.arena&&(g.sky===2||land(f.x,f.z)>.05)&&dist(f,p)<8)spiritFox(game,t);
  }
  material=6;
  function arc(x,z,r,a,b,k,width=.045){
@@ -580,5 +747,5 @@ function actors(g,dynamic){
  }
  material=0;
 }
-return {land,scenery:light=>capture(()=>district?districtScene(light):mainland(light)),actors:(g,d)=>capture(()=>actors(g,d))};
+return {land,scenery:light=>capture(()=>ridge?ridgeScene(light):district?districtScene(light):mainland(light)),actors:(g,d)=>capture(()=>actors(g,d))};
 }

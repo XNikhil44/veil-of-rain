@@ -331,6 +331,12 @@ function actor(p,t,seated=false,contact=null,pose={}){
       if(affection.feed&&affection.u<.49)segment(fist,add3(fist,[0,.082,0]),.061,.035,0xec402f);
     }
     if(!pose.cinema&&p.throwing&&j>0)fist=torso(...motion('toss',p.throwing));
+    if(pose.line&&j<0){
+      const rope=pose.line;
+      const reach=add3(shoulder,mul3(norm3(sub3(rope.pin,shoulder)),.68));
+      fist=lerp3(fist,reach,ease(rope.t/.14)*(1-ease((rope.t-1.07)/.17)));
+      pose.view.hand=fist;
+    }
     if(swim)fist=torso(j*(.5+.28*sin(phase)),1.28+.2*cos(phase),.57*cos(phase));
     const spread=.76+.19*brace+.082*weight;
     let elbow=joint(shoulder,fist,dir(j*spread,-1,-.26+.23*weight),.367*sc);

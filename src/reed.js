@@ -1,6 +1,7 @@
 // Reed Moon is a campaign district. The gate changes coordinates, never the save slot.
 const Reed=(()=>{
 function land(x,z){
+ if(z< -135)return Ridge.ground(x,z);
  if(z<=-32)return Post.deck(x,z)?3:Post.ground(x,z);
  if(z>=-26)return lake(x,z);
  const blend=ease((-z-26)/6);
@@ -39,6 +40,7 @@ const warden={x:0,z:-25,name:"Warden’s court",boss:"Warden of the Reeds",kind:
 const gatePoint={x:0,z:11.8,name:'Reed pass'},stairs={x:11,z:10,name:'Roof stairs'};
 const ring=(g,i)=>!!(g.reeds.bits&(1<<i));
 function goal(g){
+ if(Ridge.active(g))return Ridge.target(g);
  if(Post.active(g))return Post.objective(g);
  const p=g.hero;
  const b=g.waypoint||closest(p,bells.filter((_,i)=>!ring(g,i)))||(!g.quiet&&!g.reeds.won?court:gatePoint);
@@ -46,6 +48,7 @@ function goal(g){
 }
 court.name="Warden’s court";
 function nearby(g){
+ if(Ridge.active(g))return Ridge.nearby(g);
  if(Post.active(g))return Post.stops.find(o=>dist(g.hero,o)<2.65);
  const p=g.hero;
  for(let [i,b] of bells.entries())
@@ -58,6 +61,7 @@ function jump(p){
 }
 function move(p,x,z,g){
  const ok=(x,z)=>{
+  if(p.z< -135)return Ridge.walkable(x,z);
   if(z< -26){
     const bridge=g&&Post.has(g,3);
     if(x*x+z*z>29**2&&!Post.passable(x,z,bridge))return false;

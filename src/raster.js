@@ -34,7 +34,7 @@ function raster(canvas,overlay,geo){
   W=canvas.width;H=canvas.height;
   image=ctx.createImageData(W,H);rgb=new Uint32Array(image.data.buffer);depth=new Float32Array(W*H);
   still=new Uint32Array(W*H);stillZ=new Float32Array(W*H);grain=new Int8Array(W*H);
-  for(let i=0;i<grain.length;i++)grain[i]=rand(-6,6);
+  for(let i=0;i<grain.length;i++)grain[i]=rand(-3,3);
   last='';
  }
 
@@ -109,7 +109,7 @@ function raster(canvas,overlay,geo){
    let y0=hh-v*f*inv,yB=hh-(x1*ux+y1*uy+z1*uz)*f*inv1,yC=hh-(x2*ux+y2*uy+z2*uz)*f*inv2;
    if(max(y0,yB,yC)<0||min(y0,yB,yC)>H)continue;
    let light=k===6||k===0&&r>.85&&g>.52?1.3:0;
-   let fog=max(clamp((d-3)*(sky===1?.022:.014),0,.89),clamp((d-far+19)/18));
+   let fog=max(clamp((d-3)*(sky===1?.018:.011),0,.89),clamp((d-far+19)/18));
    if(k===1||grass){
     if(sky===2){r=.72+.24*r;g=.77+.21*g;b=.9+.08*b}
     let shade=.83+.16*sin(a[i]*.8+sin(a[i+2]*1.63));
@@ -120,6 +120,7 @@ function raster(canvas,overlay,geo){
     const dusk=(1-cam.day)*(k===5?.58:1);
     r*=1-.42*dusk;g*=1-.31*dusk;b*=1-.12*dusk;
    }
+   if(k===5){r+=.042*(1-r);g+=.052*(1-g);b+=.061*(1-b)}
    let tint=pixel(r*255*(light||cr)*(1-fog)+fogR*fog,g*255*(light||cg)*(1-fog)+fogG*fog,b*255*(light||cb)*(1-fog)+fogB*fog);
    face(x0,y0,inv,xB,yB,inv1,xC,yC,inv2,tint,k===1);
   }

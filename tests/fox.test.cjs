@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const src=['valley','world','living','wild','story','game','post','reed','../forge/moves','rig'].map(k=>
+const src=['valley','world','living','wild','story','game','post','ridge','reed','../forge/moves','rig'].map(k=>
  fs.readFileSync(path.resolve(__dirname,'../src/'+k+'.js'),'utf8')).join('\n');
 const {journey,STEP,dist,companion,keepsakes,shrines,Reed,foxOrder}=Function('ImageData',src+
  '\nreturn {journey,STEP,dist,companion,keepsakes,shrines,Reed,foxOrder}')(class {data=new Uint8Array(4)});

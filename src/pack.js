@@ -13,11 +13,14 @@ function markFox(g,X,Z){
 }
 function drawPack(){
   const cv=byId('mapview'),g=cv.getContext('2d'),p=game.hero,goal=game.target();
-  const post=Post.active(game);
+  const post=Post.active(game),ridge=Ridge.active(game);
   byId('northTrail').hidden=!!game.arena||!!game.life.trial||preview||trainingOnly;
+  byId('ridgeTrail').hidden=byId('northTrail').hidden||ridge;
+  labelHud('ridgeTrail',game.ridge.bits?'Resume Cloudbreak':'Visit Cloudbreak');
   labelHud('northTrail',post?'Return to Reed Pass':game.post.bits?'Resume The Last Post':'Visit The Last Post');
-  labelHud('closepack',post?'Back to the trail':game.district?'Back to Reed Moon':'Back to the valley');
-  if(post)drawPostMap(g,p,goal);
+  labelHud('closepack',ridge?'Back to Cloudbreak':post?'Back to the trail':game.district?'Back to Reed Moon':'Back to the valley');
+  if(ridge)drawRidgeMap(g,p,goal);
+  else if(post)drawPostMap(g,p,goal);
   else if(game.district)drawReedMap(g,p,goal);
   else{
   g.fillStyle='#132e35';g.fillRect(0,0,500,620);
@@ -94,13 +97,18 @@ function drawPack(){
 }
 function openPack(){
   if(mode==='pack'){mode='run';layout();return}
-  if(mode!=='run'||game.listening||game.finisher)return;
+  if(mode!=='run'||game.listening||game.line||game.execution||game.finisher)return;
   mode='pack';layout();drawPack();
 }
 byId('mapview').onclick=e=>{
   if(game.arena)return;
   const r=e.currentTarget.getBoundingClientRect();
   const x=(e.clientX-r.left)*500/r.width,y=(e.clientY-r.top)*620/r.height;
+  if(Ridge.active(game)){
+    const b=Ridge.stops.find(o=>(o.id<4||Ridge.has(game,o.id))&&hypot(cloudX(o.x)-x,cloudZ(o.z)-y)<25);
+    if(b){stopOuting(game);game.waypoint=game.waypoint===b?null:b;drawPack()}
+    return;
+  }
   if(Post.active(game)){
     const b=Post.stops.find(b=>hypot(trailX(b.x)-x,trailZ(b.z)-y)<27);
     if(b){stopOuting(game);game.waypoint=game.waypoint===b?null:b;drawPack()}
@@ -196,3 +204,67 @@ byId('northTrail').onclick=()=>{
  if(back)returnToPass();
  else game.toPost();
 };
+
+byId('ridgeTrail').onclick=()=>{
+ if(mode!=='pack'||game.arena||game.life.trial||preview||trainingOnly)return;
+ openPack();game.toRidge();
+};
+const cloudX=x=>250+x*2.9,cloudZ=z=>310+(z+237)*2.93;
+function drawRidgeMap(c,h,goal){
+ const X=cloudX,Z=cloudZ;
+ c.save();c.fillStyle='#0d212e';c.fillRect(0,0,500,620);
+ c.lineWidth=2;c.textAlign='center';
+ c.font='14px Arial';c.fillStyle='#eddbb0';c.fillText('N   ↑',250,25);
+ for(const [i,[l,r,a,b]] of Ridge.lands.entries()){
+   if(i>2&&!Ridge.has(game,i+1)&&Ridge.tile(h.x,h.z)!==i)continue;
+   c.fillStyle=['#245450','#304760','#605064','#356567','#674453'][i];
+   const ink=c.fillStyle;
+   c.save();c.beginPath();
+   // Keep the compass scale exact, with hand-inked contour lines and relief.
+   c.roundRect(X(l),Z(a),X(r)-X(l),Z(b)-Z(a),i<3?14:9);c.clip();
+   c.fillStyle=ink;c.fillRect(X(l),Z(a),X(r)-X(l),Z(b)-Z(a));
+   for(let z=a;z<b;z+=3){
+     c.beginPath();c.strokeStyle='#c0dcca20';c.lineWidth=.9;
+     for(let x=l;x<r;x++)c.lineTo(X(x),Z(z)+6*(Ridge.ground(x,z)-Ridge.lands[i][4])+sin(.26*x+z*.1)*2);
+     c.stroke();
+   }
+   for(let j=0;j<(i>2?7:47);j++){
+     const x=l+(r-l)*(.5+.45*sin(j*2.91)),z=a+(b-a)*(.5+.43*cos(j*1.78));
+     if(abs(x)<18)continue;
+     const w=2+j%4;
+     c.fillStyle='#081d2d6e';c.beginPath();c.moveTo(X(x)-w,Z(z));c.lineTo(X(x),Z(z)-2.65*w);c.lineTo(X(x)+w,Z(z));c.fill();
+   }
+   c.restore();
+ }
+ const line=(a,b,dotted)=>{
+   c.setLineDash(dotted?[5,5]:[]);
+   c.beginPath();c.moveTo(X(a.x),Z(a.z));c.lineTo(X(b.x),Z(b.z));c.stroke();
+ };
+ c.fillStyle='#b9d6df';c.font='italic 13px Georgia';
+ c.fillText('Cloud Stair',159,Z(-205)+4);c.fillText('Split Sky',196,Z(-276)+4);
+ c.strokeStyle='#b9ba96';
+ const path=[Ridge.stops[0],...Ridge.rings.slice(0,2),Ridge.stops[1],...Ridge.rings.slice(2,4),Ridge.stops[2],Ridge.stops[3]];
+ for(let i=1;i<path.length;i++)line(path[i-1],path[i],false);
+ for(let i=0;i<8;i+=2){
+   const o=Ridge.rings[i];
+   if(i>=4&&!Ridge.has(game,i/2+2)&&abs(h.x)<35&&!game.life.fox.lead)continue;
+   c.strokeStyle=Ridge.has(game,o.key)?'#ffd387':'#a38073';
+   line(o,Ridge.rings[i+1],true);
+   for(const u of [o,Ridge.rings[i+1]]){
+     c.setLineDash([]);c.beginPath();c.arc(X(u.x),Z(u.z),6,0,tau);c.stroke();
+   }
+ }
+ for(const o of Ridge.stops){
+   const done=Ridge.has(game,o.id);
+   if(o.id>3&&!done&&Ridge.tile(h.x,h.z)!==o.id-1)continue;
+   const x=X(o.x),z=Z(o.z);
+   c.fillStyle=done?'#91f7dc':goal===o?'#ffcd72':'#fff2df';
+   c.beginPath();c.arc(x,z,7,0,tau);c.fill();
+   c.font='bold 16px Georgia';c.lineWidth=4;c.strokeStyle='#102234';
+   const u=clamp(x,70,430);
+   c.strokeText(o.name,u,z+22);c.fillText(o.name,u,z+22);
+ }
+ markFox(c,X,Z);c.fillStyle='#ff7357';c.beginPath();c.arc(X(h.x),Z(h.z),6,0,tau);c.fill();c.restore();
+ labelHud('maplabel','Cloudbreak');
+ labelHud('mapinfo',(game.ridge.end?'Archive restored':goal?.name)+' · '+(Number(Ridge.has(game,4))+Number(Ridge.has(game,5)))+'/2 secrets. Gold rings mark hook crossings. '+(game.quiet?'Follow the kite trail.':touchMode?'Sneak behind a sentry and tap Slash.':'C to sneak, J behind sentries. E at a ring to grapple.'));
+}

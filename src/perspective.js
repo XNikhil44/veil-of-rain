@@ -223,7 +223,7 @@ function renderer(canvas,overlay,geo){
    gl.bindVertexArray(null);use(sky,u);gl.drawArrays(gl.TRIANGLES,0,3);
    use(world,u);fixed(false,cam,mode===1);cast(upload);upload=false;
   }
-  const inView=!g.game.interior&&(g.game.district?visible({x:0,y:0,z:-6,r:13.9},cam,false):
+  const inView=!Ridge.active(g.game)&&!g.game.interior&&(g.game.district?visible({x:0,y:0,z:-6,r:13.9},cam,false):
     bridges.some(z=>visible({x:g.p.x,y:0,z,r:6},cam,false)||abs(cam.forwardV[0])>.42));
   if(inView&&(!reflected||g.time<mirrorTime||g.time-mirrorTime>=1/30||g.sky!==reflected.weather||
      cam.eye.some((v,i)=>abs(v-reflected.eye[i])>.025)||cam.sizeV[0]!==reflected.sizeV[0]||cam.sizeV[1]!==reflected.sizeV[1])){
@@ -280,11 +280,11 @@ const thirdPerson=(()=>{
  }
  function draw(ctx,g,t,dt,still){
    if(owner!==g||lastDistrict!==g.district)reset(g);
-   let idx=+g.district;
+   let idx=Ridge.active(g)?2:+g.district;
    if(!cache[idx]){
      const canvas=document.createElement('canvas'),air=document.createElement('canvas');
      canvas.width=air.width=ctx.canvas.width;canvas.height=air.height=ctx.canvas.height;
-     cache[idx]={canvas,air,render:renderer(canvas,air,terrain(g.district))};
+     cache[idx]={canvas,air,render:renderer(canvas,air,terrain(g.district,idx===2))};
    }
    const {canvas,air,render}=cache[idx];
    if(render.software&&(ctx.canvas.height>306||ctx.canvas.width>554)){
@@ -302,6 +302,11 @@ const thirdPerson=(()=>{
    let e=enemy?{...enemy,y:floor(enemy.x,enemy.z)}:null;
    const sky=g.district?g.reeds.sky:env.snow?2:env.rain>.16?1:0;
    const k=still?1:1-Math.exp(-dt*8);
+   if(g.line){
+     const u=clamp(g.line.t/1.24);
+     lens.yaw=turnTo(lens.yaw,PI-p.angle,1-Math.exp(-dt*5));
+     lens.pitch+=(.28-lens.pitch)*k;
+   }
    if(g.interior&&!g.film)lens.yaw=turnTo(lens.yaw,0,1-Math.exp(-dt*6*g.interior));
    if(enemy&&lens.wait<=0){
      lens.pitch=abs(lens.pitch-.35)<.001?.35:lens.pitch+(.35-lens.pitch)*(1-Math.exp(-dt*4.4));
@@ -319,6 +324,7 @@ const thirdPerson=(()=>{
      lens.yaw+=Math.sign(gap)*min(abs(gap),max(0,Math.sign(gap)*lens.speed*dt));
    }
    const aim=max(p.y+.99,.47);
+   if(g.line)focus=aim;
    focus=focus===undefined||abs(focus-aim)>2?aim:focus+(aim-focus)*(g.interior?1-Math.exp(-dt*15):k);
    if(abs(focus-aim)<.002)focus=aim;
    if(e){
@@ -332,7 +338,7 @@ const thirdPerson=(()=>{
    }else lock=framing=undefined;
    const contact=g.contact;
    sparks=sparks.filter(v=>g.time-v.t<.57);
-   const view={...lens,day:g.district?(sky===2?.71:1):env.daylight,lock,framing,game:g,p,e,sky,duel:!!enemy,still,focusY:focus,
+   const view={...lens,zoom:lens.zoom+(g.line?sin(PI*g.line.t/1.24)*1.5:0),day:g.district?(sky===2?.71:1):env.daylight,lock,framing,game:g,p,e,sky,duel:!!enemy,still,focusY:focus,
      pace:still?0:p.lean,time:g.time,bits:g.reeds.bits,sparks,tracks,waves,
      touch:contact?{...contact,y:contact.y+floor(contact.x,contact.z)}:null};
    if(render.software)render(view,ctx);
@@ -353,6 +359,6 @@ const thirdPerson=(()=>{
    if(!drag||drag.id!==e.pointerId)return false;
    const tap=drag.primary&&!drag.moved;drag=null;return tap&&e.pointerType==='mouse';
  }
- function backend(g){return cache[+g.district]?.render.software?'Canvas':'WebGL 2'}
+ function backend(g){return cache[Ridge.active(g)?2:+g.district]?.render.software?'Canvas':'WebGL 2'}
  return {active,draw,event,reset,moveInput,lens,start,move,release,turn,backend,cancelDrag(){drag=null}};
 })();

@@ -14,7 +14,7 @@ const attacks={
 };
 const facing=(p,q)=>atan2(q.x-p.x,q.z-p.z);
 function clampWorld(p,arena){
-  if(arena?.post){
+  if(arena?.post||arena?.ridge){
     p.x=clamp(p.x,arena.x-5.25,arena.x+5.25);
     p.z=clamp(p.z,arena.z+.98,arena.z+8.5);
     return;
@@ -107,7 +107,9 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     dash:0,hurt:0,delay:0,heal:0,stun:0,riposte:0,clash:0,focus:false,blocking:false,autoWait:0,
     posture:0,pressure:0,broken:0,art:null,thrustCd:0,moonCd:0,evade:0};
   const old=saved?.post||{},bits=(old.bits|0)&255,camp=clamp(old.camp|0,0,7);
-  const state={post:{bits,camp:bits&(1<<camp)?camp:0,ending:bits&32?clamp(old.ending|0,1,3):0},postScene:null,hero:h,quiet,foes:[],phase:'road',time:0,stage:0,parries:saved?.parries||0,
+  const log=saved?.ridge||{},found=(log.bits|0)&255,rest=clamp(log.camp|0,0,5);
+  const ridge={bits:found,camp:found&(1<<rest)?rest:0,end:found&8?clamp(log.end|0,1,3):0,silent:(log.silent|0)&found&192};
+  const state={ridge,line:null,execution:null,alarm:0,post:{bits,camp:bits&(1<<camp)?camp:0,ending:bits&32?clamp(old.ending|0,1,3):0},postScene:null,hero:h,quiet,foes:[],phase:'road',time:0,stage:0,parries:saved?.parries||0,
     district:false,reeds:{bits:(saved?.reeds?.bits|0)&7,won:saved?.reeds?.won===true,sky:clamp(saved?.reeds?.sky|0,0,2)},
     listening:false,checkpoint:{...origin},cleared:[...(saved?.cleared||[])],
     owned:[...(saved?.owned||[])],equipped:saved?.equipped??-1,tea:saved?.tea??3,
@@ -118,7 +120,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   const queue={};
   let dodgeAim=null,jumpAim=null;
   function save(){
-    return {quiet,post:{...state.post},onRoute:state.district&&h.z< -27,district:state.district,reeds:{...state.reeds},life:storeLife(life),checkpoint:{...state.checkpoint},cleared:[...state.cleared],
+    return {quiet,ridge:{...ridge},onRidge:state.district&&h.z< -135,post:{...state.post},onRoute:state.district&&h.z< -27&&h.z>=-135,district:state.district,reeds:{...state.reeds},life:storeLife(life),checkpoint:{...state.checkpoint},cleared:[...state.cleared],
       owned:[...state.owned],equipped:state.equipped,tea:state.tea,parries:state.parries};
   }
   function equip(index){
@@ -178,7 +180,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   }
   let road=null;
   function travel(){
-    if(state.phase!=='road'||state.arena||state.postScene||life.trial||life.ambient)return false;
+    if(state.phase!=='road'||state.arena||state.postScene||state.line||state.execution||life.trial||life.ambient)return false;
     resetAction();state.listening=false;
     if(!state.district){
       state.canes=Reed.grove();
@@ -192,7 +194,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     emit('travel',h.x,h.z);emit('save',h.x,h.z);return true;
   }
   function toPost(retry=0){
-    if(state.phase!=='road'||state.arena||state.postScene||life.trial||life.ambient)return false;
+    if(state.phase!=='road'||state.arena||state.postScene||state.line||state.execution||life.trial||life.ambient)return false;
     if(!state.district&&!travel())return false;
     state.listening=false;resetAction();
     Post.place(state,retry||state.post.camp);life.sheathe=1;
@@ -200,7 +202,19 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if(retry&&Post.duels[retry]&&!quiet)begin(Post.duels[retry]);
     return true;
   }
-  function answerPost(i){Post.commit(state,i,emit,begin)}
+  function toRidge(retry=0){
+    if(state.phase!=='road'||state.arena||state.postScene||state.line||state.execution||life.trial||life.ambient)return false;
+    if(!state.district&&!travel())return false;
+    resetAction();state.listening=false;life.sheathe=1;
+    Ridge.place(state,ridge.camp);
+    emit('travel',h.x,h.z);emit('save',h.x,h.z);
+    if(retry&&Ridge.duels[retry]&&!quiet)begin(Ridge.duels[retry]);
+    return true;
+  }
+  function answerPost(i){
+    if(state.postScene?.ridge)Ridge.commit(state,i,emit,begin);
+    else Post.commit(state,i,emit,begin);
+  }
   function districtUse(){
     const o=Reed.nearby(state);if(!o)return;
     if(o.type==='post'){
@@ -223,6 +237,10 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if(fresh)state.cleared.push(i);
     state.foes=[];state.phase='road';state.arena=null;state.practice=false;
     resetAction();h.hp=100;life.sheathe=1;
+    if(b.ridge){
+      h.y=Reed.land(h.x,h.z);h.vy=0;
+      Ridge.complete(state,b.ridge,emit);return;
+    }
     if(b.post){
       h.y=Reed.land(h.x,h.z);h.vy=0;
       Post.complete(state,b.post,emit);
@@ -296,7 +314,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     state.arena=state.practice?{x:7,z:-5,name:'Training',boss:'Practice spirit',
       kind:'practice',color:0x548b98,hp:100,moves:['cut','cut','heavy','quick']}:o;
     const b=state.arena;
-    if(b.post)Object.assign(h,{x:b.x,z:b.z+6.5,y:Reed.land(b.x,b.z+6.5),vy:0,ground:true,swim:false});
+    if(b.post||b.ridge)Object.assign(h,{x:b.x,z:b.z+6.5,y:Reed.land(b.x,b.z+6.5),vy:0,ground:true,swim:false});
     else if(b.reed)Object.assign(h,{x:0,z:-19.9,y:Reed.land(0,-19.9),vy:0,ground:true,swim:false});
     emit('bell',h.x,h.z);
     if(quiet){finish();return}
@@ -310,7 +328,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
       // Keep both fighters clear of the wooden post and its crossbar.
       h.x=7;h.z=-.7;e.x=7;e.z=-3.5;
     }
-    if(b.post){e.x=b.x;e.z=b.z+2.25}
+    if(b.post||b.ridge){e.x=b.x;e.z=b.z+2.25}
     else if(b.reed){e.x=0;e.z=-22.9}
     if(!state.practice){
       e.hp=e.maxHp=round(b.hp*(1+life.cycle*.18)*[.8,1,1.18][life.difficulty]);
@@ -622,7 +640,10 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if(heavy&&exploit){e.stun=max(.31,e.stun);emit('crush',e.x,e.z)}
   }
   function action(key,input={}){
-    if(state.postScene)return;
+    if(state.postScene||state.execution||state.line)return;
+    if(state.district&&h.z< -135&&!state.arena&&state.phase==='road'&&(key==='hit'||key==='use')){
+      if(Ridge.interact(state,key,emit,resetAction)||key==='use')return;
+    }
     if(!['fight','road'].includes(state.phase))return;
     if(key==='travel'){travel();return}
     if(key==='listen'&&!state.listening&&life.fox.mode!=='follow')stopOuting(state);
@@ -736,6 +757,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   }
   function step(dt,keys={}){
     if(state.postScene)return;
+    if(state.district&&h.z< -135&&!state.arena&&state.phase==='road'&&Ridge.step(state,dt,emit,begin))return;
     life.sense=!!keys.sense&&!state.finisher;
     House.step(state,dt,emit);
     lifeStep(state,dt,emit);
@@ -746,7 +768,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if(state.phase==='finisher'){advanceFinish(dt);return}
     if(!['fight','road'].includes(state.phase))return;
     for(let key of ['listen','use','guard','jump','dodge','hit','heavy','heal','thrust','moon'])if(keys[key])action(key,keys);
-    if(state.postScene)return;
+    if(state.postScene||state.line||state.execution)return;
     if(state.phase==='ending'||state.phase==='finisher')return;
     state.time+=dt;
     if(state.freeze>0){state.freeze=max(0,state.freeze-dt);return}
@@ -850,5 +872,5 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if(e)followThrough(e,dt,ex,ez);
     if(state.waypoint&&state.waypoint.type!=='stone'&&dist(h,state.waypoint)<1.1)state.waypoint=null;
   }
-  return Object.assign(state,{order:cmd=>foxOrder(state,cmd,emit),travel,toPost,answerPost,trial,step,action,save,equip,nearby,target});
+  return Object.assign(state,{order:cmd=>foxOrder(state,cmd,emit),travel,toPost,toRidge,answerPost,trial,step,action,save,equip,nearby,target});
 }
