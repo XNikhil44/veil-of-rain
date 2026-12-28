@@ -6,6 +6,34 @@ function ear(dx,dz,yaw){
 }
 // The rain bed plays even when file:// prevents fetch(). All incidental
 // sounds are synthesized at the moment of contact, with independent levels.
+// Apply a single gain envelope to both channels of decoded ambience.
+// Interpolate between 10 ms blocks with one block of lookahead. No work
+// per audio callback, no extra copy of the decoded tracks.
+async function softenBed(buffer){
+  const n=buffer.length,block=Math.max(1,Math.round(buffer.sampleRate*.01));
+  const channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
+  const gain=new Float32Array(Math.ceil(n/block));
+  for(let k=0;k<gain.length;k++){
+    const start=k*block,end=Math.min(n,start+block);
+    let peak=0;
+    for(const ch of channels)for(let i=start;i<end;i++)peak=Math.max(peak,Math.abs(ch[i]));
+    // Leave the noise floor intact, compress short spikes above -14 dBFS.
+    gain[k]=peak>.2?(.2+.07*Math.tanh((peak-.2)/.1))/peak:1;
+    if(k%1024===1023)await new Promise(done=>setTimeout(done,0));
+  }
+  // Both ends of each block must be below its ceiling, even at the loop.
+  const wrap=i=>(i+gain.length)%gain.length;
+  let scale=1;
+  for(let k=-32;k<gain.length;k++){
+    const next=Math.min(gain[wrap(k)],gain[wrap(k+1)],scale+(1-scale)*.16);
+    if(k>=0&&(scale!==1||next!==1)){
+      const first=k*block,end=Math.min(n,first+block),slope=(next-scale)/(end-first);
+      for(const ch of channels)for(let i=first;i<end;i++)ch[i]*=scale+slope*(i-first);
+    }
+    scale=next;
+    if(k>=0&&k%1024===1023)await new Promise(done=>setTimeout(done,0));
+  }
+}
 const sound=(()=>{
   let ac,out,fx,bed,noise,filter,master=.75,rain=.8,effects=.64,mute=false;
   let silence=0,weatherGain,sceneGain,output,wet=.7;
@@ -16,6 +44,7 @@ const sound=(()=>{
   // Local file media may be opaque to Web Audio. Let the browser play it
   // directly when opening the unpacked sources via file://.
   let direct=location.protocol==='file:'&&!track.src.startsWith('data:');
+  let duck,stereoBus,channels,check;
   let probe,samples,blocked=false,loading=0,fallbacks=0,playing=false,epoch=0;
   const media=[track,...layers.map(l=>l.media)];
   // A single audio clock drives all three beds. Decoding the portable
@@ -38,6 +67,7 @@ const sound=(()=>{
       }
       const buffer=await ac.decodeAudioData(bytes);
       if(!buffer||!buffer.length)throw Error('Empty track');
+      await softenBed(buffer);
       source.buffer=buffer;
     }catch{
       // A failed layer gets a quiet, band-limited wash. It still uses
@@ -69,6 +99,7 @@ const sound=(()=>{
       layer.media.muted=mute;layer.media.volume=master*rain*layer.level;
     }
     if(!ac)return;
+    if(mute||!master)cancelTest();
     out.gain.setTargetAtTime(mute?0:master,now,.035);
     bed.gain.setTargetAtTime(rain,now,.04);
     fx.gain.setTargetAtTime(effects,now,.04);
@@ -93,8 +124,17 @@ const sound=(()=>{
       if(ac.createAnalyser){
         probe=ac.createAnalyser();probe.fftSize=1024;samples=new Float32Array(probe.fftSize);
         limiter.connect(probe).connect(ac.destination);
+        if(ac.createChannelSplitter&&ac.createStereoPanner){
+          const splitter=ac.createChannelSplitter(2);
+          limiter.connect(splitter);
+          channels=[0,1].map(i=>{
+            const meter=ac.createAnalyser();meter.fftSize=1024;
+            splitter.connect(meter,i);return meter;
+          });
+        }
       }else limiter.connect(ac.destination);
-      fx.connect(out);bed.connect(out);
+      duck=ac.createGain();stereoBus=ac.createGain();
+      fx.connect(out);bed.connect(duck).connect(out);stereoBus.connect(out);
       filter=ac.createBiquadFilter();filter.frequency.value=14000;
       weatherGain=ac.createGain();weatherGain.gain.value=0;
       filter.connect(weatherGain).connect(bed);
@@ -229,7 +269,7 @@ const sound=(()=>{
     if(wet&&mix.rain)chance('drop',.48,2.2,p=>voice(670,1220,.022*wet*mix.rain,.17,p));
     output=fx;
   }
-  function voice(f,stop,level,span,pan=0,delay=0,wind=false){
+  function voice(f,stop,level,span,pan=0,delay=0,wind=false,bus=output){
     if(level<.00002)return;
     let src=wind?ac.createBufferSource():ac.createOscillator(),tone=src;
     if(wind){
@@ -243,8 +283,8 @@ const sound=(()=>{
     env.gain.setValueAtTime(0,now);
     env.gain.linearRampToValueAtTime(level,now+min(.004,span*.14));
     env.gain.exponentialRampToValueAtTime(.000015,now+span);
-    tone.connect(env).connect(p).connect(output);
-    src.start(now);src.stop(now+span+.03);
+    tone.connect(env).connect(p).connect(bus);
+    src.start(now);src.stop(now+span+.03);return src;
   }
   const playVoice=voice;
   function cue(type,x=0,info,z=0,yaw=0){
@@ -423,6 +463,57 @@ const sound=(()=>{
       }
     }
   }
-  return {start,cue,air,mix,signal,stop(){track.pause();layers.forEach(l=>l.media.pause());playing=false;epoch++;if(ac)ac.suspend()?.catch(()=>{})},
+  function ripple(pan){
+    if(!ac||mute||!rain||!mix.water)return;
+    voice(670,1220,.014*mix.water,.17,pan,0,false,sceneGain);
+    voice(1230,1330,.006*mix.water,.26,pan,.034,false,sceneGain);
+  }
+  function cancelTest(){
+    if(!check)return;
+    for(const node of check.nodes)node.stop();
+    check=null;
+    duck.gain.cancelScheduledValues(ac.currentTime);
+    duck.gain.setTargetAtTime(1,ac.currentTime,.09);
+    return true;
+  }
+  function testStereo(){
+    if(mute||!master)return 'Turn sound on at a low volume first.';
+    if(direct||!channels)return 'Stereo check needs the Web Audio edition.';
+    if(check)return;
+    start();
+    const now=ac.currentTime;
+    check={at:now,nodes:[],score:[0,0],wall:performance.now()};
+    duck.gain.setTargetAtTime(.003,now,.025);
+    duck.gain.setTargetAtTime(1,now+2,.16);
+    for(let i=0;i<2;i++){
+      const side=i?1:-1,at=.28+i;
+      check.nodes.push(voice(825,540,.054,.55,side,at,false,stereoBus),
+        voice(1660,1100,.017,.34,side,at+.084,false,stereoBus));
+    }
+  }
+  function checkStatus(){
+    if(!check)return null;
+    if(blocked||performance.now()-check.wall>5500){
+      cancelTest();return 'Playback interrupted. Tap to retry.';
+    }
+    const time=ac.currentTime-check.at;
+    if(time>=2){
+      const passed=check.score.every(x=>x>.0002);
+      check=null;
+      return passed?'Left → right signals verified. Did they match your headphones?':'Inconclusive. Keep this tab open and retry.';
+    }
+    const side=time<1?0:1;
+    if(time%1>.28){
+      const rms=channels.map(meter=>{
+        meter.getFloatTimeDomainData(samples);
+        let energy=0;
+        for(const v of samples)energy+=v*v;
+        return Math.sqrt(energy/samples.length);
+      });
+      check.score[side]=max(check.score[side],rms[side]-4*rms[1-side]);
+    }
+    return side?'Listen on the right…':'Listen on the left…';
+  }
+  return {start,cue,air,mix,signal,ripple,testStereo,checkStatus,cancelTest,stop(){cancelTest();track.pause();layers.forEach(l=>l.media.pause());playing=false;epoch++;if(ac)ac.suspend()?.catch(()=>{})},
     levels(a,b,c,d){master=a;rain=b;effects=c;mute=d;mixLevels()}};
 })();

@@ -38,6 +38,7 @@ function showBook(){
   byId('reedSky').textContent='Sky · '+['Dusk','Rain','Snow'][game.reeds.sky];
   byId('reedHome').hidden=!safe||!game.district||returnTo==='vista';
   for(let id of ['weather','light','season'])byId(id).disabled=!!game.district;
+  byId('stereoCheck').hidden=!preview;
   byId('region').textContent=preview?'Sound garden':env.area?.name||closest(p,camps).name;
   byId('objective').textContent=(game.district?'Find the island, bamboo grove and rooftop bells. U to jump, G to return.':preview?'All layers unlocked. Choose a vista and set your mix.':
     game.stage===5?chapter(game):game.quiet?'Find a keeper, solve their puzzle and ring the bell.':'Defeat guardians to restore the five sounds.')+
@@ -288,6 +289,15 @@ function refreshGarden(){
   byId('gardenLevel').value=byId('master').value;
   gardenMeter();
 }
+function updateStereoCheck(){
+  const message=sound.checkStatus();
+  if(message)labelHud('stereoResult',message);
+}
+byId('testStereo').onclick=()=>{
+  const reason=sound.testStereo();
+  if(reason)labelHud('stereoResult',reason);
+  else updateStereoCheck();
+};
 function gardenMeter(){
   const {state,rms}=sound.signal();
   const off=state==='Enable sound'||state==='Muted'||preview&&silentBeds();
@@ -297,7 +307,9 @@ function gardenMeter(){
 }
 function silentBeds(){
   const sky=skyAt(game);
-  return !sound.mix.wind&&!sound.mix.water&&(!sound.mix.rain||!sky.rain&&!sky.snow);
+  // A chimes-only or wildlife-only mix can have long intentional silences.
+  const m=sound.mix;
+  return !(m.wind||m.water||m.chimes||m.wild||m.fire||m.thunder&&sky.storm||m.rain&&(sky.rain||sky.snow));
 }
 function enableGarden(){
   if(+byId('master').value===0)byId('master').value=65;
@@ -309,7 +321,7 @@ function enableGarden(){
 }
 byId('gardenLevel').oninput=()=>{
   byId('master').value=byId('gardenLevel').value;
-  if(+byId('master').value&&(muted||sound.signal().state==='Enable sound'))enableGarden();
+  if(+byId('master').value&&(muted||+byId('ambient').value===0||sound.signal().state==='Enable sound'))enableGarden();
   else{sync();gardenMeter()}
 };
 byId('gardenPlay').onclick=()=>{

@@ -1,10 +1,17 @@
-# Veil of Rain · Rain Script v1.0
+# Veil of Rain · Rain Script v1.0.1
 
 The valley has gone quiet. Only the rain is left. Five guardians hold the sounds of the forest, and you can bring them back with a sword or with a little patience.
 
 ![The traveller and fox at the Reed Moon gate](assets/reed.jpg)
 
-## [Play v1.0 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+## [Play v1.0.1 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+
+## 1.0.1 · Mobile controls and headphone check
+
+- Choose **Sound Garden → Mix → Headphone check** at low volume. Listen for one soft sound on the left, then one on the right. This checks the browser’s output before it reaches the device. No microphone is used.
+- A shared stereo envelope reduces sudden peaks in decoded rain, brook and grove recordings. Water ripples follow the water slider. A quiet wildlife or chimes mix keeps its settings when you unmute.
+- Guard, Dodge and Slash stay on the bottom row as skills appear. Changing cameras keeps the stick engaged. Slow motion now changes on simulation steps so the same parry leaves the same counter time across tested display intervals.
+- See [test results](PLAYTEST.md#mobile-and-audio-v101) for coverage and limits.
 
 ## Rain Script · 1.0
 
@@ -23,7 +30,7 @@ The valley has gone quiet. Only the rain is left. Five guardians hold the sounds
 Open **Sound Garden** on the title screen. Tap the water in **Lotus Drift** to send ripples between the koi. Use the arrows to visit **Snow Lanterns**, where snow falls across the moonlit gate. Four 3D vistas are also available. **Wallpaper** or **H** hides the controls and requests full screen when supported. Tap the scene to bring the controls back. This is an in-browser wallpaper. Keep the tab visible for audio.
 
 - **Mix** or **V** opens weather, light, season, framing and seven sound layers. The Garden remembers its own scene and mix. Master volume and mute are shared with the game.
-- **Live** means the audio meter is picking up a signal after the limiter. **M** toggles mute. If you see **Play sound**, tap it to resume audio or recover from zero volume. If all continuous layers are silent, this restores the water layer. Also check the browser tab and device volume.
+- **Live** means the audio meter is picking up a signal after the limiter. **M** toggles mute. If you see **Play sound**, tap it to resume audio or recover from zero volume. If the mix has no active layers, this restores the water layer. Also check the browser tab and device volume.
 - The portable build decodes the three recordings into looping Web Audio sources. **Soft ambience** indicates a filtered noise substitute when a track cannot decode. Opening unpacked files locally uses direct media playback.
 
 ## Reed House and winter light · 0.8.1
@@ -223,7 +230,7 @@ node build.cjs
 
 The build bundles source, CSS and all three ambient tracks into **Veil-of-Rain.html**. Supply an unused output path to create a second copy. For optional local hosting run `python -m http.server 8000` in this directory and open [localhost](http://localhost:8000/).
 
-The optional integration check uses Node.js 24 and `@napi-rs/canvas`. After building, run `node tests/browser.cjs Veil-of-Rain.html` with that package installed. Repeat with `--touch` to exercise portrait and landscape touch handlers, including simultaneous guard presses and pointer cancellation. Use `--story` to check the prologue, fifth bell transition, epilogue and save migration. Use `--garden` and `--garden --touch` for the six wallpapers, sound recovery and preference isolation. Use `--ink` to exercise Rain Script, input release and the performance report. It executes the bundled scripts using a native canvas, a simulated DOM and stubbed Web Audio. It cannot assess sound quality, browser layout or touch latency.
+The optional integration check uses Node.js 24 and `@napi-rs/canvas`. After building, run `node tests/browser.cjs Veil-of-Rain.html` with that package installed. Repeat with `--touch` to exercise portrait and landscape touch handlers, including simultaneous guard presses and pointer cancellation. Use `--story` to check the prologue, fifth bell transition, epilogue and save migration. Use `--timing` to compare a counter across five frame rates. The recorded audio checks use FFmpeg if installed. Use `--garden` and `--garden --touch` for the six wallpapers, sound recovery and preference isolation. Use `--ink` to exercise Rain Script, input release and the performance report. It executes the bundled scripts using a native canvas, a simulated DOM and stubbed Web Audio. It cannot assess sound quality, browser layout or touch latency.
 
 - `src/story.js` defines dialogue, unlocks, replies and bond progression. `src/theatre.js` stages the animated memories in a separate 3D scene.
 - `src/living.js` manages the sky, stories and puzzles. `src/wild.js` manages animal behaviour, dry paths, fox commands and keepsakes. `src/places.js` and `src/weather.js` draw their models and effects.

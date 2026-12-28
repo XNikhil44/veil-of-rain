@@ -99,3 +99,14 @@ Cloud Chrome showed the 3D Journey on launch and accepted movement, guard, dodge
 - Try a cold launch on iOS Safari and Android Chrome. Check a locked screen and a tab switch. If audio needs a new gesture, use Play sound. Listen for pops at the loop boundary and check that the mix stays gentle with headphones.
 - Change scenes in portrait and landscape. Confirm touch ripples line up after zoom and full screen. Check that a tap restores the controls.
 - Use the phone checklist above to measure performance and ask independent players to try the first bell. No physical phone, headphone listening test or external playtest is included in these results.
+
+## Mobile and audio v1.0.1
+
+28 December 2026. All 104 Node tests passed with FFmpeg installed. The bundled harness passed default, story, ink, touch, timing, Garden and touch Garden runs.
+
+- **Audio**. The three decoded stereo sources had peaks of −5.26 dBFS for rain, −3.46 for brook and +1.67 for grove in floating-point samples. After processing, each peaked near −11.4 dBFS before mixing. The cloud Chrome preview measured left and right separately after the output limiter. The test lowers the ambience while the cues play. The result describes the browser signal. Direct local media playback bypasses decoded-buffer processing.
+- **Timing**. With an identical guard and impact, 500 ms of wall time previously advanced 43 to 46 simulation steps depending on frame spacing. Now each run at 10, 20, 30, 60 and 120 Hz advances 44 steps with 433 ms of counter time left. Reproduce with `node tests/browser.cjs Veil-of-Rain.html --timing`.
+- **Combat**. Cloud desktop Chrome showed an initial 38 FPS sample followed by 57 FPS with a 17 ms p95 frame interval and one frame over 50 ms in the last 120 frames. This used Canvas + Ink at 446 × 306. Performance varies by device.
+- **Layout**. A preview-only touch layout in Chrome covered 390 × 844, 844 × 390 and 320 × 568. A portrait HUD overlap and a keyboard-only practice hint were corrected. Simulated pointer tests exercise camera changes during movement, multiple touches, cancellation, rotation and aerial actions.
+
+Physical Android and iOS performance, Bluetooth delay and actual headphone playback remain unverified. To finish those checks, use the phone checklist above, listen for left then right under **Sound Garden → Mix → Headphone check**, then enable **Show device FPS and frame times** and pause after a minute of Parry practice. The measurements stay on the device.

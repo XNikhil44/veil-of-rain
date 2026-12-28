@@ -306,3 +306,34 @@ summary{color:var(--gold);cursor:pointer;font:15px Georgia}
  #title nav button{font-size:14px}
  #title nav.trails{width:min(540px,90vw)}
 }
+
+/* Keep Guard, Dodge and Slash under the same thumb as skills appear. */
+#actions{right:max(3vw,env(safe-area-inset-right));bottom:max(5vh,env(safe-area-inset-bottom));grid-template-columns:repeat(3,auto)}
+#actions button{width:clamp(44px,min(13vw,13vh),64px);height:clamp(44px,min(13vw,13vh),64px)}
+#actions button[data-action=guard]{grid-area:4 / 1}
+#actions button[data-action=dodge]{grid-area:4 / 2}
+#actions button[data-action=hit]{grid-area:4 / 3}
+#pad{left:max(4vw,env(safe-area-inset-left));bottom:max(7vh,env(safe-area-inset-bottom))}
+#gardenDock{bottom:max(5vh,20px,env(safe-area-inset-bottom))}
+#stereoCheck{display:flex;align-items:center;gap:.85em;margin:14px 0 20px}
+#stereoCheck button{flex:0 0 auto;min-height:44px;border-radius:8px;color:#adf4de}
+#stereoResult{font:13px/1.4 Arial,sans-serif;color:#cae7e4}
+@media(max-width:360px){
+ #stereoCheck{display:grid;gap:5px}
+ #pad{width:96px;height:96px}
+}
+@media(orientation:portrait) and (max-width:700px){
+ #title{overflow-x:hidden;padding-inline:5vw}
+ #hud{display:flex;flex-direction:column;align-items:center;padding-top:calc(max(2vh,env(safe-area-inset-top)) + 92px)}
+ #health,#tools{top:max(2vh,env(safe-area-inset-top))}
+ #goal,#tip,#notice{position:static;transform:none}
+ #goal{max-width:94vw}
+ #tip,#notice,#tip:empty+#notice{padding:4px 10px;max-width:95vw;font:13px/1.3 Georgia,serif}
+ #frameReadout{top:auto;bottom:max(4px,env(safe-area-inset-bottom));font-size:10px;padding:3px}
+}
+@media(orientation:landscape) and (max-height:550px){
+ #health{left:max(3vw,env(safe-area-inset-left))}
+ #tools{right:max(3vw,env(safe-area-inset-right))}
+ #tools button{padding:8px}
+ #frameReadout{top:auto;bottom:1vh;font-size:10px;padding:2px}
+}

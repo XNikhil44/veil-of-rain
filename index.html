@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#07141b">
-<title>Veil of Rain · Rain Script · v1.0</title>
+<title>Veil of Rain · Rain Script · v1.0.1</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,7 +14,7 @@
 <audio id="grove" loop preload="auto" src="assets/grove.mp3"></audio>
 <main id="title" class="screen">
   <div class="cover">
-    <div class="kicker"><svg viewBox="0 0 40 40" width="39" height="39" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M6 11Q20 15 34 11 M9 17H31 M14 13L12 29 M26 13L28 29 M20 13V17 M8 28H32 M14 32H26"/></svg> RAIN SCRIPT　/　1.0</div>
+    <div class="kicker"><svg viewBox="0 0 40 40" width="39" height="39" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M6 11Q20 15 34 11 M9 17H31 M14 13L12 29 M26 13L28 29 M20 13V17 M8 28H32 M14 32H26"/></svg> RAIN SCRIPT　/　1.0.1</div>
     <h1>Veil <i>of</i> Rain</h1>
     <p id="copy">The rain writes in ink.<br>Your footsteps and your blade bring colour back.</p>
     <nav aria-label="Play">
@@ -88,6 +88,10 @@
  <label>Light<select id="light"><option>Cycle</option><option>Dawn</option><option>Day</option><option>Dusk</option><option>Night</option></select></label>
  <label>Season<select id="season"><option>Autumn</option><option>Winter</option><option>Spring</option><option>Summer</option></select></label>
  <label>Vista<select id="vista"><option>Maple pond</option><option>Red bridge</option><option>Bamboo pool</option><option>Bell court</option><option>Lotus Drift</option><option>Snow Lanterns</option></select></label>
+ </div>
+ <div id="stereoCheck" hidden>
+   <button id="testStereo">Headphone check</button>
+   <output id="stereoResult" aria-live="polite">At low volume, listen for left, then right.</output>
  </div>
  <div class="caps">Sound layers</div>
  <label id="rowrain">Rain<input id="mixrain" type="range" min="0" max="100"></label>

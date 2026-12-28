@@ -14,7 +14,7 @@ function write(key,value){
   try{localStorage.setItem('veil.bells.'+key,JSON.stringify(value));return true}catch{return false}
 }
 const slot=q=>q?'peaceful':'journey';
-const guard=guardInput();
+const guard=guardInput(),echoTouches=new Set();
 const legacy=read('valley',null);
 const slots={journey:read('journey',null),peaceful:read('peaceful',null)};
 if(legacy&&Array.isArray(legacy.cleared)&&!slots[slot(legacy.quiet)]){
@@ -63,18 +63,21 @@ function fit(){
   const portraitScene=mode==='story'&&innerWidth/innerHeight<.87;
   const ratio=innerWidth/innerHeight/(portraitScene?.56:1);
   const duel=mode!=='title'&&!!game.arena;
-  scene.height=round(clamp((duel?560:705)/ratio,duel?315:352,664));
-  scene.width=round(clamp(scene.height*ratio,320,1000));
+  let heightPx=round(clamp((duel?560:705)/ratio,duel?315:352,664));
+  let widthPx=round(clamp(heightPx*ratio,320,1000));
   if(mode==='vista'||mode==='photo'&&photoFrom==='vista'){
     const art=game.life.vista>=4;
-    scene.height=round(min(innerHeight,art?980:660,(art?1560:980)/ratio));
-    scene.width=round(scene.height*ratio);
+    heightPx=round(min(innerHeight,art?980:660,(art?1560:980)/ratio));
+    widthPx=round(heightPx*ratio);
   }else if(mode==='story'||mode!=='title'&&thirdPerson.active(game)){
     const cpu=mode==='run'&&thirdPerson.backend(game)==='Canvas';
     const maxH=cpu?min(306,554/ratio):min(760,1280/ratio);
     const scale=mode==='run'?(cpu?max(.72,pixelBudget):pixelBudget):1;
-    scene.height=round(min(maxH,innerHeight)*scale);scene.width=round(scene.height*ratio);
+    heightPx=round(min(maxH,innerHeight)*scale);widthPx=round(heightPx*ratio);
   }
+  // Resizing resets the backing store even when the value did not change.
+  if(scene.width!==widthPx)scene.width=widthPx;
+  if(scene.height!==heightPx)scene.height=heightPx;
   if(mode==='title'){
     cam.x=ratio<1?0:-scene.width*.183/P;
     cam.z=ratio<1?5.6:-1.45;
@@ -91,8 +94,12 @@ inkMode.onchange=()=>{
   if(!game.lesson)write('inkMode',inkMode.checked);
   applyInk();
 };
-function resetKeys(){pad.id=null;thirdPerson.cancelDrag();game.life.sense=false;guard.reset();keys.clear();pad.x=pad.z=0;byId('pad').firstElementChild.style.transform=''}
+function resetKeys(){pad.id=null;thirdPerson.cancelDrag();game.life.sense=false;guard.reset();echoTouches.clear();keys.clear();pad.x=pad.z=0;byId('pad').firstElementChild.style.transform=''}
 function layout(keepInput=false){
+  if(mode!=='field'||!preview){
+    sound.cancelTest();
+    labelHud('stereoResult','At low volume, listen for left, then right.');
+  }
   if(!keepInput)resetKeys();
   wasCinema=!!game.finisher;
   byId('theatre').hidden=mode!=='story';
@@ -140,7 +147,7 @@ function layout(keepInput=false){
   if(end){
     byId('result').textContent=mode==='won'?(trainingOnly?'Warden defeated · '+game.parries+' deflections. Your journey save is untouched.':chapter(game)):'The bell is still calling. Retry the duel with full health.';
   }
-  last=0;lag=0;simLast=0;
+  if(!keepInput){last=0;lag=0;simLast=0}
   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
 }
 function message(text,seconds=2.4){note=text;expiry=game.time+seconds}
@@ -178,7 +185,7 @@ function eventCue(type,x,z,n){
 
     if(game.life.trial||game.arena?.outpost||game.district){cam.x=game.hero.x;cam.z=game.hero.z}
     fit();
-    message(game.practice?'Tap guard on cyan. E to leave.':touchMode?'Jump, then Slash or Heavy':'U · Jump, then J to cut or T to tackle',1.6);
+    message(game.practice?(touchMode?'Tap Guard on cyan, then Slash':'Tap guard on cyan. E to leave.'):touchMode?'Jump, then Slash or Heavy':'U · Jump, then J to cut or T to tackle',1.6);
   }
   if(type==='clear'){if(game.life.scenes)game.curtain=n+1;fit();message(voices[n]+' restored'+(game.quiet?'':' · '+boons[n]),4)}
   if(type==='story')message(n,6);
@@ -255,7 +262,7 @@ function switchCamera(){
   }else{
     game.follow=!game.follow;thirdPerson.reset(game);
   }
-  fit();layout();
+  fit();layout(true);
 }
 function changeSky(){
   if(!game.district)return;
@@ -291,7 +298,7 @@ byId('mute').onclick=()=>{muted=!muted;sync()};
 const map={KeyT:'heavy',KeyB:'sense',KeyX:'stance',KeyC:'stealth',KeyW:'up',KeyA:'left',KeyS:'down',KeyD:'right',ArrowUp:'up',ArrowDown:'down',
   ArrowLeft:'left',ArrowRight:'right',Space:'dodge',KeyJ:'hit',KeyK:'guard',KeyE:'use',KeyR:'listen',KeyQ:'heal',KeyF:'thrust',KeyL:'moon'};
 function movement(){
-  const v={sense:keys.has('sense'),hold:guard.held(),run:keys.has('ShiftLeft')||keys.has('ShiftRight')||game.life.running,x:keys.has('right')-keys.has('left')+pad.x,z:keys.has('down')-keys.has('up')+pad.z};
+  const v={sense:keys.has('sense')||echoTouches.size>0,hold:guard.held(),run:keys.has('ShiftLeft')||keys.has('ShiftRight')||game.life.running,x:keys.has('right')-keys.has('left')+pad.x,z:keys.has('down')-keys.has('up')+pad.z};
   if(game.district&&touchMode&&hypot(pad.x,pad.z)>.86)v.run=true;
   return thirdPerson.active(game)?thirdPerson.moveInput(v):v;
 }
@@ -301,14 +308,22 @@ function advance(now){
   if(!Number.isFinite(now)||now>1e12)now=performance.now();
   if(!simLast)simLast=now;
   if(now<=simLast)return;
-  lag+=min(.125,(now-simLast)/1000)*(game.life.slow&&!byId("still").checked?.54:1);simLast=now;
-  const v=movement();
-  while(lag>=STEP){game.step(STEP,v);lag-=STEP}
+  // Keep the remainder in wall seconds. A parry can start or end slow
+  // motion part way through a long frame, including during a touch event.
+  lag+=min(.125,(now-simLast)/1000);simLast=now;
+  const v=movement(),motion=!byId('still').checked;
+  while(mode==='run'){
+    const cost=motion&&game.life.slow?STEP/.54:STEP;
+    if(lag+1e-10<cost)break;
+    lag=max(0,lag-cost);
+    game.step(STEP,v);
+  }
 }
 function down(key,time,source="keyboard"){
   if(mode!=='run'||game.finisher)return;
   advance(time);
-  if(['sense','up','down','left','right'].includes(key))keys.add(key);
+  if(key==='sense'&&source!=='keyboard')echoTouches.add(source);
+  else if(['sense','up','down','left','right'].includes(key))keys.add(key);
   else {
     if(key==='guard')guard.press(source);
     game.action(key,movement());
@@ -357,7 +372,7 @@ addEventListener('keydown',e=>{
     return;
   }
   if(mode!=='run')return;
-  if(e.code==='KeyH'&&!e.repeat){hud=!hud;layout()}
+  if(e.code==='KeyH'&&!e.repeat){hud=!hud;layout(true)}
   if(e.code==='KeyM'&&!e.repeat)byId('mute').click();
   if(map[e.code]){e.preventDefault();if(!e.repeat)down(map[e.code],e.timeStamp)}
 });
@@ -373,7 +388,7 @@ scene.onpointerdown=e=>{
     if(!hud){gardenHud(true);return}
     if(game.life.vista>=4&&!byId('still').checked){
       gardenArt.touch(e.clientX/innerWidth,e.clientY/innerHeight,game.life.elapsed,game.life.zoom);
-      sound.cue('drop',e.clientX/innerWidth*2-1);
+      sound.ripple(e.clientX/innerWidth*2-1);
     }
     return;
   }
@@ -406,7 +421,7 @@ for(let b of document.querySelectorAll('[data-action]')){
   b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);down(b.dataset.action,e.timeStamp,e.pointerId)};
   if(b.dataset.action==='sense')b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{
     if(mode==='run')advance(e.timeStamp);
-    keys.delete('sense');
+    echoTouches.delete(e.pointerId);
   };
   if(b.dataset.action==='guard')b.onlostpointercapture=b.onpointerup=b.onpointercancel=releaseGuard;
 }
@@ -436,6 +451,7 @@ addEventListener('blur',()=>{if(mode==='run')toggle();resetKeys()});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     if(mode==='run')toggle();
+    if(mode==='field'&&preview&&sound.cancelTest())labelHud('stereoResult','Playback interrupted. Tap to retry.');
     sound.stop();
   }else if(mode!=='title'&&mode!=='pause')sound.start();
 });
@@ -455,7 +471,7 @@ function updateHud(){
   byId('arts').hidden=!e||touchMode;
   for(const [id,touch,title,cd,cost] of [['flash','touchf','F · Rainstep',p.thrustCd,23],['crescent','touchl','L · Moon Arc',p.moonCd,30]]){
     const b=byId(touch);b.hidden=!e;
-    b.textContent=cd?cd.toFixed(1):touch==='touchf'?'Step':'Arc';
+    labelHud(touch,cd?cd.toFixed(1):touch==='touchf'?'Step':'Arc');
     labelHud(id,title+(cd?'   '+cd.toFixed(1)+'s':''));
     byId(id).style.opacity=b.style.opacity=(cd||p.energy<cost)?.55:1;
   }
@@ -550,6 +566,7 @@ function tick(now){
   if(mode==='vista'||mode==='field'&&returnTo==='vista'){
     if(mode==='vista')game.life.elapsed+=dt;
     sound.air(game.hero.x,game.hero.z,true,game);
+    if(mode==='field'&&preview)updateStereoCheck();
     if(mode==='vista'){
       if(now>=(tick.meterAt||0)){gardenMeter();tick.meterAt=now+116}
       // An idle backdrop can sleep between frames. Input and audio keep

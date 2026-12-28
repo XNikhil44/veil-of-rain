@@ -39,6 +39,24 @@ function key(code){listeners.keydown({code,timeStamp:now,preventDefault(){}})}
 function up(code){listeners.keyup({code,timeStamp:now})}
 assert.ok(ready);assert.ok(!game.assist);assert.deepEqual(slots.journey.cleared,[0]);
 const campaignBefore=JSON.stringify(slots);
+if(process.argv.includes('--timing')){
+  const samples=[];
+  for(const hz of [120,60,30,20,10]){
+    nodes.train.click();
+    const e=game.foes[0],h=game.hero;
+    Object.assign(e,{x:h.x,z:h.z-1.82,angle:0,wind:.05,duration:.5,reach:3,arc:1.4,move:'cut',turn:1});
+    h.angle=Math.PI;
+    const time=now+=2000;
+    down('guard',time,7);
+    for(let i=1;i<=hz/2;i++)advance(time+1000*i/hz);
+    samples.push([hz,game.parries,Math.round(game.time*120),h.riposte.toFixed(4)]);
+    title();
+  }
+  assert.deepEqual(samples.map(s=>s.slice(1)),samples.map(()=>samples[0].slice(1)));
+  assert.equal(samples[0][1],1);
+  console.log('PASS same parry and counter at 10, 20, 30, 60 and 120 Hz',samples);
+  return;
+}
 if(process.argv.includes('--garden')){
  nodes.garden.click();play(3);
  assert.equal(mode,'vista');assert.equal(game.life.vista,4);
@@ -64,7 +82,16 @@ if(process.argv.includes('--garden')){
    if(!i)assert.equal(nodes.vistaName.textContent,'Snow Lanterns');
  }
  nodes.gardenMix.click();
+ nodes.testStereo.click();assert.match(nodes.stereoResult.textContent,/Web Audio/);
  for(const k of ['wind','rain','water']){nodes['mix'+k].value=0;nodes['mix'+k].oninput()}
+ nodes.back.click();play(3);
+ assert.notEqual(nodes.signalText.textContent,'Play sound');
+ key('KeyM');assert.ok(muted);key('KeyM');assert.equal(sound.mix.water,0);
+ nodes.ambient.value=0;nodes.ambient.oninput();
+ nodes.gardenLevel.value=42;nodes.gardenLevel.oninput();
+ assert.ok(+nodes.ambient.value>0);assert.equal(+nodes.master.value,42);
+ nodes.gardenMix.click();
+ for(const k of soundKeys){nodes['mix'+k].value=0;nodes['mix'+k].oninput()}
  nodes.back.click();play(3);
  assert.equal(nodes.signalText.textContent,'Play sound');
  nodes.gardenPlay.click();assert.ok(sound.mix.water>0);
@@ -140,6 +167,12 @@ if(touchMode){
  nodes.foxMenu.click();nodes.recallFox.click();play();assert.equal(game.life.fox.mode,'follow');
  nodes.pad.onpointerdown({...pointer(1),clientX:90,clientY:48});play(2);
  assert.ok(pad.x>.95&&game.hero.moving);
+ nodes.angle.click();assert.equal(pad.id,1);assert.ok(pad.x>.95);
+ nodes.angle.click();assert.equal(pad.id,1);
+ const echo=button('sense');
+ echo.onpointerdown(pointer(10));echo.onpointerdown(pointer(11));
+ echo.onpointercancel(pointer(10));assert.ok(movement().sense);
+ echo.onlostpointercapture(pointer(11));assert.ok(!movement().sense);
  nodes.pad.onpointerdown({...pointer(55),clientX:0,clientY:48});
  nodes.pad.onpointercancel(pointer(55));assert.ok(pad.x>.95);
  nodes.pad.onlostpointercapture(pointer(1));assert.equal(pad.x,0);
