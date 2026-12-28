@@ -58,7 +58,7 @@ function effects(g,canvas,c,lights,composite=false){
   ctx.fillStyle='rgba(255,253,137,'+bright+')';ctx.fillRect(q[0],q[1],2,2)
  }
  ctx.globalCompositeOperation='source-over';
- if(g.still)return;
+ if(g.still||g.game.interior>.52)return;
  if(g.sky===1){
   ctx.lineWidth=.85;ctx.strokeStyle='#c1ecee6a';ctx.beginPath();
   for(let i=0;i<700;i++){
@@ -68,6 +68,23 @@ function effects(g,canvas,c,lights,composite=false){
   ctx.stroke();
  }else {
   const snow=g.sky===2;
+  if(snow){
+   // Bounded footfall history. No per-flake lifetime state.
+   for(const b of g.tracks){
+    const age=t-b.t;
+    if(age<0||age>.58||b.indoor)continue;
+    const n=b.ice?3:Math.min(40,12+Math.floor(3*b.stride)),y=max(0,land(b.x,b.z));
+    for(let j=0;j<n;j++){
+      const seed=j*13.37+b.t*37,drag=(1-Math.exp(-4*age))*.25;
+      const Y=y+.035+age*(.86+.74*sin(seed)+.65*(j%3))-5.5*age*age;
+      if(Y<y)continue;
+      const a=b.a+PI+sin(seed*7.2)*1.37,s=drag*(1.4+.83*cos(seed));
+      const q=projectPoint([b.x+s*sin(a),Y,b.z+s*cos(a)]);if(!q)continue;
+      const w=max(.65,q[2]*(j%13===0?.046:j%3?.013:.024));
+      ctx.fillStyle=j%3?'#f4faffc0':'#c3e3ff7b';ctx.fillRect(q[0],q[1],w,w);
+    }
+   }
+  }
   for(let i=0;i<(snow?420:51);i++){
    let s=1+i%4,x=(i*367.24+t*s*9+sin(t+i)*21)%(w+100)-50,y=(i*151.37+t*s*17)%(h+36)-15;
    ctx.fillStyle=snow?'#ffffffad':i%3?'#ed6e32c4':'#a71e20ba';

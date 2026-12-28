@@ -1,10 +1,18 @@
-# Veil of Rain · The Sixth Voice v0.8
+# Veil of Rain · The Sixth Voice v0.8.1
 
 The valley has gone quiet. Only the rain is left. Five guardians hold the sounds of the forest, and you can bring them back with a sword or with a little patience.
 
 ![The traveller and fox at the Reed Moon gate](assets/reed.jpg)
 
-## [Play v0.8 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+## [Play v0.8.1 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+
+## Reed House and winter light · 0.8.1
+
+- Select **Reed House · 3D** for a visit using the peaceful slot. In your main journey, light the camp to the right of the starting path with **E / Use**. Walk north through the sliding screens. The doors open from either side and wait until you leave.
+- Downstairs, pour tea in the dining room or read a letter in the study. Take the cedar stairs on the right, walking north. Upstairs, visit the bath, head south into the hall, then try the bedroom or the wind chime. **E / Use** interacts, **R** stands up. Walk south down the stairs to return.
+- The fox settles its paws during petting and feeding. Its tail keeps a continuous rhythm during mood changes. Buffered dodges preserve the direction of the tap. A guard tap can queue during the last 65 ms of attack lock or a dodge.
+- In **Reed Moon · 3D**, cycle **N** to snow. Walk across the frozen lake to the bell. Expect longer braking, small bursts of powder and a softer sound over ice. Dusk and rain restore swimming.
+- The custom WebGL renderer uses a procedural sky, material highlights, a clipped reflection, filtered sunlight, screen-space contact shading, half-resolution mist and a film curve. The canvas fallback uses simpler shading and reflections. During sustained slow frames the game lowers the internal resolution while retaining 120 Hz simulation steps.
 
 ## The Sixth Voice
 

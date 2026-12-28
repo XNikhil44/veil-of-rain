@@ -15,7 +15,7 @@ function wildState(r,s){
     ({x,z,home:{x,z},a:i,phase:i*2,speed:0,alarm:0,graze:0}));
   r.flocks=[[-1.5,1],[-8,-17],[10,-39],[32,-35],[-32,-14],[6,-64],[-2,10],[5,8]]
     .map(([x,z],i)=>({x,z,district:i>=6,flight:0,away:0}));
-  Object.assign(r.fox,{speed:0,sit:0,curl:0,ears:0,nose:0,happy:0,head:0,pause:0,
+  Object.assign(r.fox,{speed:0,tailPhase:0,sit:0,curl:0,ears:0,nose:0,happy:0,head:0,pause:0,
     mode:'follow',act:'',clock:0,contact:0,paws:[],lastStep:0,attention:0,lead:null});
 }
 function stopOuting(g){
@@ -23,9 +23,9 @@ function stopOuting(g){
   Object.assign(f,{mode:'follow',lead:null,route:null,toy:null,act:'',contact:0,clock:0,pause:0,dig:0});
   r.mood=0;g.hero.affection=null;g.hero.throwing=0;
 }
-function foxLand(g,x,z){return g.district?Reed.land(x,z):height(z)}
+function foxLand(g,x,z){return g.district?max(g.reeds.sky===2?.018:-5,Reed.land(x,z)):height(z)+House.level(g,x,z)}
 function dryPaws(g,x,z){
-  if(g.district)return hypot(x,z)<28.8&&Reed.land(x,z)>.08&&Reed.roof(x,z)<0;
+  if(g.district)return hypot(x,z)<28.8&&(g.reeds.sky===2||Reed.land(x,z)>.08)&&Reed.roof(x,z)<0;
   return x>-40.8&&x<40.8&&z>-69.9&&z<6.9&&(!crossing(z)||fords.some(u=>abs(x-u)<1.42));
 }
 function beside(p,right,forward){
@@ -132,6 +132,7 @@ function foxStep(g,dt,env,emit){
   const r=g.life,h=g.hero,f=r.fox,t=r.elapsed;
   const d=dist(f,h),close=d<1.6,camp=closest(h,camps);
   const easeBy=(key,to,k)=>f[key]+=(to-f[key])*(1-Math.exp(-dt*k));
+  if(g.indoorTrail&&!House.inside(g))g.indoorTrail=null;
   const wait=g.district&&(h.swim||h.y>3||!dryPaws(g,h.x,h.z));
   f.pause=max(0,f.pause-dt);f.attention=max(0,f.attention-dt);
   f.alert=!!g.arena;f.find=f.shelter=f.sleep=false;
@@ -189,6 +190,12 @@ function foxStep(g,dt,env,emit){
         target=f.route[0];
       }else target=nextTurn(f,o);
     }
+  }else if(House.inside(g)){
+    // Follow a short trail rather than circling the hero every time they turn.
+    const trail=g.indoorTrail||(g.indoorTrail=[]);
+    if(!trail.length||dist(trail[trail.length-1],h)>.12)trail.push({x:h.x,z:h.z});
+    if(trail.length>7)trail.shift();
+    target=trail[0];face=true;sit=!h.moving;
   }else if(f.pause){
     target=beside(h,.75,.44);face=true;happy=true;
   }else if(!g.district){
@@ -215,12 +222,16 @@ function foxStep(g,dt,env,emit){
   if(d>13&&!wait&&f.mode!=='stay'&&!f.alert){
     f.x=h.x;f.z=h.z;f.paws=[];f.waiting=false;
   }
-  const gap=dist(f,target),a=gap>.11?facing(f,target):face||f.alert?facing(f,h):f.angle;
-  f.angle=turnTo(f.angle,a,1-Math.exp(-dt*(f.act?19:11)));
+  // Paws always approach the mark, even while the body turns to greet the hero.
+  const gap=dist(f,target),travel=facing(f,target);
+  const look=gap>.11?travel:face||f.alert?facing(f,h):f.angle;
+  const turn=turnTo(f.angle,look,1-Math.exp(-dt*11))-f.angle;
+  f.angle+=clamp(turn,-9*dt,9*dt);
   easeBy('speed',gap<.06?0:min(gap*5.5,gap>3?8.6:f.lead?3.85:5.5),13);
-  let step=min(gap,f.speed*dt);
+  if(gap<.06&&f.speed<.02)f.speed=0;
+  let step=gap<.012?0:min(gap,f.speed*dt);
   if(step>0){
-    const x=f.x+step*sin(a),z=f.z+step*cos(a);
+    const x=f.x+step*sin(travel),z=f.z+step*cos(travel);
     if(dryPaws(g,x,z)){f.x=x;f.z=z}
     else if(!g.district&&crossing(z)){
       const bridge=closest(f,fords.map(x=>({x,z})));
@@ -241,10 +252,17 @@ function foxStep(g,dt,env,emit){
   easeBy('sit',sit&&gap<.18?1:0,8);
   easeBy('curl',f.sleep&&gap<.24?1:0,4);
   easeBy('nose',sniff?1:0,8);easeBy('happy',happy?1:0,6);
+  advanceTail(f,dt);
   easeBy('ears',f.alert?1:f.sleep?-.8:0,9);
   easeBy('head',clamp(atan2(sin(facing(f,h)-f.angle),cos(facing(f,h)-f.angle)),-.63,.63)*(face||close?1:0),9);
   const u=clamp(f.clock/2.45);
   f.contact=f.act?clamp(u*4)*clamp((1-u)*4):0;
   h.affection=f.act&&f.contact?{u,fox:f,feed:f.act==='feed',y:foxLand(g,f.x,f.z)}:null;
   h.throwing=f.toy&&f.toy.age<.6?f.toy.age/.6:0;
+}
+
+// Integrate wag speed once per simulation step. A change in mood must
+// not multiply all the time elapsed since the start of a journey.
+function advanceTail(f,dt){
+  f.tailPhase=(f.tailPhase+dt*(3+5*f.happy))%(2*PI);
 }

@@ -28,6 +28,7 @@ function windMeshes(g,t,cam,w,h,env,still){
   }
   for(let i=-11;i<12;i++)for(let j=-12;j<=12;j++){
     const x=floor(cam.x)+i+.4*sin(j*128),z=floor(cam.z)+j+.4*cos(x*56);
+    if(House.built(g)&&x>1.9&&x<11.2&&z> -9.1&&z<.3)continue;
     if(crossing(z)||abs(x-clamp(round(x/18),-1,1)*18)<2.4||sin(x*2+z)<.1)continue;
     const dx=wind*.32*sin(t*2+x+z);
     for(let b=0;b<3;b++)tri([x+b*.12,0,z],[x+b*.12+.07,0,z],[x+b*.18+dx,.33+.13*sin(x*b),z],season===1?0xa4c2d7:0x699961);

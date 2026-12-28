@@ -46,6 +46,18 @@ function sync(){
   byId('mute').textContent=muted?'Sound off':'Sound on';
 }
 sync();
+// Change pixel budget only after a sustained slow interval. Never change STEP,
+ // input timestamps, the canvas aspect ratio or the size of touch targets.
+ let pixelBudget=1,slowFrames=0,fastFrames=0;
+ function adapt(dt){
+   if(!dt||mode!=='run'||!thirdPerson.active(game)||game.finisher||document.hidden)return;
+   slowFrames=dt>.031?slowFrames+1:max(0,slowFrames-1);
+   fastFrames=dt<.019?fastFrames+1:0;
+   if(slowFrames>24&&pixelBudget>.55||fastFrames>230&&pixelBudget<1){
+     pixelBudget=clamp(pixelBudget+(slowFrames>24?-.15:.15),.55,1);
+     slowFrames=fastFrames=0;fit();
+   }
+ }
 function fit(){
   const portraitScene=mode==='story'&&innerWidth/innerHeight<.87;
   const ratio=innerWidth/innerHeight/(portraitScene?.56:1);
@@ -53,7 +65,7 @@ function fit(){
   scene.height=round(clamp((duel?560:705)/ratio,duel?315:352,664));
   scene.width=round(clamp(scene.height*ratio,320,1000));
   if(mode==='story'||mode!=='title'&&thirdPerson.active(game)){
-    scene.height=round(min(760,innerHeight,1280/ratio));scene.width=round(scene.height*ratio);
+    scene.height=round(min(760,innerHeight,1280/ratio)*(mode==='run'?pixelBudget:1));scene.width=round(scene.height*ratio);
   }
   if(mode==='title'){
     cam.x=ratio<1?0:-scene.width*.183/P;
@@ -214,9 +226,19 @@ function switchCamera(){
 function changeSky(){
   if(!game.district)return;
   const r=game.reeds;r.sky=(r.sky+1)%3;checkpoint();
-  message(['Amber dusk','Summer rain','Moonlit snow'][r.sky]);
+  message(['Amber dusk','Summer rain','Frozen lake · Snow'][r.sky]);
 }
 byId('angle').onclick=switchCamera;
+byId('visit').onclick=()=>{
+  launch(true,slots.peaceful);
+  game.follow=true;
+  Object.assign(game.hero,{x:5.5,z:3.6,angle:PI});
+  Object.assign(game.life.fox,{x:4.6,z:3.8});
+  if(!game.life.camps.includes(0))game.life.camps.push(0);
+  game.life.light=3;game.life.weather=1;
+  fit();thirdPerson.reset(game);layout();
+  message('Reed House · Walk forward through the sliding doors',4);
+};
 byId('pawtrail').onclick=()=>{
   launch(true,slots.peaceful);
   game.follow=true;fit();thirdPerson.reset(game);
@@ -336,8 +358,9 @@ joystick.onpointerdown=e=>{joystick.setPointerCapture(e.pointerId);joystick.onpo
 joystick.onpointermove=e=>{
   if(!joystick.hasPointerCapture(e.pointerId))return;
   const r=joystick.getBoundingClientRect();
-  let x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2,k=max(36,hypot(x,z));
-  pad.x=x/k;pad.z=z/k;
+  let x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2;
+  const strength=clamp((hypot(x,z)-3)/33)/max(.001,hypot(x,z));
+  pad.x=x*strength;pad.z=z*strength;
   joystick.firstElementChild.style.transform='translate('+36*pad.x+'px,'+36*pad.z+'px)';
 };
 joystick.onpointerup=joystick.onpointercancel=()=>{pad.x=pad.z=0;joystick.firstElementChild.style.transform=''};
@@ -390,7 +413,7 @@ function updateHud(){
     line=arrow+'  '+Math.ceil(dist(p,b))+' m'+(turn!==b?'   ·   via bridge':'');
   }
   byId('distance').textContent=line;
-  const label=o?.type==='keepsake'?'Pick up '+o.name:o?.type==='veil'?o.name:o?.type==='keeper'?(hasReply(game.life,o.i)?'Reply from '+o.npc:game.life.met.includes(o.i)&&!game.quiet&&!game.life.guardians.includes(o.i)?'Duel '+ward(o).boss:'Speak to '+o.npc):o?.type==='letter'?'Read '+o.name:o?.type==='stone'?o.name:o?.type==='camp'?'Rest at '+o.name:o===dojo?'Practise parries':charms.includes(o)?'Take '+o.name:springs.includes(o)?'Rest at spring':
+  const label=o?.type==='room'?o.name:o?.type==='keepsake'?'Pick up '+o.name:o?.type==='veil'?o.name:o?.type==='keeper'?(hasReply(game.life,o.i)?'Reply from '+o.npc:game.life.met.includes(o.i)&&!game.quiet&&!game.life.guardians.includes(o.i)?'Duel '+ward(o).boss:'Speak to '+o.npc):o?.type==='letter'?'Read '+o.name:o?.type==='stone'?o.name:o?.type==='camp'?'Rest at '+o.name:o===dojo?'Practise parries':charms.includes(o)?'Take '+o.name:springs.includes(o)?'Rest at spring':
     game.cleared.includes(shrines.indexOf(o))&&!game.quiet?'Rematch':'Ring bell';
   if(game.district&&!e){
     const total=Reed.bells.filter((_,i)=>Reed.ring(game,i)).length;
@@ -405,6 +428,19 @@ function updateHud(){
   const clue=area&&!e&&!r.solved.includes(area.i)&&(game.quiet||area.i>=5)&&r.met.includes(area.i);
   byId('notice').textContent=game.time<expiry?note:r.fox.lead&&!near?(r.fox.dig>=.85?'A glint by the paws':r.fox.waiting?r.name+' is waiting for you':'Follow '+r.name+' · '+(touchMode?'Fox → Whistle':'O to recall')):game.district?(!e&&b?.name==='Roof stairs'?'Climb the stairs, then run and jump from each ridge.':''):clue?tasks[area.i]+'  '+sealHint(game,area.i):
     !game.stage&&game.time<40&&!o&&!e?(game.quiet?'Find a keeper · '+(touchMode?'Hold Echo':'Hold B')+' to listen':'Follow the compass · Ring a bell'):'';
+  if(House.built(game)&&!House.inside(game)&&abs(p.x-5.5)<1.26&&p.z>=-.6&&p.z<4.1&&!o){
+    byId('tip').textContent='Reed House  ·  Walk through the screens ↑';
+    byId('place').textContent='Reed House';byId('distance').textContent='Ground floor';
+    if(game.time>=expiry)byId('notice').textContent='';
+  }
+  if(House.inside(game)){
+    const stairs=House.ramp(p.x,p.z);
+    byId('place').textContent=stairs?'Cedar stairs':game.loft?'Reed House · Upstairs':'Reed House · Ground floor';
+    byId('count').textContent=stairs?'STAIRS':p.z< -4.65?(p.x<5.52?(game.loft?'BEDROOM':'DINING ROOM'):(game.loft?'WASHROOM':'STUDY')):'REED HOUSE';
+    byId('distance').textContent=game.loft?'Bedroom left · Bath right':'Dining left · Study right';
+    if(!o)byId('tip').textContent=stairs?'North ↑ upstairs   ·   South ↓ downstairs':game.loft?(p.z< -4.6?'Stairs past the bath ↗':'Through the washroom ↗   ·   Window ↙'):'Stairs by the entrance ↘   ·   Exit ↓';
+    if(game.time>=expiry)byId('notice').textContent='';
+  }
   byId('help').textContent=touchMode?'':e?(inAir?'J Plunge   ·   T Tackle   ·   Space Air dodge':
       'U Jump   ·   J Slash   ·   T Heavy   ·   K Guard   ·   Space Dodge   ·   X Stance   ·   Q Tea'):
     game.district?'Z Fox   ·   Drag Look   ·   Shift Run   ·   U Jump   ·   E Use   ·   N Sky   ·   G Return   ·   V Valley':'Z Fox   ·   WASD Move   ·   U Jump   ·   E Use   ·   G Reed Moon   ·   Y Camera   ·   V Valley   ·   I Map';
@@ -428,7 +464,7 @@ function monitorFrame(now){
 function tick(now){
   monitorFrame(now);
   updateSession();
-  let dt=last?clamp((now-last)/1000,0,.1):0;last=now;
+  let dt=last?clamp((now-last)/1000,0,.1):0;last=now;adapt(dt);
   if(mode==='story')drawStory(dt);
   if(mode==='vista'||mode==='field'&&returnTo==='vista'){
     if(mode==='vista')game.life.elapsed+=dt;
@@ -451,7 +487,7 @@ function tick(now){
       let p=game.hero,e=game.foes[0],f=1-Math.exp(-dt*11);
       const focusX=e?p.x+clamp((e.x-p.x)*.45,-2.3,2.3):p.x;
       const focusZ=e?(p.z+e.z)/2-1.1:p.z-(game.listening?1.45:2.3);
-      cam.x+=(focusX-cam.x)*f;cam.z+=(focusZ-cam.z)*f;
+      cam.x+=(focusX-cam.x)*f;cam.z+=(focusZ-cam.z)*f;cam.raised=((cam.raised||0)+(House.level(game)-(cam.raised||0))*f);
       if(wasCinema!==!!game.finisher)layout();
       if(game.listening!==wasListening){wasListening=game.listening;layout(true)}
       byId('listen').hidden=game.phase!=='road';
@@ -467,7 +503,7 @@ function tick(now){
 }
 fit();layout();
 requestAnimationFrame(()=>requestAnimationFrame(()=>{
-  landscape();ready=true;byId('prologue').disabled=false;byId('pawtrail').disabled=false;byId('duel').disabled=byId('reed').disabled=false;byId('begin').disabled=byId('quiet').disabled=false;
+  landscape();ready=true;byId('visit').disabled=false;byId('prologue').disabled=false;byId('pawtrail').disabled=false;byId('duel').disabled=byId('reed').disabled=false;byId('begin').disabled=byId('quiet').disabled=false;
   byId('train').disabled=byId('garden').disabled=byId('continue').disabled=false;
   byId('status').textContent='Headphones recommended　·　V opens the sound mixer in game';
   tick(performance.now());

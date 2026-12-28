@@ -147,6 +147,7 @@ function drawStory(dt){
   f.x+=(dest.x-f.x)*blend;f.z+=(dest.z-f.z)*blend;
   f.sit+=((f.speed<.4?1:0)-f.sit)*blend;
   f.head=.18*sin(t*1.1);f.happy+=((trust?1:0)-f.happy)*blend;
+  advanceTail(f,dt);
   f.ears+=(((line===2||film.call) ? .87 : -.14)-f.ears)*blend;
   f.nose+=((line===1?.51:0)-f.nose)*blend;
   film.stroke=min(trust?.49:.18,film.stroke+dt*(trust?.33:.22));

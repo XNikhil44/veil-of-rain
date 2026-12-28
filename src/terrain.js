@@ -128,7 +128,13 @@ function districtScene(light=false){
  for(let i=-count;i<count;i++)for(let j=-count;j<count;j++){
   let x=i*grid,z=j*grid,h=land(x,z);
   const p=(a,b)=>[a,land(a,b),b],k=mix(0x344e28,0x98845f,clamp((1.25-path(x,z))*3));
-  quad([x,h,z],p(x+grid,z),p(x+grid,z+grid),p(x,z+grid),shade(h<.12?0x544e41:k,rand(.91,1.09)));
+  const tint=shade(h<.12?0x544e41:k,rand(.91,1.09));
+  const emitGround=([X,Y,Z])=>{
+    const crest=clamp((Y-.25*(land(X-grid,Z)+land(X+grid,Z)+land(X,Z-grid)+land(X,Z+grid)))*8);
+    batch.add(X,Y,Z,tint,1,crest);
+  };
+  const A=[x,h,z],B=p(x+grid,z),C=p(x+grid,z+grid),D=p(x,z+grid);
+  for(const v of [A,B,C,A,C,D])emitGround(v);
  }
  material=0;
  place(0,land(0,6),6,()=>gate(0));
@@ -137,6 +143,14 @@ function districtScene(light=false){
  houses.forEach(([x,z])=>building(x,z));
  for(let i=0;i<14;i++)box(11,.5,9.41-i*.38,2.68,.33+(i+1)*.216,.395,i%2?0x694331:0x78503a);
  pagoda(8.7,-24.8);
+ // Sun-side cedars at the gate and a shaded walk to the grove.
+ for(let i=0;i<18;i++){
+   const z=22-i*1.68,x=i<8?4.2+sin(i)*1.18:-16+(i%2?3.05:-3.25)+.7*sin(i);
+   const y=land(x,z),h=5.6+1.13*sin(8*i);
+   if(y<.4)continue;
+   cone(x,y,z,.21,.105,h,0x51382d,6);
+   for(let j=0;j<4;j++)cone(x,y+h*(.33+.145*j),z,1.52-j*.24,.027,2.22,0x264739,8);
+ }
  for(let i=0;i<(light?108:170);i++){
   let a=i*2.3999,r=rand(28.5,40),x=r*cos(a),z=r*sin(a),y=land(x,z)-.45,s=rand(2.4,7.9);
   cone(x,y-.22,z,.34,.16,s,0x25222b,5);
@@ -207,7 +221,7 @@ function mainland(light){
  const meadow=batch=new Batch(410000);
  for(let j=0;j<(light?87000:182000);j++){
    const x=rand(-43,43),z=rand(-74,10);
-   if(crossing(z)||fords.some(f=>abs(x-f)<1.9)||shrines.some(b=>abs(x-b.x)<5&&z>b.z&&z<b.z+10))continue;
+   if(x>1.8&&x<11.2&&z>-9.2&&z<.52||crossing(z)||fords.some(f=>abs(x-f)<1.9)||shrines.some(b=>abs(x-b.x)<5&&z>b.z&&z<b.z+10))continue;
    let c=shade(z<-55?0x7d978d:0x89a94a,rand(.68,1.24)),l=rand(.14,.52);
    meadow.add(x-.03,-.021,z,shade(c,.39),2);
    meadow.add(x+.03,-.021,z+.053,shade(c,.55),2);
@@ -284,7 +298,7 @@ function actors(g,dynamic){
  let p=g.p;
  const game=g.game;
  actor(p,t,game.listening,g.touch,{travel:district,floor:p.y,swim:p.swim,
-   groundAt:district?(x,z)=>max(Reed.floorAt(x,z),p.y>3.35?Reed.roof(x,z):-50):undefined,
+   groundAt:House.inside(game)?(x,z)=>House.level(game,x,z)+.076:district?(x,z)=>max(g.sky===2?.02:-50,Reed.floorAt(x,z),p.y>3.35?Reed.roof(x,z):-50):undefined,
    landing:p.landing||0,air:district&&!g.e&&p.ground===false?clamp((p.y-max(Reed.floorAt(p.x,p.z),Reed.roof(p.x,p.z)))/.54):undefined});
  if(g.e){
   let pose={measure:{},floor:g.e.y,groundAt:district?Reed.land:undefined};
@@ -301,7 +315,7 @@ function actors(g,dynamic){
    material=0;canes(game,p);
    const f=game.life.fox;
    wildModels(game,t,o=>dist(p,o)<17);
-   if(!game.arena&&land(f.x,f.z)>.05&&dist(f,p)<8)spiritFox(game,t);
+   if(!game.arena&&(g.sky===2||land(f.x,f.z)>.05)&&dist(f,p)<8)spiritFox(game,t);
  }
  material=6;
  function arc(x,z,r,a,b,k,width=.045){
@@ -330,19 +344,19 @@ function actors(g,dynamic){
  material=7;
  for(let b of g.tracks){
    let r=t-b.t;
-   if(r>(g.sky===2?9:3))continue;
+   if(r>(g.sky===2?9:3)||b.ice||b.indoor)continue;
    let k=g.sky===2?0x9ca7bc:0x574837;
    const pt=(u,v)=>{let x=b.x+cos(b.a)*u+sin(b.a)*v,z=b.z+cos(b.a)*v-sin(b.a)*u;
-    return [x,land(x,z)+.024,z]};
+    return [x,max(land(x,z),g.sky===2?.013:-5)+.024,z]};
    quad(pt(-.062,-.095),pt(.062,-.095),pt(.078,.164),pt(-.078,.164),k);
  }
  for(let a of [p,g.e]){
    if(!a||a===g.e&&g.won&&!g.duel||a.y<0||!g.duel&&a!==p||a.y-land(a.x,a.z)>.2)continue;
-   const point=h=>{let x=a.x+.35*sin(h),z=a.z+.24*cos(h);return [x,land(x,z)+.023,z]};
-   for(let j=0;j<12;j++)tri(point(j*PI/6),point((j+1)*PI/6),[a.x,a.y+.026,a.z],0x3c362f)
+   const point=h=>{let x=a.x+.35*sin(h),z=a.z+.24*cos(h);return [x,game.district?max(land(x,z),g.sky===2?.02:-3)+.023:land(x,z)+House.level(game,x,z)+.068,z]};
+   for(let j=0;j<12;j++)tri(point(j*PI/6),point((j+1)*PI/6),[a.x,a.y+.008,a.z],0x3c362f)
  }
  material=5;
- if(district)for(let i=0;i<19;i++){
+ if(district)for(let i=0;i<19&&g.sky!==2;i++){
   let a=i*2.4+t*(.23+.057*(i%4)),r=3.65+i%5*.82;
   let x=1.17*cos(a)*r,z=-6+r*sin(a),y=-.138+.056*sin(i+t*3);
   if(land(x,z)>-.34)continue;

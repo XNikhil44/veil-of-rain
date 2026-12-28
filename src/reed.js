@@ -5,7 +5,8 @@ function land(x,z){
  const shore=clamp((radius-10)*.41,-2.35,.83);
  const hills=ease((radius-12)/13)*(.92+.7*cos(.32*x)+.6*sin(z*.47)+.35*sin(.4*x+z*.6));
  const inland=ease((hypot(x,z)-23)/14)*(3.3+2*cos(x*.28-z*.26));
- return max(.76-max(0,hypot(x-1,z+7)-2.1)*.72,shore+hills*(1-ease((x-6)/3)*ease((z+12)/4))*(1-ease((-z-14)/3)*ease((7-abs(x))/2))+inland);
+ const bank=1.4*(1-ease(abs(path(x,z)-2.54)/1.52))*ease((z-11)/2)*ease((22-z)/2);
+ return bank+max(.76-max(0,hypot(x-1,z+7)-2.1)*.72,shore+hills*(1-ease((x-6)/3)*ease((z+12)/4))*(1-ease((-z-14)/3)*ease((7-abs(x))/2))+inland);
 }
 function path(x,z){
  return min(z>4?abs(x-.85*sin((z-6)*.48)):50,z>4?abs(z-8-.8*sin(x*.41)):50,
@@ -75,6 +76,7 @@ function vertical(g,dt,emit){
  p.jumpBuffer=max(0,p.jumpBuffer-dt);
  let floorY=floorAt(p.x,p.z),tile=roof(p.x,p.z);
  if(p.y>=tile-.38)floorY=max(floorY,tile);
+ if(g.reeds.sky===2)floorY=max(.018,floorY);
  const y=max(floorY,-1.14+.038*sin(g.time*3.4));
  p.vy-=18.4*dt;p.y+=p.vy*dt;
  p.ground=p.y<=y||p.ground&&p.vy<0&&p.y<y+.11;
@@ -87,6 +89,7 @@ function vertical(g,dt,emit){
  p.landing=max(0,p.landing-dt*5);
 }
 function foot(p,sky){
+ if(sky===2&&land(p.x,p.z)<0&&p.y<.1)return 'iceStep';
  return p.y<0?'splash':p.y>3&&roof(p.x,p.z)>0||p.y>land(p.x,p.z)+.03?'wood':sky===2?'snowStep':'foot';
 }
 // Each trip seeds the same gate and forest. Cuts live only for that visit.

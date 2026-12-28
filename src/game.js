@@ -44,7 +44,7 @@ function clampWorld(p,arena){
 function locomotion(p,x,z,speed,dt,grounded=true){
   const n=max(1,hypot(x,z)),tx=x/n*speed,tz=z/n*speed;
   const braking=(!x&&!z)||tx*p.vx+tz*p.vz<0;
-  const rate=!grounded?5.6:p.swim?7:braking?31:18;
+  const rate=p.onIce&&grounded?(braking?9:11):!grounded?5.6:p.swim?7:braking?31:18;
   const k=1-Math.exp(-rate*dt);
   p.vx+=(tx-p.vx)*k;p.vz+=(tz-p.vz)*k;
   if(abs(p.vx)<.015)p.vx=0;
@@ -100,6 +100,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   state.stage=state.cleared.length;
   const life=state.life=createLife(h,saved);
   const queue={};
+  let dodgeAim=null;
   function save(){
     return {quiet,district:state.district,reeds:{...state.reeds},life:storeLife(life),checkpoint:{...state.checkpoint},cleared:[...state.cleared],
       owned:[...state.owned],equipped:state.equipped,tea:state.tea,parries:state.parries};
@@ -112,6 +113,9 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   function move(p,a,v){
     p.prevZ=p.z;
     if(state.district&&!state.arena){Reed.move(p,p.x+sin(a)*v,p.z+cos(a)*v);return}
+    if(p===h&&House.built(state)){
+      House.move(state,p.x+sin(a)*v,p.z+cos(a)*v);clampWorld(p,null);return
+    }
     p.x+=sin(a)*v;p.z+=cos(a)*v;
     clampWorld(p,state.arena);
   }
@@ -136,6 +140,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   }
   function nearby(){
     if(state.phase!=='road')return state.practice?dojo:null;
+    if(House.inside(state))return House.near(state);
     const dig=digSpot(state);if(dig)return dig;
     if(state.district)return Reed.nearby(state);
     const candidates=[...points,...markers].filter(o=>{
@@ -208,6 +213,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     emit('clear',b.x,b.z,i);
   }
   function use(){
+    if(House.inside(state)){const item=House.near(state);if(item)House.use(state,item,emit);return}
     if(state.practice){finish();return}
     if(!state.arena&&collectEcho(state,emit))return;
     if(state.district){if(!state.arena)districtUse();return}
@@ -588,6 +594,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
       }
       launch(h,7.4,h.angle);return;
     }
+    if(House.inside(state)&&['hit','heavy','moon','thrust','dodge'].includes(key))return;
     if(state.district&&h.swim&&!['use','listen'].includes(key))return;
     if(key==='stance'&&!quiet){if(state.arena&&(h.wind||h.guard||h.dash||h.lock))return;life.stance=(life.stance+1)%4;emit('stance',h.x,h.z,life.stance);return}
     if(key==='stealth'&&!state.arena&&!quiet){life.stealth=!life.stealth;return}
@@ -602,7 +609,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if(key==='guard'){
       // A tap just before the end of a dodge can be queued. The actual
       // parry window only starts on a legal simulation tick.
-      if(h.dash&&h.dash<=.065&&!h.guardWait&&!h.stun&&!h.heal){
+      if((h.dash||h.lock)&&max(h.dash,h.lock||0)<=.065&&!h.guardWait&&!h.stun&&!h.heal&&!h.clash){
         queue.guard=.075;return;
       }
       if(h.guardWait||h.dash||h.stun||h.clash||h.heal)return;
@@ -619,6 +626,9 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if(['hit','heavy','thrust','moon','dodge'].includes(key)){
       if((key==='thrust'||key==='moon')&&(!e||h[key+'Cd']))return;
       for(const k in queue)delete queue[k];
+      // Preserve the stick direction of a buffered tap even if released
+      // before hit stop or the final few frames of recovery have ended.
+      if(key==='dodge')dodgeAim=input.x||input.z?atan2(input.x||0,input.z||0):null;
       queue[key]=BUFFER;consume(input);
     }
   }
@@ -632,7 +642,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
       delete queue.dodge;
       if(air){h.airUsed=true;h.airMove='slip'}
       if(state.arena)cost(toll);
-      h.dodgeDir=input.x||input.z?atan2(input.x||0,input.z||0):e?facing(h,e)+PI:h.angle;
+      h.dodgeDir=dodgeAim??(e?facing(h,e)+PI:h.angle);
       if(!e)h.angle=h.dodgeDir;
       h.vx=h.vz=0;
       h.dash=.205;h.rest=life.stance===2?.31:.43;h.inv=life.stance===2?.253:.218;h.swing=h.wind=0;h.blocking=false;
@@ -666,6 +676,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
   }
   function step(dt,keys={}){
     life.sense=!!keys.sense&&!state.finisher;
+    House.step(state,dt,emit);
     lifeStep(state,dt,emit);
     if(life.sense&&life.pulse>.87){
       life.pulse=0;
@@ -729,8 +740,11 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     if(state.phase==='finisher')return;
     for(let key in queue)if((queue[key]-=dt)<=0)delete queue[key];
     const free=!h.dash&&!h.stun&&!h.clash&&!h.broken;
-    const speed=h.swim?2.96:h.heal?1.4:h.wind||h.swing||h.blocking?2.8:life.stealth?1.94:!e&&keys.run?7.65:e&&life.stance===0?5.87:5.4;
-    const pace=locomotion(h,free?x:0,free?z:0,speed,dt,h.ground!==false);
+    const indoors=House.inside(state);
+    const speed=indoors?(keys.run?4.65:3.12):h.swim?2.96:h.heal?1.4:h.wind||h.swing||h.blocking?2.8:life.stealth?1.94:!e&&keys.run?7.65:e&&life.stance===0?5.87:5.4;
+    h.onIce=state.district&&!e&&state.reeds.sky===2&&Reed.land(h.x,h.z)<0;
+    const nearPorch=House.built(state)&&!indoors&&abs(h.x-5.5)<1.38&&h.z>-.6;
+    const pace=locomotion(h,free?x:0,free?z:0,nearPorch?min(speed,(keys.run?4.65:3.12)+max(0,h.z)*1.46):speed,dt,h.ground!==false);
     h.moving=free&&pace>.05;life.run=pace>6;
     if(h.dash){
       move(h,h.dodgeDir,dt*(2+17*sin(PI*h.dash/.205)));
@@ -742,9 +756,10 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
       const beforeX=h.x,beforeZ=h.z;
       move(h,dir,dt*pace);
       const stepSize=hypot(h.x-beforeX,h.z-beforeZ);
+      if(stepSize<.00001){h.moving=false;h.gait*=Math.exp(-24*dt)}
       const prev=floor(h.walk/PI);
       h.walk+=stepSize*(h.swim?1.72:2.34-.42*h.lean);
-      if(prev!==floor(h.walk/PI)&&h.ground!==false)emit(state.district?Reed.foot(h,state.reeds.sky):crossing(h.z)?'wood':onLake(h)?'splash':skyAt(state).snow?'snowStep':life.rainwater>.24?'mud':'foot',h.x,h.z);
+      if(prev!==floor(h.walk/PI)&&h.ground!==false)emit(House.inside(state)?'wood':state.district?Reed.foot(h,state.reeds.sky):crossing(h.z)?'wood':onLake(h)?'splash':skyAt(state).snow?'snowStep':life.rainwater>.24?'mud':'foot',h.x,h.z);
     }else if(e&&!h.swing&&!h.wind)h.angle=turnTo(h.angle,facing(h,e),dt*30);
     h.guard=max(0,h.guard-dt);
     if(e){

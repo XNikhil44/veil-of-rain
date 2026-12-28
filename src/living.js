@@ -168,7 +168,7 @@ function fieldUse(g,o,emit){
     h.hp=h.energy=100;g.tea=3;g.checkpoint={x:o.x,z:o.z+.95};
     emit('hearth',o.x,o.z);persist();
     if(i===0&&g.stage===5&&!r.choice){emit('decide',o.x,o.z);return}
-    tell(i===0&&g.stage===5?chapter(g):o.name+' · Fire lit. Tea and health restored. Press R to rest.');
+    tell(i===0&&g.stage===5?chapter(g):i===0?'Reed House · Walk through the lit screens to your right.':o.name+' · Fire lit. Tea and health restored. Press R to rest.');
   }else if(o.type==='keeper'){
     if(!r.met.includes(i))r.met.push(i);
     if(hasReply(r,i)){
@@ -302,3 +302,74 @@ function companion(g,action){
   if(gain)r.bond=min(6,r.bond+1);
   return r.name+(action==='sleep'?' wakes beside you at dawn.':action==='play'?' bounds around the fire.':action==='feed'?' takes a berry.':' leans into your hand.')+(gain?'  ♥ '+r.bond+'/6':'');
 }
+
+// Reed House lives in valley coordinates. The entrance and all room screens
+// use the same opening, trigger, clearance and delayed close from either side.
+const House=(()=>{
+ const doors=[[5.5,-.6,0],[3.8,-4.65,0],[7.25,-4.65,0],[3.8,-4.65,1],[7.25,-4.65,1]];
+ const things=[
+  [3.75,-7,0,'Pour tea','porcelain','Tea for two. A wet nose nudges the second cup.'],
+  [7.2,-7,0,'Read the letter','paper','Leave the light on. I know my way back by the colour of your windows.'],
+  [3.75,-7,1,'Sleep until dawn','breathPair','Morning light slips between the paper screens.'],
+  [7.25,-7.35,1,'Run the bath','splash','Cedar steam rises. The rain softens against the roof.'],
+  [3.65,-2,1,'Listen at the window','tinyBell','A glass bell answers the wind under the eaves.']
+ ].map(([x,z,up,name,cue,line])=>({x,z,up,name,cue,line,type:'room'}));
+ const built=g=>!g.district&&!g.arena&&!g.film&&g.life.camps.includes(0);
+ const contains=(x,z)=>x>2&&x<11&&z<-.6&&z>-9;
+ const inside=g=>built(g)&&contains(g.hero.x,g.hero.z);
+ const ramp=(x,z)=>x>9&&z<=-2.35&&z>=-7.25;
+ const rise=z=>2.85*clamp((-z-2.35)/4.9);
+ function level(g,x=g.hero.x,z=g.hero.z){
+   if(!built(g)||!contains(x,z))return 0;
+   return (ramp(x,z)?rise(z):g.loft?2.85:0)+.042;
+ }
+ function near(g){
+   const o=closest(g.hero,things.filter(o=>o.up===+!!g.loft));
+   return dist(g.hero,o)<1.78?o:null;
+ }
+ function use(g,o,emit){
+   if(o.cue==='breathPair'){
+     g.life.elapsed+=((30-(21+g.life.elapsed/15)%24)%24||24)*15;
+     g.life.light=1;g.hero.hp=g.hero.energy=100;g.tea=3;g.action('listen');
+   }else if(o.cue==='porcelain')g.tea=3;
+   else if(o.cue==='splash'){g.hero.energy=100;g.steam=10}
+   else if(o.cue==='tinyBell')g.action('listen');
+   emit(o.cue,o.x,o.z);emit('story',o.x,o.z,o.line);emit('save',o.x,o.z);
+ }
+ function step(g,dt,emit){
+   if(!built(g)){g.interior=0;return}
+   const p=g.hero;
+   g.steam=max(0,(g.steam||0)-dt);
+   const open=inside(g)||abs(p.x-5.5)<1.33&&p.z<.48&&p.z>=-.6;
+   g.interior=((g.interior||0)+(Number(open)-(g.interior||0))*(1-Math.exp(-dt*9)));
+   if(g.interior<.001)g.interior=0;
+   if(!g.screens)g.screens=doors.map(()=>({slide:0,hold:0}));
+   doors.forEach(([x,z,up],i)=>{
+     const d=g.screens[i],near=abs(p.z-z)<1.9&&abs(p.x-x)<1.48&&up===+!!g.loft;
+     if(near&&!d.hold)emit('shoji',x,z);
+     d.hold=near?.56:max(0,d.hold-dt);
+     d.slide=clamp(d.slide+dt*(d.hold?4.9:-2.65));
+   });
+ }
+ function move(g,x,z){
+   const p=g.hero;
+   function clear(a,b){
+     if(a<1.78||a>11.22||b< -9.22||b>-.38)return true;
+     if(a<2.22||a>10.78||b< -8.78)return false;
+     const gate=(i)=>abs(a-doors[i][0])<1.12*(g.screens?.[i].slide||0)-.18;
+     if(b>-.82)return !g.loft&&gate(0);
+     if(abs(a-9)<.21&&(g.loft?b> -7.25:b< -2.35))return false;
+     if(a>9)return true;
+     if(abs(b+4.65)<.21&&!gate(g.loft?3:1)&&!gate(g.loft?4:2))return false;
+     if(b< -4.65&&abs(a-5.52)<.21)return false;
+     return !things.some(o=>o.up===+!!g.loft&&abs(a-o.x)<1.08&&abs(b-o.z)<.8);
+   }
+   if(clear(x,p.z))p.x=x;else p.vx=0;
+   if(clear(p.x,z))p.z=z;else p.vz=0;
+   if(p.x>9&&p.x<11&&p.z<-.6&&p.z> -9){
+     if(p.z<=-7.25)g.loft=true;
+     if(p.z>=-2.35)g.loft=false;
+   }
+ }
+ return {built,inside,move,step,level,near,use,doors,ramp,things};
+})();

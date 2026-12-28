@@ -2,7 +2,8 @@ const uniformSource=`
 uniform vec3 eye,hero,rightV,forwardV,upV;
 uniform vec2 wake;
 uniform vec2 scaleV,sizeV;
-uniform float T,mode,weather,day;
+uniform float T,mode,weather,day,district;
+uniform vec3 companion;
 uniform vec3 fog,lightDir;
 uniform vec3 rings[6],warm[4];
 `;
@@ -13,11 +14,12 @@ layout(location=0)in vec3 pos;
 layout(location=1)in vec3 dye;
 layout(location=2)in vec2 prop;
 out vec3 color,P,shadowCoord;
+out float thin;
 flat out int kind;
 `+uniformSource+`
 void main(){
  vec3 p=pos;
- kind=int(prop.x);
+ kind=int(prop.x);thin=prop.y;
  if(kind==2){
   float d=distance(hero.xz,p.xz);
   float wave=sin(p.x*.93+p.z*.82-T*2.1+sin(p.z*1.8-T))*.22+sin(p.x*2.-T*4.)*.068;
@@ -30,7 +32,7 @@ void main(){
   }
  }else if(kind==3)p.x+=sin(T*1.7+p.y+p.z)*.074;
  color=dye;P=p;
- vec2 uv=(p.xz-lightDir.xz/lightDir.y*p.y)/92.;
+ vec2 uv=(p.xz-lightDir.xz/lightDir.y*p.y)/132.+vec2(0.,.15);
  shadowCoord=vec3(uv+.5,.7-p.y*.025);
  if(mode==2.){
   gl_Position=vec4(uv*2.,shadowCoord.z*2.-1.,1.);
@@ -60,6 +62,7 @@ const worldFS=`#version 300 es
 precision highp float;
 precision highp int;
 in vec3 color,P,shadowCoord;
+in float thin;
 flat in int kind;
 out vec4 pixel;
 uniform sampler2D reflection,depthTex;
@@ -67,8 +70,8 @@ uniform sampler2D reflection,depthTex;
 float shadow(){
  vec2 v=shadowCoord.xy;
  if(any(greaterThan(abs(v-.5),vec2(.499))))return 1.;
- vec2 px=vec2(.00038,0);
- float z=shadowCoord.z-.0018;
+ vec2 px=vec2(.00054,0);
+ float z=shadowCoord.z-max(.00135,min(.004,1.3*fwidth(shadowCoord.z)));
  return .25*(step(z,texture(depthTex,v+px).r)+step(z,texture(depthTex,v-px).r)+step(z,texture(depthTex,v+px.yx).r)+step(z,texture(depthTex,v-px.yx).r));
 }
 void main(){
@@ -87,8 +90,33 @@ void main(){
  float snow=step(1.5,weather);
  float night=step(.5,weather);
  vec3 c=color;
+ vec3 V=normalize(eye-P),L=normalize(lightDir);
+ vec3 N=normalize(cross(dFdx(P),dFdy(P)));
+ if(dot(N,V)<0.)N=-N;
+ float towards=pow(max(dot(-V,L),0.),3.);
+ vec3 haze=mix(fog,vec3(.99,.65,.43),towards*day*.68);
+ float rough=kind==7?.5:kind==1?.8:kind==5?.66:.89;
+ if(kind==5&&color.b>color.r&&color.b>.65)rough=.22;
+ if(weather==1.&&(kind==1||kind==0))rough=.42;
  if(kind==4){
   vec2 q=P.xz;
+  if(snow>.5&&district>.5){
+   float blown=smoothstep(.62,.81,field(q*vec2(.61,1.71)));
+   float seam=abs(fract(q.x*.26+q.y*.13+noise(q*1.3)*.146+noise(q*7.)*.016)-.5);
+   float crack=(1.-smoothstep(.001,.005,seam))*smoothstep(.38,.65,noise(q*.76));
+   vec2 uv=gl_FragCoord.xy/sizeV;
+   float r=mix(.08,.8,blown);
+   vec2 dx=vec2(.014*r,0.);
+   vec3 ref=(texture(reflection,uv+dx).rgb+texture(reflection,uv-dx).rgb+
+     texture(reflection,uv+dx.yx).rgb+texture(reflection,uv-dx.yx).rgb)*.25;
+   float edge=.045+.92*pow(clamp(1.-V.y,0.,1.),2.);
+   vec3 ice=mix(vec3(.21,.38,.5),ref,edge);
+   ice=mix(ice,vec3(.78,.83,.88),blown);
+   ice+=vec3(.57,.44,.24)*pow(max(0.,dot(reflect(-L,vec3(0,1,0)),V)),135.)*(1.-blown);
+   ice=mix(ice,vec3(.86,.92,.98),crack*.74);
+   float occlusion=exp(-5.*dot(q-hero.xz,q-hero.xz))*max(0.,1.-hero.y);
+   pixel=vec4(mix(ice*(.64+.36*shadow()-.39*occlusion),haze,mist),1.);return;
+  }
   float wind=(field(q*vec2(1.8,8.)+T*.49)-.5);
   float line=noise(q*vec2(3.,37.)-T*1.2);
   float crest=0.;
@@ -101,7 +129,7 @@ void main(){
   vec3 ref=texture(reflection,uv+vec2(wind*.023,(wind+.22*(line-.5)+crest)*.089)).rgb;
   vec3 view=normalize(P-eye);
   float fres=pow(max(0.,1.+view.y),3.);
-  vec3 sun=normalize(vec3(.39,.205,-1.));
+  vec3 sun=normalize(lightDir);
   float glitter=pow(max(0.,dot(normalize(view.xz),normalize(sun.xz))),120.);
   float shine=smoothstep(.47,.66,wind+line*.46)*glitter;
   c=mix(vec3(.033,.23,.24)*(1.-night*.46),ref,.43+.52*fres);
@@ -115,7 +143,13 @@ void main(){
   float detail=field(P.xz*2.2);
   c*=.81+detail*.38+grain*.23;
   if(P.y<0.)c=mix(c,vec3(.02,.21,.204),clamp(-P.y*.73,0.,1.));
-  if(snow>.1)c=mix(vec3(.66,.72,.81),vec3(.97,.98,1.),detail);
+  if(snow>.1){
+    c=mix(vec3(.65,.72,.81),vec3(.97,.98,1.),detail);
+    float path=abs(P.x-.85*sin((P.z-6.)*.48));
+    float ice=step(.5,district)*step(5.,P.z)*(1.-smoothstep(.62,1.2,path))
+      *smoothstep(.58,.74,noise(P.xz*vec2(1.72,.38)));
+    rough=mix(.8,.08,ice);c=mix(c,vec3(.37,.55,.71),ice);
+  }
  }
  if(kind==2){
   c*=.95+.21*sin(P.x*.71+P.z*1.13-T*1.12+sin(P.z*1.1));
@@ -124,14 +158,27 @@ void main(){
  if(kind==0&&snow>.1&&P.y>2.8&&color.b>color.r*.96&&color.r>.12)c=mix(c,vec3(.8,.85,.95),.72);
  vec3 shaded=mix(c*vec3(.49,.55,.73),c*vec3(1.32,1.08,.84),lit);
  if(weather==1.)shaded=mix(c*vec3(.39,.56,.68),c*vec3(.86,1.,1.04),lit*.73);
- if(weather==2.)shaded=mix(c*vec3(.23,.27,.44),c*vec3(.44,.55,.84),lit);
+ if(weather==2.)shaded=mix(c*vec3(.43,.56,.76),c*vec3(1.12,.9,.75),lit);
+ if(kind==1&&snow>.5){
+   shaded+=vec3(.42,.19,.052)*thin*towards+vec3(.033,.064,.107)*(1.-lit);
+ }
+ if(kind==7)shaded*=.76;
+ if(kind!=6&&kind!=2){
+   vec3 R=reflect(-V,N);
+   float spec=pow(max(0.,dot(R,L)),mix(164.,6.,rough));
+   float rim=pow(clamp(1.-dot(N,V),0.,1.),4.);
+   vec3 env=mix(haze,vec3(.18,.33,.54),smoothstep(0.,.8,R.y));
+   shaded+=(env*(.07+.36*rim)+vec3(1.,.66,.39)*spec*lit)*pow(1.-rough,2.);
+ }
  shaded*=mix(vec3(.49,.62,.86),vec3(1.),day);
  if(kind==5)shaded=mix(shaded,c,.37);
  if(kind==5&&P.y<-.14)shaded=mix(shaded,vec3(.01,.19,.2),min(1.,-P.y*1.55));
  if((color.r>.83&&color.g>.53&&color.b<.57&&kind==0)||kind==6)shaded=c*1.2;
  if(kind==1||kind==2){
   float r=length(P.xz-hero.xz);
-  shaded*=1.-.55*exp(-r*r*4.)*max(0.,1.-abs(P.y-hero.y));
+  float fox=distance(P.xz,companion.xz);
+  shaded*=1.-.48*exp(-r*r*4.)*max(0.,1.-abs(P.y-hero.y));
+  shaded*=1.-.43*exp(-fox*fox*9.)*max(0.,1.-abs(P.y-companion.y));
  }
  if(D<16.){
   float warmth=0.;
@@ -142,7 +189,7 @@ void main(){
   }
   shaded+=vec3(1.,.46,.116)*warmth*(.59+.021*sin(T*7.+P.z));
  }
- pixel=vec4(mix(shaded,fog,mist)+grain*.021,1.);
+ pixel=vec4(mix(shaded,haze,mist)+grain*.021,1.);
 }`;
 const skyVS=`#version 300 es
 void main(){
@@ -159,11 +206,11 @@ void main(){
  if(mode==1.)d.y=-d.y;
  float h=max(0.,d.y);
  float a=atan(d.x,-d.z);
- vec3 sun=normalize(vec3(.39,.205,-1.));
+ vec3 sun=normalize(lightDir);
  float radius=length(d-sun);
  float storm=step(.5,weather);
- vec3 upper=weather==0.?vec3(.14,.31,.50):weather==1.?vec3(.055,.14,.19):vec3(.015,.031,.121);
- vec3 horizon=weather==0.?vec3(1.,.695,.446):fog*1.24;
+ vec3 upper=weather==0.?vec3(.14,.31,.50):weather==1.?vec3(.055,.14,.19):vec3(.144,.241,.427);
+ vec3 horizon=weather==1.?fog*1.24:vec3(1.,.695,.446);
  upper=mix(vec3(.018,.044,.125),upper,day);
  horizon=mix(vec3(.23,.31,.47),horizon,day);
  vec3 sky=mix(horizon,upper,smoothstep(-.04,.73,h));
@@ -171,7 +218,7 @@ void main(){
  float cloud=field(uv2+field(uv2)*.55);
  sky=mix(sky,mix(vec3(.91,.53,.36),fog,storm),smoothstep(.41,.76,cloud)*(.17+.46*day));
  if(weather!=1.){
-  vec3 glow=weather==0.?vec3(1.,.68,.27):vec3(.33,.48,.83);
+  vec3 glow=vec3(1.,.68,.27);
   glow=mix(vec3(.31,.5,.86),glow,day);
   sky+=glow*(exp(-radius*6.)*.72+exp(-radius*22.)*.46);
   sky=mix(sky,vec3(1.,1.,.93),1.-smoothstep(.048,.052,radius));
@@ -183,4 +230,63 @@ void main(){
   if(d.y<hill)sky=mix(fog,upper*.49,.14+.23*j)+.046*m;
  }
  pixel=vec4(sky+(hash(gl_FragCoord.xy)-.5)*.022,1.);
+}`;
+
+// Depth is perspective, not linear distance. Reconstruct the same ray as
+// the sky shader and stop at the first solid surface.
+const postSource=`#version 300 es
+precision highp float;
+precision highp int;
+out vec4 pixel;
+uniform highp sampler2D zTex;
+`+uniformSource+common+`
+float metres(float z){return .07/(1.000875-z);}
+`;
+const volumeFS=postSource+`
+uniform highp sampler2D depthTex;
+void main(){
+ vec2 uv=gl_FragCoord.xy/sizeV;
+ vec2 q=(uv*2.-1.)/scaleV;
+ vec3 ray=forwardV+rightV*q.x+upV*q.y;
+ float stride=min(36.,metres(texture(zTex,uv).r))/30.;
+ vec3 dp=ray*stride,p=eye+dp*hash(gl_FragCoord.xy);
+ float sum=0.,sun=0.;
+ for(int i=0;i<30;i++){
+   float forest=1.-smoothstep(1.,5.,abs(p.x+16.));
+   float density=exp(-max(0.,p.y)*.48)*(.38+.62*noise(p.xz*.24+T*.025))*(1.+forest);
+   vec2 s=(p.xz-lightDir.xz/lightDir.y*p.y)/132.+vec2(.5,.65);
+   float lit=step(.699-p.y*.025,texture(depthTex,s).r);
+   sum+=density;sun+=density*lit;p+=dp;
+ }
+ float facing=pow(max(0.,dot(normalize(ray),normalize(lightDir))),4.);
+ vec3 air=fog*sum*.002+vec3(1.,.65,.32)*sun*(.001+.015*facing)*day;
+ pixel=vec4(air*stride,1.);
+}`;
+const finishFS=postSource+`
+uniform sampler2D imageTex,mistTex;
+vec3 curve(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
+vec3 srgb(vec3 x){return mix(12.92*x,1.055*pow(x,vec3(1./2.4))-.055,step(.0031308,x));}
+void main(){
+ vec2 uv=gl_FragCoord.xy/sizeV,edge=uv-.5,px=1./sizeV;
+ float z=texture(zTex,uv).r,d=metres(z),ao=0.;
+ vec3 bloom=vec3(0.);
+ for(int i=0;i<8;i++){
+   float a=float(i)*.7853982;
+   vec2 v=vec2(cos(a),sin(a));
+   vec3 b=texture(imageTex,uv+px*v*3.4).rgb;
+   bloom+=max(vec3(0.),b*b-.72);
+   float tap=texture(zTex,uv+px*v*clamp(sizeV.y*.19/d,1.2,11.)).r;
+   float dz=d-metres(tap);
+   if(tap<1.&&z<1.)ao+=smoothstep(.04,.24,dz)*(1.-smoothstep(.3,1.5,dz));
+ }
+ ao*=.041*(1.-smoothstep(48.,80.,d));
+ float r=dot(edge,edge);
+ vec2 shift=px*edge*r*1.23;
+ vec3 c=vec3(texture(imageTex,uv+shift).r,texture(imageTex,uv).g,texture(imageTex,uv-shift).b);
+ vec3 mist=texture(mistTex,uv).rgb;
+ vec3 rgb=curve((pow(c,vec3(2.2))*(1.-ao)+mist*.62)*.91)+bloom*.014;
+ rgb*=mix(vec3(.94,.98,1.04),vec3(1.045,1.006,.968),smoothstep(.08,.73,rgb.g));
+ rgb*=1.-r*.21;
+ rgb+=(hash(gl_FragCoord.xy+floor(T*29.))-.5)*.007;
+ pixel=vec4(srgb(max(rgb,vec3(0))),1.);
 }`;

@@ -11,6 +11,11 @@ function camera(g,w,h){
    d=(film.portrait?2.67:3.06)-(g.still?0:film.push*.38);
    b=.22;
  }
+ const indoors=g.game?.interior||0;
+ if(indoors&&!film){
+   b+=(.92-b)*indoors;
+   d+=((w<h?6.65:5.85)-d)*indoors;
+ }
  const sw=sin(r),cw=cos(r),sb=sin(b),cb=cos(b);
  let R=[cw,0,sw],F=[sw*cb,-sb,-cw*cb],U=[sw*sb,cb,-cw*sb];
  let focus=[p.x,max(p.y+.99,.47),p.z];
@@ -40,7 +45,7 @@ function camera(g,w,h){
  let eye=sub3(focus,mul3(F,d));
  let f=1.82*(w<h?w/h*1.14:1)*(1-.06*g.pace);
  return {eye,rightV:R,forwardV:F,upV:U,scaleV:[f*h/w,f],sizeV:[w,h],
-  T:g.time,day:g.day??1,wake:[p.cloth?.x||0,p.cloth?.z||0],hero:[p.x,p.y,p.z],weather:g.sky,lightDir:[.42,.56,-1],
+  T:g.time,day:g.day??1,wake:[p.cloth?.x||0,p.cloth?.z||0],hero:[p.x,p.y,p.z],weather:g.sky,lightDir:[.25882,.17633,-.96593],district:+g.game.district,companion:[g.game.life.fox.x,foxLand(g.game,g.game.life.fox.x,g.game.life.fox.z),g.game.life.fox.z],
   fog:[[.914,.658,.498],[.43,.586,.611],[.242,.31,.475]][g.sky],
   rings:Array.from({length:6},(_,i)=>g.waves[i]?[g.waves[i].x,g.waves[i].z,g.waves[i].t]:[0,0,-10]).flat()};
 }
@@ -90,12 +95,13 @@ function renderer(canvas,overlay,geo){
   return {p,loc:{}};
  }
  const sky=program(skyVS,skyFS),world=program(worldVS,worldFS);
+ const mistPass=program(skyVS,volumeFS),finishPass=program(skyVS,finishFS);
  function use({p,loc},uniforms){
   gl.useProgram(p);
   for(let [k,v] of Object.entries(uniforms)){
    if(!(k in loc))loc[k]=gl.getUniformLocation(p,k==='rings'||k==='warm'?k+'[0]':k);
    let u=loc[k];if(u===null)continue;
-   if(k==='reflection'||k==='depthTex')gl.uniform1i(u,v);
+   if(['reflection','depthTex','imageTex','zTex','mistTex'].includes(k))gl.uniform1i(u,v);
    else if(typeof v==='number')gl.uniform1f(u,v);
    else if(v.length===2)gl.uniform2fv(u,v);
    else gl.uniform3fv(u,v);
@@ -124,23 +130,49 @@ function renderer(canvas,overlay,geo){
   }
  }
  let fixed=mesh(scene.fixed),grass=mesh(scene.meadow),water=mesh(scene.water),cast=mesh(dynamic,true);
- function buffer(w,h,depth){
+ function buffer(w,h,depth,sample=false){
+  let z,rb;
   let f=gl.createFramebuffer(),tex=gl.createTexture();gl.bindFramebuffer(gl.FRAMEBUFFER,f);
   gl.bindTexture(gl.TEXTURE_2D,tex);
   gl.texImage2D(gl.TEXTURE_2D,0,depth?gl.DEPTH_COMPONENT24:gl.RGBA8,w,h,0,depth?gl.DEPTH_COMPONENT:gl.RGBA,depth?gl.UNSIGNED_INT:gl.UNSIGNED_BYTE,null);
   for(let p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,depth?gl.NEAREST:gl.LINEAR);
   for(let p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);
   gl.framebufferTexture2D(gl.FRAMEBUFFER,depth?gl.DEPTH_ATTACHMENT:gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
-  if(!depth){
-   let rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);
+  if(sample){
+   z=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,z);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,w,h,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+   for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);
+   for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,z,0);
+  }else if(!depth){
+   rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);
    gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);
    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb);
   }else{gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)}
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Framebuffer not supported');
   gl.bindTexture(gl.TEXTURE_2D,null);
-  return {f,tex,w,h}
+  return {f,tex,w,h,z,rb}
  }
- let shadows=buffer(2048,2048,true),mirror=buffer(480,270,false);
+ const mapSize=canvas.width>1000&&gl.getParameter(gl.MAX_TEXTURE_SIZE)>=4096?4096:2048;
+ let shadows=buffer(mapSize,mapSize,true),mirror=buffer(480,270,false),picture,volume;
+ function sizes(w,h){
+  if(picture&&picture.w===w&&picture.h===h)return;
+  for(const b of [picture,volume])if(b){
+   gl.deleteFramebuffer(b.f);gl.deleteTexture(b.tex);if(b.z)gl.deleteTexture(b.z);
+   if(b.rb)gl.deleteRenderbuffer(b.rb);
+  }
+  picture=buffer(w,h,false,true);volume=buffer(Math.ceil(w/2),Math.ceil(h/2),false);
+ }
+ function bind(unit,tex){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex)}
+ function post(cam){
+  gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);
+  bind(2,picture.z);bind(3,picture.tex);
+  begin(volume);use(mistPass,{...cam,sizeV:[volume.w,volume.h],depthTex:1,zTex:2});
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  bind(4,volume.tex);begin({f:null,w:picture.w,h:picture.h});
+  use(finishPass,{...cam,zTex:2,imageTex:3,mistTex:4});gl.drawArrays(gl.TRIANGLES,0,3);
+  bind(4,null);bind(3,null);bind(2,null);bind(0,null);gl.enable(gl.DEPTH_TEST);
+ }
  function begin(b){gl.bindFramebuffer(gl.FRAMEBUFFER,b.f);gl.viewport(0,0,b.w,b.h);gl.clear(gl.DEPTH_BUFFER_BIT)}
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
  let shadowReady=false,reflected=null,mirrorTime=0;
@@ -148,7 +180,10 @@ function renderer(canvas,overlay,geo){
   let w=canvas.width,h=canvas.height,cam=camera(g,w,h);actors(g,dynamic);
   // Feed the four closest lanterns to the fragment shader, in world space.
   const nearby=scene.lights.slice().sort((a,b)=>(a[0]-g.p.x)**2+(a[2]-g.p.z)**2-(b[0]-g.p.x)**2-(b[2]-g.p.z)**2);
-  cam.warm=nearby.slice(0,4).flatMap(l=>l.slice(0,3));
+  cam.warm=g.game.interior>.4?
+    [3.14,cam.hero[1]+.69,-8.47,6.59,cam.hero[1]+.69,-8.47,9.46,cam.hero[1]+.9,-6,4.4,cam.hero[1]+1,-2.3]:
+    nearby.slice(0,4).flatMap(l=>l.slice(0,3));
+  sizes(w,h);
   if(!shadowReady){
    begin(shadows);use(world,{...cam,mode:2});fixed();shadowReady=true;
    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,shadows.tex);
@@ -162,13 +197,16 @@ function renderer(canvas,overlay,geo){
    gl.bindVertexArray(null);use(sky,u);gl.drawArrays(gl.TRIANGLES,0,3);
    use(world,u);fixed(false,cam,mode===1);cast(upload);upload=false;
   }
-  if(!reflected||g.time<mirrorTime||g.time-mirrorTime>=1/30||g.sky!==reflected.weather||
-     cam.eye.some((v,i)=>abs(v-reflected.eye[i])>.025)||cam.sizeV[0]!==reflected.sizeV[0]){
+  const inView=!g.game.interior&&(g.game.district?visible({x:0,y:0,z:-6,r:13.9},cam,false):
+    bridges.some(z=>visible({x:g.p.x,y:0,z,r:6},cam,false)||abs(cam.forwardV[0])>.42));
+  if(inView&&(!reflected||g.time<mirrorTime||g.time-mirrorTime>=1/30||g.sky!==reflected.weather||
+     cam.eye.some((v,i)=>abs(v-reflected.eye[i])>.025)||cam.sizeV[0]!==reflected.sizeV[0])){
     pass(mirror,1);reflected=cam;mirrorTime=g.time;
   }
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,mirror.tex);
-  pass({w,h,f:null},0);grass(false,cam);
+  pass(picture,0);if(!(g.game.interior>.55))grass(false,cam);
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);water();gl.disable(gl.BLEND);
+  post(cam);
   effects(g,overlay,cam,scene.lights);
  }
  return render;
@@ -191,12 +229,12 @@ const thirdPerson=(()=>{
   if(type==='splash'){
     waves.push({x,z,t});if(waves.length>6)waves.shift();
   }
-  if(['foot','mud','snowStep','wood'].includes(type)&&dist(p,{x,z})<.1){
+  if(['foot','mud','snowStep','iceStep','wood'].includes(type)&&dist(p,{x,z})<.1){
     const side=floor(p.walk/PI)%2?1:-1;
     let offset=side*.115;
     const foot=p.feet?.[side];
     if(foot?.weight>.6){x=foot.x;z=foot.z;offset=0}
-    tracks.push({x:x+cos(p.angle)*offset,z:z-sin(p.angle)*offset,a:p.angle,t});
+    tracks.push({ice:type==='iceStep',indoor:House.inside(g),stride:hypot(p.vx,p.vz),x:x+cos(p.angle)*offset,z:z-sin(p.angle)*offset,a:p.angle,t});
     if(tracks.length>32)tracks.shift();
   }
   const count={blood:g.blood?17:0,split:19,chip:12,steel:32,parry:46,auto:22,cut:11,block:12,counter:17,awaken:42,riposte:23,break:31}[type]||0;
@@ -218,6 +256,7 @@ const thirdPerson=(()=>{
    let idx=+g.district;
    if(!cache[idx]){
      const canvas=document.createElement('canvas'),air=document.createElement('canvas');
+     canvas.width=air.width=ctx.canvas.width;canvas.height=air.height=ctx.canvas.height;
      cache[idx]={canvas,air,render:renderer(canvas,air,terrain(g.district))};
    }
    const {canvas,air,render}=cache[idx];
@@ -229,13 +268,14 @@ const thirdPerson=(()=>{
      canvas.width=air.width=ctx.canvas.width;canvas.height=air.height=ctx.canvas.height;
    }
    const hero=g.hero,r=g.life,env=skyAt(g),enemy=g.foes[0];
-   const floor=(x,z)=>g.district?Reed.land(x,z):height(z)+.076;
+   const floor=(x,z)=>g.district?Reed.land(x,z):height(z)+.076+House.level(g,x,z);
    const p={...hero,y:g.district&&!enemy?hero.y:floor(hero.x,hero.z),
      sensing:r.sense,wet:env.rain,robe:robes[r.outfit],weapon:r.weapon,stance:r.stance,sheathe:r.sheathe,
      stealth:r.stealth,running:r.run,resting:r.rest,windCloth:still?0:env.wind};
    let e=enemy?{...enemy,y:floor(enemy.x,enemy.z)}:null;
    const sky=g.district?g.reeds.sky:env.snow?2:env.rain>.16?1:0;
    const k=still?1:1-Math.exp(-dt*8);
+   if(g.interior&&!g.film)lens.yaw=turnTo(lens.yaw,0,1-Math.exp(-dt*6*g.interior));
    if(enemy&&lens.wait<=0){
      lens.pitch=abs(lens.pitch-.35)<.001?.35:lens.pitch+(.35-lens.pitch)*k*.55;
    }
@@ -246,7 +286,7 @@ const thirdPerson=(()=>{
      lens.yaw+=clamp(gap*(1-Math.exp(-dt*5.4)),-dt*3.5,dt*3.5);
    }
    const aim=max(p.y+.99,.47);
-   focus=focus===undefined||abs(focus-aim)>2?aim:focus+(aim-focus)*k;
+   focus=focus===undefined||abs(focus-aim)>2?aim:focus+(aim-focus)*(g.interior?1-Math.exp(-dt*15):k);
    if(abs(focus-aim)<.002)focus=aim;
    if(e){
      const centre=lerp3([p.x,focus,p.z],[e.x,e.y+1,e.z],.46);
@@ -259,7 +299,7 @@ const thirdPerson=(()=>{
    }else lock=framing=undefined;
    const contact=g.contact;
    sparks=sparks.filter(v=>g.time-v.t<.57);
-   const view={...lens,day:g.district?1:env.daylight,lock,framing,game:g,p,e,sky,duel:!!enemy,still,focusY:focus,
+   const view={...lens,day:g.district?(sky===2?.71:1):env.daylight,lock,framing,game:g,p,e,sky,duel:!!enemy,still,focusY:focus,
      pace:still?0:p.lean,time:g.time,bits:g.reeds.bits,sparks,tracks,waves,
      touch:contact?{...contact,y:contact.y+floor(contact.x,contact.z)}:null};
    if(render.software)render(view,ctx);

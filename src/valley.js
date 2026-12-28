@@ -27,7 +27,7 @@ const dojo={x:7,z:1,name:'Practice post'};
 const points=[...shrines,...charms,...springs,dojo];
 const closest=(p,items)=>items.reduce((a,b)=>!a||dist(p,b)<dist(p,a)?b:a,null);
 const bounds={left:-41,right:41,north:-70,south:7};
-const woods=[[-7,4],[-7,-6],[7,-6],[-13,5],[21,4],[14,-17],[23,-15],[-12,-16],
+const woods=[[-7,4],[-7,-6],[17,-8],[-13,5],[21,4],[14,-17],[23,-15],[-12,-16],
   [-7,-18],[-22,-20],[6,-20],[23,-32],[-14,-32],[-6,-43],[6,-38],[12,-45],
   [-23,-46],[3,-47],[-14,-60],[6,-68],[-6,-68],[-7,-59],[14,-64],[23,-69]];
 function nextTurn(p,goal){

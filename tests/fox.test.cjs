@@ -111,3 +111,22 @@ test('Reed Moon trails go around the lake and decline an isolated island',()=>{
    assert.ok(f.dig>0);
  }
 });
+test('petting and feeding plant the paws while the fox faces the hero',()=>{
+ for(const action of ['pet','feed']){
+  const events=[],g=create(events),f=g.life.fox;
+  g.life.memories=[4];g.time=2400;companion(g,action);
+  play(g,130);
+  const at={...f},paws=events.filter(e=>e.k==='paw').length;
+  assert.equal(f.speed,0);
+  for(let i=0;i<160;i++){
+    const phase=f.tailPhase;
+    play(g,1);
+    assert.equal(dist(f,at),0);
+    assert.equal(f.walk,at.walk);
+    assert.ok(Math.abs(f.angle-at.angle)<.005);
+    const delta=(f.tailPhase-phase+Math.PI*2)%(Math.PI*2);
+    assert.ok(delta>=STEP*3-1e-9&&delta<=STEP*8+1e-9);
+  }
+  assert.equal(events.filter(e=>e.k==='paw').length,paws);
+ }
+});

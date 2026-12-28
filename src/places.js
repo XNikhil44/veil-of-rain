@@ -48,9 +48,10 @@ function places(){
     }
     for(const j of [-1,1])lantern(x+2.45*j,z+.4,0,.79);
   }
-  for(const {x,z} of camps){
+  for(const {x,z,i:index} of camps){
     for(let j=0;j<9;j++)rock(x+.56*cos(.7*j),0,z+.5*sin(.7*j),.18,0x514757);
     for(let j of [1,-1])box(x,.05,z,.86,.16,.17,0x65422a,j*.7);
+    if(index===0)continue;
     for(let j of [-1,1])box(x+1.51+.94*j,0,z-1.41,.12,1.96,.14,0x632b28);
     cone(x+1.51,1.77,z-1.46,1.83,.6,.53,0x4a454d,4,.7,0,0,PI/4);
   }
@@ -116,7 +117,7 @@ function spiritFox(game,t){
   for(let i=0;i<(game.stage===5?3:1);i++){
     let prev=[0,back,-.18];
     for(let j=1;j<=8;j++){
-      const u=j/8,wave=sin(t*(3+5*f.happy)-u*1.8);
+      const u=j/8,wave=sin(f.tailPhase-u*1.8);
       const bend=(i===0?0:i===1?.37:-.37)+wave*(.12+.22*f.happy);
       const p=[u*bend*(1-k)+k*.34*sin(PI*u),back+(.37*u*u-.14*run*u+.079*sin(u*PI))* (1-k),-.18-.69*u+.11*u*u+.99*k*u];
       const size=v=>.024+.108*sin(PI*v)**.64;
@@ -206,7 +207,7 @@ function livingModels(g,t,cam,w,h){
     cone(a.x,0,a.z,.38,.28,.73,0x526675,6);
     for(let i=0;i<=a.j;i++)box(a.x+.131*(i-a.j*.5),.74,a.z,.071,.13,.28,lit?0x7fffe5:0xffb860);
   }
-  if(r.camps.includes(0))lodge(5.5,-1.43,.8);
+  if(House.built(g)&&(visible(camps[0])||House.inside(g)))reedHouse(g,t);
   for(const o of camps)if(r.camps.includes(o.i)&&visible(o)){
     for(let i=0;i<6;i++)cone(o.x+sin(4*i)*.22,.16,o.z+cos(4*i)*.19,.19,.01,.52+.28*sin(9*t+i),i%2?0xff7825:0xffda5d,5,1,.11*sin(t*4+i));
   }
@@ -253,16 +254,16 @@ function lifeDetails(g,t,visible){
     const a=j*1.21+t*.22;
     lantern(3+2.55*sin(a),2+2*cos(a),1.72+.37*cos(a*2),.4,false);
   }
-  if(r.replies.length){
-    bone([4.58,1.53,-.36],[6.44,1.53,-.36],.012,.012,ink,4);
+  if(r.replies.length&&!g.interior){
+    bone([2.22,1.53,-.36],[4.09,1.53,-.36],.012,.012,ink,4);
     r.replies.forEach((i,k)=>{
-      const x=4.8+k*.35,z=-.36+.024*sin(t*2+k);
+      const x=2.41+k*.35,z=-.36+.024*sin(t*2+k);
       box(x,1.21,z,.216,.32,.016,0xffe2a7);
       box(x,1.27,z+.018,.074,.068,.012,[0xc73d35,0xe67936,0x438aa9,0x7057a2,0x65946b][i]);
     });
   }
   const [layout,blade,shade,flowers,bed,pages]=r.decor;
-  const x=[3.7,6.8,2.4][layout],z=[-.82,1.53,-1.7][layout];
+  const x=[3.48,8.73,1.31][layout],z=[.23,1.53,-1.7][layout];
   box(x,0,z,1.74,.31,.67,0x744437);
   for(let j of [-1,1])box(x+j*.52,.31,z,.08,.32,.09,ink);
   for(let i=0;i<(r.choice?2:1);i++){
@@ -272,7 +273,7 @@ function lifeDetails(g,t,visible){
   if(blade)bone([x-.8,.6,z],[x+.92,.7,z],.047,.017,blade===1?0xd2eeff:gold);
   for(let j of [-1,1]){
     cone(5.5+j*1.28,1,-.45,.23,.2,.51,[0xffaa43,0x58feeb,0xfb85b0][shade],7);
-    if(pages)for(let k=0;k<min(5,r.memories.length);k++)box(5.5+j*k*.18,1.15,-.43,.14,.35,.03,pages===1?0xffdfae:0xfba4a2);
+    if(pages&&!g.interior)for(let k=0;k<min(5,r.memories.length);k++)box(5.5+j*(2+k*.18),1.15,-.43,.14,.35,.03,pages===1?0xffdfae:0xfba4a2);
   }
   for(let j=0;j<flowers*9;j++)cone(7.9+sin(j*4),.15,j*.13,.11,.05,.43,j%2?0xf690be:0xffdd8a,6);
   if(bed)cone(4.3,.04,2.58,.64,.57,.16,bed===1?0xad4d3e:0x48788b,9,.73);
@@ -327,4 +328,134 @@ function memoryObjects(g,time){
     const v=z-1.3+j*.081;
     cone(x+.16*sin(j*5),.016,v,.029,.007,.035,gold,4);
   }
+}
+
+// The facade retracts into a cutaway as the threshold is crossed. Upstairs
+// shares the same footprint, with a real opening over the flight of stairs.
+function reedHouse(g,t){
+ const p=g.hero,cut=ease(g.interior||0),floorY=House.level(g),up=floorY>1.55;
+ const wood=0x522e29,cedar=0xa15332,rail=0x352330,straw=0xc9a667,cream=0xffda92;
+ const screen=(x,z,y,w,h,silk)=>{
+   if(h<.05)return;
+   box(x,y,z,w,h,.069,silk);
+   for(let i=-2;i<=2;i++)box(x+i*w/4,y,z+.045,.037,h,.038,wood);
+   for(let i=0;i<=5;i++)box(x,y+h*i/5,z+.05,w,.034,.04,wood);
+   box(x,y,z+.058,w,h*.18,.05,cedar);
+ };
+ function door(i,y,h){
+   const [x,z]=House.doors[i],slide=ease(g.screens?.[i].slide||0);
+   if(h<.04)return;
+   for(const j of [-1,1]){
+     const X=x+j*(.55+slide*.54);
+     screen(X,z,y,max(.034,1.1-slide*1.07),h,0xf3bb70);
+     box(X-j*.41*(1-slide),y+h*.41,z+.11,.066,h*.16,.04,rail);
+     box(x+j*1.17,y,z,.14,h+.08,.16,wood);
+   }
+   box(x,y+h,z,2.54,.105,.18,rail);
+ }
+ const lamp=(x,y,z)=>lantern(x,z,y,.67,false);
+ function mats(y){
+   for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+     const x=2.91+1.72*i,z=-1.68-2.06*j;
+     box(x,y-.058,z,1.72,.065,2.06,0x464134);
+     box(x,y+.008,z,1.665,.012,1.99,(i+j)%2?0xc39558:0xd5ad70);
+     for(const s of [-1,1])box(x+s*.79,y+.021,z,.038,.01,1.96,0x385555);
+   }
+   box(9.95,y-.08,-8.13,2.1,.1,1.74,cedar);
+   if(!y)box(9.95,-.02,-1.48,2.1,.043,1.77,cedar);
+ }
+ function walls(y,upper){
+   box(6.5,y,-9,9,2.69,.14,wood);
+   for(const x of [3.8,7.25,9.92]){
+     screen(x,-8.91,y+.52,x===9.92?1.58:2.63,1.73,upper?0xffce83:0xdfa561);
+     lamp(x-.66,y+.44,-8.47);
+   }
+   for(const x of [2,11]){
+     box(x,y,-4.8,.13,cut>.45?.47:2.73,8.44,wood);
+     for(const z of [-.6,-4.65,-9])box(x,y,z,.17,2.72,.17,cedar);
+   }
+   box(5.52,y,-6.85,.13,1.44,4.34,wood);
+   const H=.18+2.07*ease((p.z+5.42)/.93);
+   for(const [x,w] of [[2.34,.68],[5.52,1.21],[8.68,.64]])box(x,y,-4.65,w,H,.17,wood);
+   door(upper?3:1,y,H);door(upper?4:2,y,H);
+   box(9,y,upper?-3.97:-5.81,.13,.59,upper?6.62:6.35,wood);
+   if(upper)box(5.5,y,-.62,7,.35,.14,wood);
+ }
+ if(!up){
+   mats(0);walls(0,false);
+   // Indigo runner, inset brass seams and a cedar shoe shelf.
+   box(5.5,.036,-2.48,1.67,.014,3.69,0x294453);
+   for(const s of [-1,1]){
+     box(5.5+s*.765,.052,-2.48,.03,.01,3.67,gold);
+     box(5.5+s*.692,.052,-2.48,.018,.01,3.67,cream);
+     box(2.46+s*.235,.035,-2.04,.092,.65,1.49,wood);
+     for(let i=0;i<3;i++)cone(2.47+s*.12,.24,-1.56-.48*i,.092,.087,.056,0xc17b47,8,1.63);
+   }
+   for(const y of [.16,.66])box(2.46,y,-2.04,.65,.069,1.54,cedar);
+   lamp(2.48,.733,-2.15);
+   for(let k=0;k<3;k++)for(let j=0;j<6;j++){
+     const a=j*PI/3,x=5.5,z=-1.31-k*1.17;
+     tri([x,.058,z],[x+.21*sin(a),.058,z+.21*cos(a)],[x+.095*sin(a+.52),.058,z+.095*cos(a+.52)],gold);
+   }
+   box(3.75,.04,-7,2,.38,1.19,wood);
+   box(3.75,.42,-7,2.06,.085,1.27,cedar);
+   for(const j of [-1,1]){
+     cone(3.75+j*.54,.51,-7,.126,.15,.14,0xffeed8,9);
+     cone(3.75+j*.54,.653,-7,.12,.12,.008,0x673828,9);
+     box(3.75,.03,-7+j*1.12,.82,.084,.62,0x903636);
+   }
+   cone(3.75,.51,-7,.266,.18,.34,0x374c4a,10);
+   box(7.2,.035,-7,2.05,.46,1.07,wood);
+   for(let j=0;j<5;j++)box(6.82,.51+j*.047,-7,.61,.045,.4,j%2?0x515e6a:cream);
+   box(7.55,.52,-7,.56,.012,.68,0xffedbf,.15);lamp(8,.52,-7.1);
+ }
+ for(let i=0;i<15;i++){
+   const y=2.85*(i+1)/15,z=-2.35-4.9*(i+.5)/15;
+   box(10,y-.2,z,1.94,.2,.33,wood);
+   box(10,y,z,1.97,.027,.318,i%2?0xb26b40:0x995533);
+   if(i%3===0)box(10.89,y,z,.08,.71,.08,cedar);
+ }
+ bone([10.89,.8,-2.35],[10.89,3.65,-7.25],.077,.077,wood);
+ if(up){
+   mats(2.85);walls(2.85,true);
+   box(3.75,2.89,-7,1.94,.18,1.95,cream);
+   box(3.75,3.07,-6.75,1.92,.14,1.33,0x365066);
+   box(3.75,3.08,-7.67,1.08,.19,.46,0xffe7c3);
+   for(let i=0;i<4;i++)box(3.75,3.214,-6.37-i*.14,1.94,.012,.047,i===2?gold:0x698590);
+   screen(3.64,-.66,3.19,2.34,1.29,0xe8ae64);
+   for(let j=0;j<4;j++)box(3.65,3.28+j*.036,-2.29,.43,.036,.31,j%2?0xb34132:cream);
+   box(3.65,2.86,-2,2.02,.34,.86,wood);box(3.65,3.21,-2,1.68,.1,.74,0xc74631);
+   lamp(2.48,2.91,-2);
+   cone(7.25,2.89,-7.35,1,1.08,.74,cedar,16,.83);
+   for(const y of [3,3.47])cone(7.25,y,-7.35,1.09,1.09,.055,rail,16,.83);
+   cone(7.25,3.64,-7.35,.97,.97,.016,0x539895,20,.83);
+   for(let j=0;j<11;j++){
+     const u=(t*.33+j*.163)%1,x=7.25+.61*sin(j*21+t*.8);
+     if(g.steam||j<3)bone([x,3.69+u,-7.3],[x+.09,3.79+u,-7.38],.021*(1-u),.007,0xb6dfd6);
+   }
+   box(8.4,2.9,-8.23,.78,.72,.68,wood);
+   cone(8.4,3.63,-8.23,.19,.34,.18,cream,10);
+   box(8.4,3.9,-8.79,.81,.98,.04,0x91b8bc);
+ }
+ if(cut<.995){
+   const h=2.42*(1-cut);
+   for(const [x,w] of [[3.18,2.4],[8.8,4.4]]){
+     box(x,0,-.6,w,h,.14,wood);screen(x,-.5,h*.23,w*.76,h*.62,cream);
+   }
+   door(0,0,h);
+   for(const x of [4.09,6.91])lamp(x,h*.68,-.21);
+   // Raised ridge and curved eaves disappear behind the camera.
+   const y=2.8+cut*6.2;
+   box(6.5,y,-4.8,9,2.58,8.55,wood);
+   for(let i=0;i<4;i++)screen(3.1+i*2.22,-.47,y+.39,1.68,1.66,cream);
+   for(let j=0;j<2;j++){
+     const b=y-.35+j*2.9;
+     for(let i=0;i<22;i++){
+       const x=1.25+i*.5,lift=.41*((i-10.5)/10.5)**6;
+       box(x,b+lift,-4.75,.506,.19,9.74,0x263245);
+       if(j)for(let k=0;k<6;k++)box(x,b+lift+.19+k*.18,-4.75,.5,.19,9.45-k*1.48,k%2?0x374458:0x303849);
+     }
+     box(6.5,b-.12,-.36,9.68,.135,.32,cedar);
+   }
+ }
 }

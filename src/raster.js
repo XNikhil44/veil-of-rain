@@ -34,9 +34,9 @@ function raster(canvas,overlay,geo){
 
  function skybox(){
   let horizon=clamp(H*.5+F[1]*f/max(.001,U[1]),-1500,H);
-  let hi=[0x334563,0x1a333f,0x101735][sky],lo=[0xffb971,0x91a6a5,0x556184][sky];
+  let hi=[0x334563,0x1a333f,0x394766][sky],lo=[0xffb971,0x91a6a5,0xedb286][sky];
   for(let i=0;i<H;i++)rgb.fill(color(mix(lo,hi,clamp((horizon-i)/(H*.65)))),i*W,(i+1)*W);
-  let angle=atan2(F[0],-F[2]),sunX=W*.5+f*Math.tan(.37-angle),sunY=horizon-.205*f;
+  let angle=atan2(F[0],-F[2]),sunX=W*.5+f*Math.tan(.262-angle),sunY=horizon-.205*f;
   if(sky!==1&&cos(angle-.37)>0)for(let y=max(0,floor(sunY-f*.22));y<min(H,sunY+f*.22);y++){
    for(let x=max(0,floor(sunX-f*.22));x<min(W,sunX+f*.22);x++){
     let d=((x-sunX)**2+(y-sunY)**2)/(f*f);
@@ -79,7 +79,7 @@ function raster(canvas,overlay,geo){
  function batch(a,n,grass=false,stride=24){
   const rx=R[0],rz=R[2],fx=F[0],fy=F[1],fz=F[2],ux=U[0],uy=U[1],uz=U[2];
   const hh=H*.5,hw=W*.5,limit=hw/f,playerZ=(cam.hero[0]-ex)*fx+(cam.hero[1]+.92-ey)*fy+(cam.hero[2]-ez)*fz;
-  let cr=[1.19,.75,.43][sky],cg=[1.03,.88,.54][sky],cb=[.85,.95,.88][sky];
+  let cr=[1.19,.75,.82][sky],cg=[1.03,.88,.84][sky],cb=[.85,.95,.88][sky];
   for(let i=0;i<n;i+=stride){
    let x=a[i]-ex,y=a[i+1]-ey,z=a[i+2]-ez,k=a[i+6];
    let d=x*fx+y*fy+z*fz,m=x*rx+z*rz;
@@ -135,7 +135,16 @@ function raster(canvas,overlay,geo){
     let q=rgb[refY*W+x],v=rgb[i],a=grain[i]+grain[y*W+(x>>3)]*2;
     let r=.31+gloss;
     let d2=(X-p[0])**2+(Z-p[2])**2;
-    if(d2<4&&abs(sin(Math.sqrt(d2)*20-t*8))>.965)a+=67*(1-d2/4);
+    if(sky!==2&&d2<4&&abs(sin(Math.sqrt(d2)*20-t*8))>.965)a+=67*(1-d2/4);
+    if(sky===2&&cam.district){
+     const mirror=.16+.76*(1+dy)**3;
+     const snow=clamp((sin(X*2+sin(Z*3))+sin(Z*1.5)-1.24)*1.9);
+     const crack=abs(sin(X*2.7+sin(Z*4)+.2*sin(12*Z)))<.036?.35:0;
+     const frost=clamp(snow+crack),base=85+frost*136;
+     const ice=(c,b)=>c*mirror*(1-frost)+b*(1-mirror*(1-frost))+a;
+     rgb[i]=pixel(ice(q&255,base),ice(q>>8&255,base+30),ice(q>>16&255,base+45));
+     continue;
+    }
     rgb[i]=pixel(13+(q&255)*r+(v&255)*.32+a,48+(q>>8&255)*r+(v>>8&255)*.32+a,55+(q>>16&255)*r+(v>>16&255)*.32+a);
    }
   }
@@ -156,12 +165,12 @@ function raster(canvas,overlay,geo){
    }
    still.set(rgb);stillZ.set(depth);last=key;
   }else{rgb.set(still);depth.set(stillZ)}
-  for(let c of field){
+  if(!(g.game.interior>.55))for(let c of field){
    let x=c.x-ex,z=c.z-ez;
-   if(x*x+z*z>540||x*F[0]+z*F[2]<-5||abs(x*R[0]+z*R[2])>(x*F[0]+z*F[2]+6)*W/(2*f)+4)continue;
+   if(x*x+z*z>360||x*F[0]+z*F[2]<-5||abs(x*R[0]+z*R[2])>(x*F[0]+z*F[2]+6)*W/(2*f)+4)continue;
    const d=x*x+z*z;batch(c.v,c.v.length,true,d>225?96:d>100?48:24);
   }
-  actors(g,dynamic);batch(dynamic.a,dynamic.n);lake();
+  actors(g,dynamic);batch(dynamic.a,dynamic.n);if(!g.game.interior)lake();
   // The CSS pixel-art surface already scales to the window. Composite
   // effects here to avoid two full-size canvas copies on CPU devices.
   out.putImageData(image,0,0);

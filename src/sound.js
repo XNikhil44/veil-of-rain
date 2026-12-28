@@ -84,9 +84,9 @@ const sound=(()=>{
     const river=min(...bridges.map(b=>abs(z-b))),near=dist({x,z},spring);
     const lake=env.area?.kind==='lake',bamboo=env.area?.kind==='bamboo';
     const water=free||lake?1:clamp(1-min(river,near)/11);
-    const sheltered=dist(camp,{x,z})<3;
+    const sheltered=dist(camp,{x,z})<3||!!g?.interior;
     const strength=listening?.95:.66;
-    wet=(env.snow?.1:env.rain)*(.93+.049*sin(t*.186)+.021*sin(t*.423));
+    wet=(env.snow?.1:env.rain)*(1-.54*(g?.interior||0))*(.93+.049*sin(t*.186)+.021*sin(t*.423));
     if(g&&r.elapsed%77>67.8&&r.elapsed%77<68.05&&!g.arena)silence=t+.83;
     if(direct)track.volume=master*rain*wet*mix.rain;
     else weatherGain.gain.setTargetAtTime(wet*mix.rain,t,.55);
@@ -185,6 +185,8 @@ const sound=(()=>{
     };
     const tap=(f,k,d)=>voice(f,f*.35,k,d,pan,0,true);
     switch(type){
+      case 'shoji':
+        voice(710,265,.032,.27,pan,0,true);voice(181,121,.026,.16,pan,.202);break;
       case 'paper':case 'leafFold':
         for(let j=0;j<6;j++)voice(1650+j*280,780,.027,.29,pan+(j-3)*.085,.049*j,true);
         break;
@@ -275,6 +277,8 @@ const sound=(()=>{
         tap(2810,.11,.078);
         voice(1386,1360,.046,.45,pan);
         voice(2123,2119,.019,.71,pan,.014);break;
+      case 'iceStep':
+        voice(2450,570,.042,.087,pan,0,true);voice(1230,871,.017,.24,pan,.01);break;
       case 'foot':case 'wood':
         tap(790+Math.random()*490,.093,.16);
         voice(type==='wood'?204:110,79,.044,.113,pan);

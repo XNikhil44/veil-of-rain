@@ -19,7 +19,7 @@ function paint(ctx,game,cam,t,dt,still=false){
   if(!frame||frame.w!==w||frame.h!==h) frame=surface(w,h,0,0);
   target=frame;
   if(game.finisher){particles.length=0;cinematic(ctx,game,still);return}
-  frame.x=round(w/2-cam.x*P);frame.y=round(h/2-cam.z*S*P);
+  frame.x=round(w/2-cam.x*P);frame.y=round(h/2-cam.z*S*P+(cam.raised||0)*P*C);
   let origin=(atlas.y-frame.y)*atlas.w+atlas.x-frame.x;
   for(let y=0;y<h;y++){
     const i=origin+y*atlas.w;
@@ -33,7 +33,7 @@ function paint(ctx,game,cam,t,dt,still=false){
   const r=game.life;hero.sensing=r.sense;hero.wet=env.rain;
   Object.assign(hero,{robe:robes[r.outfit],weapon:r.weapon,stance:r.stance,sheathe:r.sheathe,stealth:r.stealth,running:r.run,resting:r.rest,windCloth:still?0:env.wind});
   for(let p of [...foes,hero]){
-    const y=height(p.z)+.081;
+    const y=height(p.z)+.081+House.level(game,p.x,p.z);
     cone(p.x,y,p.z,.55,.55,.002,0x192532,14,.73);
     // Keep a ghost outline visible when a taller foe crosses in front.
     if(p===hero&&foes.some(e=>e.z>p.z&&e.z-p.z<3&&abs(e.x-p.x)<1.12)){
@@ -48,7 +48,7 @@ function paint(ctx,game,cam,t,dt,still=false){
     for(let j=max(0,round(sy)-81);j<min(h,sy+2);j++)
       for(let i=max(0,round(sx)-20);i<min(w,sx+20);i++)
         if(frame.z[j*w+i]>sz+1.54)frame.z[j*w+i]=-200;
-    actor(p,t,p===hero&&game.listening,game.contact);
+    actor(p,t,p===hero&&game.listening,game.contact,{floor:y});
   }
   reflections(game,cam,still?0:t);
   ctx.putImageData(frame.im,0,0);
@@ -167,7 +167,7 @@ function paint(ctx,game,cam,t,dt,still=false){
       ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();
     }else{ctx.fillStyle=p.color;ctx.fillRect(x,y,2,2)}
   }
-  weatherPaint(ctx,game,t,still,env,at,glow,ellipse,w,h);
+  if(!(game.interior>.52))weatherPaint(ctx,game,t,still,env,at,glow,ellipse,w,h);
   listenPaint(ctx,game,t,still,env,at,glow,ellipse,w,h);
   let shade=ctx.createRadialGradient(w*.5,h*.46,h*.22,w*.5,h*.46,h*.99);
   shade.addColorStop(0,'#03102100');shade.addColorStop(1,'#020814c7');
