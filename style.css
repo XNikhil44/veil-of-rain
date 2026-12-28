@@ -337,3 +337,19 @@ summary{color:var(--gold);cursor:pointer;font:15px Georgia}
  #tools button{padding:8px}
  #frameReadout{top:auto;bottom:1vh;font-size:10px;padding:2px}
 }
+
+/* The Last Post */
+#title #postStart{color:#ffcc9c}
+#postStart span{font:10px Arial;letter-spacing:.15em;text-transform:uppercase;margin-left:1em;color:#f3a879}
+#northTrail{border:1px solid #ffbd815c;background:#72342c44;color:#ffdb9f;font-size:16px;margin-bottom:10px;width:100%}
+#postLetter{position:fixed;inset:0;display:grid;align-content:end;justify-content:center;background:linear-gradient(transparent 25%,#04101cb8);padding:4vh 4vw max(4vh,env(safe-area-inset-bottom));overflow:auto;touch-action:pan-y}
+.letterPage{position:relative;width:min(720px,92vw);max-height:89vh;overflow-y:auto;padding:clamp(18px,3.7vh,38px);border:1px solid #dbac696b;border-top:3px solid #bb4c39;background:linear-gradient(118deg,#162a2cf5,#0b1722fa);box-shadow:0 18px 55px #04101866}
+#postStep{font:11px Arial;letter-spacing:.17em;color:#e2b475}
+#postBy{font-size:clamp(24px,3.5vh,36px);margin:14px 0 10px;letter-spacing:-.025em}
+#postLine{font-size:clamp(17px,2.4vh,23px);line-height:1.48;color:#efeadc;margin:10px 0 20px}
+.letterActions{display:flex;gap:8px;flex-wrap:wrap}
+.letterActions button{min-height:44px;color:#ffdda4;border:1px solid #ecbc7a88;background:#251e16aa;font-size:16px;flex:1 1 152px}
+.letterActions button:hover,.letterActions button:focus-visible{color:#17262b;background:#f7ca82}
+#foldLetter{position:absolute;top:6px;right:8px;font:12px Arial;color:#c5dbdc;min-height:35px}
+@media(max-width:480px){#foldLetter{position:static;padding:10px 0 0}#postStart span{font-size:9px}.letterPage{padding:17px}}
+@media(max-height:530px){.letterPage{padding:12px 20px}#postLine{font-size:16px;margin:8px 0}#postBy{margin:6px 0}#postStart span{display:none}}

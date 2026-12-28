@@ -110,3 +110,15 @@ Cloud Chrome showed the 3D Journey on launch and accepted movement, guard, dodge
 - **Layout**. A preview-only touch layout in Chrome covered 390 × 844, 844 × 390 and 320 × 568. A portrait HUD overlap and a keyboard-only practice hint were corrected. Simulated pointer tests exercise camera changes during movement, multiple touches, cancellation, rotation and aerial actions.
 
 Physical Android and iOS performance, Bluetooth delay and actual headphone playback remain unverified. To finish those checks, use the phone checklist above, listen for left then right under **Sound Garden → Mix → Headphone check**, then enable **Show device FPS and frame times** and pause after a minute of Parry practice. The measurements stay on the device.
+
+## The Last Post v1.1
+
+Run `node --test tests/*.test.cjs` and build a fresh offline page with `node build.cjs /tmp/last-post.html`. Run `node tests/browser.cjs /tmp/last-post.html --post` with and without `--touch`. The latter exercises the portrait layout in a simulated environment. The browser harness uses a native canvas with a simulated DOM and audio.
+
+- Check the new title shortcut and the walking entrance past the Warden. Open the mailbag and fold the first page. Reading it later should still start at page one.
+- Try each outer bridge. Cross to Rope House and open the centre span. Confirm the shortcut stays open after Continue. Try a map marker on the other bank before and after unlocking it.
+- Follow the fox to both memories. On the second trip check the bend at the bridge exit and listen for scratches. Check that finding silk and the wooden tag leaves the original six keepsakes alone.
+- In Journey, lose a duel, retry, and clear both fights. Check for Sayo’s second strike and the Collector’s delayed ring. Check your original valley and Warden victories are unchanged.
+- In Peaceful walk, try the wrong answer before the right one. Attempt the tower early. Return with both seals and the key. Use separate test saves to compare the final choices. Revisit the tower to verify the reward is granted only once.
+
+The automated story tests use fixed movement inputs, controlled enemy health for finisher coverage and saved game fixtures. They do not measure hardware latency or how difficult these fights feel to players.

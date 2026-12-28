@@ -25,6 +25,8 @@ function stopOuting(g){
 }
 function foxLand(g,x,z){return g.district?max(g.reeds.sky===2?.018:-5,Reed.land(x,z)):height(z)+House.level(g,x,z)}
 function dryPaws(g,x,z){
+  if(g.district&&z< -109&&!Post.has(g,4))return false;
+  if(g.district&&z< -26&&Post.passable(x,z,Post.has(g,3)))return true;
   if(g.district)return hypot(x,z)<28.8&&(g.reeds.sky===2||Reed.land(x,z)>.08)&&Reed.roof(x,z)<0;
   return x>-40.8&&x<40.8&&z>-69.9&&z<6.9&&(!crossing(z)||fords.some(u=>abs(x-u)<1.42));
 }
@@ -34,6 +36,11 @@ function beside(p,right,forward){
 // Route around the lake and occupied lots only when a command is given.
 // Smooth the grid path to straight, traversable stretches between bends.
 function clearTrail(g,a,b){
+  // Sample the exact lip too. A quarter-metre step can skip a bridge corner.
+  if(g.district&&a.z!==b.z)for(const z of [-73.8,-62.2]){
+    const t=(z-a.z)/(b.z-a.z);
+    if(t>0&&t<1&&!dryPaws(g,a.x+t*(b.x-a.x),z+Math.sign(-68-z)*.001))return false;
+  }
   const n=Math.ceil(dist(a,b)*4);
   for(let i=1;i<=n;i++)if(!dryPaws(g,a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return false;
   return true;
@@ -49,7 +56,7 @@ function reedTrail(g,from,goal){
       return route;
     }
     for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]){
-      const q={x:round(p.x)+dx,z:round(p.z)+dz,prev:p},key=q.x*64+q.z;
+      const q={x:round(p.x)+dx,z:round(p.z)+dz,prev:p},key=q.x*192+q.z;
       if(seen.has(key)||!clearTrail(g,p,q))continue;
       seen.add(key);open.push(q);
     }
@@ -60,11 +67,16 @@ function foxOrder(g,cmd,emit=()=>{}){
   const r=g.life,h=g.hero,f=r.fox;
   f.accepted=false;
   if(g.phase!=='road'||r.ambient||g.arena)return '';
-  if(h.swim||h.ground===false||g.district&&(h.y>3||!dryPaws(g,h.x,h.z)))return 'Return to open ground first.';
+  if(h.swim||h.ground===false||g.district&&(Reed.roof(h.x,h.z)>0&&h.y>3||!dryPaws(g,h.x,h.z)))return 'Return to open ground first.';
   if(h.wind||h.swing||h.dash||h.heal)return 'Let your stance settle first.';
   let mark,toy,route;
   if(cmd==='seek'){
-    mark=closest(h,keepsakes.filter(o=>o.district===g.district&&!r.keepsakes.includes(o.i)));
+    if(g.district&&Post.active(g)){
+      const clues=Post.has(g,0)?[6,7].filter(i=>!Post.has(g,i)):[0];
+      if(!clues.length)return 'Both memories are home. Follow the compass to finish the letter.';
+      const stop=closest(h,clues.map(i=>Post.stops[i]));
+      mark={...stop,z:stop.z+1,stop};
+    }else mark=closest(h,keepsakes.filter(o=>o.district===g.district&&!r.keepsakes.includes(o.i)));
     if(mark&&g.district){
       route=reedTrail(g,h,mark);
       if(!route)return 'Swim back to the mainland to find this trail.';
@@ -92,7 +104,7 @@ function foxOrder(g,cmd,emit=()=>{}){
 }
 function digSpot(g){
   const f=g.life.fox;
-  return f.lead&&f.dig>=.85&&dist(g.hero,f.lead)<1.95?f.lead:null;
+  return f.lead&&f.lead.type!=='post'&&f.dig>=.85&&dist(g.hero,f.lead)<1.95?f.lead:null;
 }
 function collectEcho(g,emit){
   const o=digSpot(g);
@@ -133,7 +145,7 @@ function foxStep(g,dt,env,emit){
   const d=dist(f,h),close=d<1.6,camp=closest(h,camps);
   const easeBy=(key,to,k)=>f[key]+=(to-f[key])*(1-Math.exp(-dt*k));
   if(g.indoorTrail&&!House.inside(g))g.indoorTrail=null;
-  const wait=g.district&&(h.swim||h.y>3||!dryPaws(g,h.x,h.z));
+  const wait=g.district&&(h.swim||Reed.roof(h.x,h.z)>0&&h.y>3||!dryPaws(g,h.x,h.z));
   f.pause=max(0,f.pause-dt);f.attention=max(0,f.attention-dt);
   f.alert=!!g.arena;f.find=f.shelter=f.sleep=false;
   let target=beside(h,-.87,-1.05),sit=false,happy=false,sniff=false,face=false;

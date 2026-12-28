@@ -13,7 +13,12 @@ function markFox(g,X,Z){
 }
 function drawPack(){
   const cv=byId('mapview'),g=cv.getContext('2d'),p=game.hero,goal=game.target();
-  if(game.district)drawReedMap(g,p,goal);
+  const post=Post.active(game);
+  byId('northTrail').hidden=!!game.arena||!!game.life.trial||preview||trainingOnly;
+  labelHud('northTrail',post?'Return to Reed Pass':game.post.bits?'Resume The Last Post':'Visit The Last Post');
+  labelHud('closepack',post?'Back to the trail':game.district?'Back to Reed Moon':'Back to the valley');
+  if(post)drawPostMap(g,p,goal);
+  else if(game.district)drawReedMap(g,p,goal);
   else{
   g.fillStyle='#132e35';g.fillRect(0,0,500,620);
   g.fillStyle='#25483f';
@@ -96,6 +101,11 @@ byId('mapview').onclick=e=>{
   if(game.arena)return;
   const r=e.currentTarget.getBoundingClientRect();
   const x=(e.clientX-r.left)*500/r.width,y=(e.clientY-r.top)*620/r.height;
+  if(Post.active(game)){
+    const b=Post.stops.find(b=>hypot(trailX(b.x)-x,trailZ(b.z)-y)<27);
+    if(b){stopOuting(game);game.waypoint=game.waypoint===b?null:b;drawPack()}
+    return;
+  }
   if(game.district){
     const b=reedMarks().find(b=>hypot(250+b.x*7.7-x,310+b.z*7.7-y)<22);
     if(b){if(game.life.fox.lead)stopOuting(game);game.waypoint=game.waypoint===b?null:b;drawPack()}
@@ -131,6 +141,58 @@ function drawReedMap(g,p,goal){
  }
  markFox(g,X,Z);
  g.fillStyle='#fc7a63';g.beginPath();g.arc(X(p.x),Z(p.z),7,0,tau);g.fill();
+ g.fillStyle='#ffce65';g.fillText('↑   THE LAST POST',250,44);
  byId('maplabel').textContent='Reed Moon';
  byId('mapinfo').textContent='Select a marker. The gold stairs lead to the roofs. Ring all three bells to recover stamina faster in both regions.';
 }
+
+const trailX=x=>250+5.1*x,trailZ=z=>313+5.82*(z+74);
+function drawPostMap(c,p,goal){
+ const X=trailX,Z=trailZ;
+ c.save();
+ c.fillStyle='#081c25';c.fillRect(0,0,500,620);
+ for(let z=-122;z<=-27;z++)for(let x=-44;x<=44;x++){
+   if(abs(x)>Post.width(z))continue;
+   const h=Post.ground(x,z);
+   c.fillStyle=abs(z+68)<6?'#20596a':h>7?'#686366':x<0&&z> -65?'#613f38':h>5?'#36484d':'#284840';
+   c.fillRect(X(x)-3,Z(z)-3,6,7);
+ }
+ c.lineCap='round';
+ for(const [x,z,u,v] of Post.roads){
+   const closed=x===0&&u===0&&z===-62&&!Post.has(game,3);
+   c.strokeStyle=closed?'#9e8980':'#d3b884';c.lineWidth=closed?2:4;
+   c.setLineDash(closed?[5,8]:[]);
+   c.beginPath();c.moveTo(X(x),Z(z));c.lineTo(X(u),Z(v));c.stroke();
+ }
+ c.setLineDash([]);
+ c.font='14px Arial';c.textAlign='center';c.fillStyle='#c4e5dc';
+ c.fillText('N   ↑',250,24);
+ c.fillText(Post.has(game,3)?'BRIDGE OPEN':'LOCKED SPAN',250,Z(-68)+6);
+ c.fillText('↓ REED MOON',250,609);
+ c.lineWidth=5;c.font='bold 17px Georgia';
+ for(const b of Post.stops){
+   const x=X(b.x),z=Z(b.z),done=Post.has(game,b.id);
+   c.strokeStyle='#0d1e26';c.fillStyle=goal===b?'#ffda71':done?'#97e7d4':'#fff4d6';
+   c.beginPath();c.arc(x,z,goal===b?10:6,0,tau);c.stroke();c.fill();
+   const name=(done?'✓ ':'')+b.name;
+   const u=clamp(x,84,416),v=z+(b.id===3?-17:24);
+   c.strokeText(name,u,v);c.fillText(name,u,v);
+ }
+ markFox(c,X,Z);
+ if(Post.active(game)){
+   c.fillStyle='#ff675a';c.beginPath();c.arc(X(p.x),Z(p.z),7,0,tau);c.stroke();c.fill();
+ }
+ c.restore();
+ const seals=Number(Post.has(game,1))+Number(Post.has(game,2)),tags=Number(Post.has(game,6))+Number(Post.has(game,7));
+ labelHud('maplabel','The Last Post');
+ labelHud('mapinfo',(game.post.ending?['','Red collar','Bell choir','Two signatures'][game.post.ending]:'Find '+(goal?.name||'the letter'))+
+   '  ·  '+seals+'/2 seals  ·  '+tags+'/2 memories. Tap a marker to guide the compass. Turquoise marks show rest stops.');
+}
+
+byId('northTrail').onclick=()=>{
+ if(mode!=='pack'||game.arena||game.life.trial||preview||trainingOnly)return;
+ const back=Post.active(game);
+ openPack();
+ if(back)returnToPass();
+ else game.toPost();
+};

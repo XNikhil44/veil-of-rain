@@ -75,6 +75,12 @@ function spiritFox(game,t){
   link([0,chest+.01,.16],[0,neck-.015,.29],.182,.137,coat,8);
   link([0,chest-.1,.225],[0,chest+.082,.235],.09,.185,0xfffbeb);
   link([0,chest+.049,.21],[0,chest+.092,.229],.167,.17,mark,9);
+  // Keep the token attached to the breathing chest in every district.
+  if(game.post?.ending){
+    const token=[0,0xc53227,0xffbc4d,0x41849e][game.post.ending];
+    link([-.21,chest+.02,.15],[-.21,chest+.115,.19],.076,.076,token,4);
+    link([-.26,chest+.064,.16],[-.26,chest+.086,.17],.026,.026,0xffe6b3,6);
+  }
   if(answered(r,0)){
     const tint=r.answers[0]?0x51ceec:0xf03929;
     for(const side of [-1,1]){

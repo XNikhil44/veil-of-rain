@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const src=['valley','world','living','wild','story','game','reed','../forge/moves','rig','ink'].map(k=>fs.readFileSync(path.resolve(__dirname,'../src/'+k+'.js'),'utf8')).join('\n');
+const src=['valley','world','living','wild','story','game','post','reed','../forge/moves','rig','ink'].map(k=>fs.readFileSync(path.resolve(__dirname,'../src/'+k+'.js'),'utf8')).join('\n');
 const {journey,STEP,RainScript,dojo,House,cutPath}=Function('ImageData',src+';return {journey,STEP,RainScript,dojo,House,cutPath}')(class {data=new Uint8Array(4)});
 function drill(){
  const g=journey(false,null,(...a)=>RainScript.cue(g,...a),()=>.32);

@@ -91,11 +91,14 @@ function openField(tab=0){
 function closeField(){mode=returnTo;fit();layout()}
 byId('travel').onclick=()=>{closeField();game.travel()};
 byId('reedSky').onclick=()=>{changeSky();showBook()};
-byId('reedHome').onclick=()=>{
+function returnToPass(){
   if(game.arena||!game.district)return;
   Reed.atGate(game.hero);thirdPerson.reset(game);game.waypoint=null;
-  closeField();message('Reed pass');
-};
+  stopOuting(game);
+  Object.assign(game.life.fox,{x:-.9,z:game.hero.z,paws:[]});
+  checkpoint();message('Reed pass');
+}
+byId('reedHome').onclick=()=>{closeField();returnToPass()};
 byId('valley').onclick=()=>openField();
 byId('journal').onclick=()=>{openPack();openField(1)};
 byId('back').onclick=closeField;

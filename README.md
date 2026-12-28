@@ -1,10 +1,21 @@
-# Veil of Rain · Rain Script v1.0.1
+# Veil of Rain · The Last Post v1.1
 
 The valley has gone quiet. Only the rain is left. Five guardians hold the sounds of the forest, and you can bring them back with a sword or with a little patience.
 
 ![The traveller and fox at the Reed Moon gate](assets/reed.jpg)
 
-## [Play v1.0.1 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+## [Play v1.1 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+
+## 1.1 · The Last Post
+
+A letter survived the flood without a single drop of water inside. The fox knows how to open it. Your job is to find out who was supposed to receive it.
+
+- Choose **The Last Post** on the title screen to enter with your Journey save. You can also walk north past the Warden’s court in Reed Moon, or open **Map (I) → Visit The Last Post** on either campaign. Use **G** to return to the original valley.
+- Press **E / Use** at the red box. Advance with **E**, choose answers with **1–3** or tap the text buttons. Fold an unfinished letter with **Esc**. The story waits while you read.
+- The new trail runs 95 metres north and reaches 86 metres across at its widest point. Take either bridge over the gorge. Find the stamp in Ash Orchard and the address at Rain Mill in either order. Reach Rope House from the far bank to lower a third bridge. Tap any of the eight map markers to guide the compass.
+- In Journey, Sayo can follow up an attack as her health falls. The Toll Collector marks the ground under you before a delayed strike. In Peaceful walk, listen for the knocks and read the address to pass both encounters without combat.
+- Check Dye Yard and Fox Grave for two optional memories before making your last choice. After you open the mailbag, **Fox → Find a trail** leads you to the closest missing memory. The tower has two endings by default and a third if you found both memories. Your decision stays with that save. Your fox wears a small keepsake afterwards.
+- A completed stop saves progress, refills tea and becomes a place to rest. **Continue** resumes at the most recent stop if you saved on the northern trail. Journey and Peaceful walk have separate progress.
 
 ## 1.0.1 · Mobile controls and headphone check
 

@@ -120,12 +120,191 @@ function bamboo(x,z){
   }
  }
 }
+// Keep the southern grid intact. The northern land uses a coarser lattice,
+// with the exact same bridge and river coordinates as Post.passable.
+function postalRoad(edge,light){
+ material=1;
+ const grid=light?1.5:1,limit=light?36:54;
+ const point=(x,z)=>[x,z>=-32?land(x,z):Post.ground(x,z),z];
+ for(let i=-limit;i<limit;i++)for(let z=edge;z> -134;z-=grid){
+   const x=i*grid,d=Post.road(x+grid*.5,z-grid*.5);
+   const a=point(x,z),b=point(x+grid,z),c=point(x+grid,z-grid),e=point(x,z-grid);
+   const base=z< -106?0x586570:z< -76?0x3a5448:x<0?0x584033:0x365743;
+   const k=shade(abs(z+68)<6?0x30404b:mix(base,0xad8962,clamp((2-d)*1.25)),rand(.89,1.11));
+   tri(e,c,b,k);tri(e,b,a,k);
+ }
+ material=0;
+ // River, stone abutments, two timber spans and a raised centre span.
+ quad([-53,-2.5,-74],[53,-2.5,-74],[53,-2.5,-62],[-53,-2.5,-62],0x427e84);
+ for(const x of [-23,0,23]){
+   for(const s of [-1,1])for(const side of [-1,1]){
+     const X=x+side*1.83,Z=-68+s*6.15;
+     box(X,1,Z,.46,3.45,.45,0x743225);
+     lantern(X,Z,4.45,.91,false);
+   }
+   if(x)span(x);
+ }
+ // Hearth, towers, roofed wayside shrines and the prison wall.
+ for(const [x,z] of Post.buildings)pagoda(x,z);
+ for(const x of [-1,1]){
+   box(x*6.84,6,-109,9.6,5.1,.84,0x563536);
+   box(x*6.84,10.82,-109,9.99,.45,1.53,0x27323f);
+ }
+ for(const z of [-31,-41,-95,-109,-113])place(0,land(0,z),z,()=>gate(0));
+ for(const b of Post.stops){
+   const {x,z,id}=b,y=land(x,z);
+   if(id===1||id===4){
+     for(const side of [-1,1])for(let j=-1;j<=1;j++){
+       const X=x+side*5.9,Z=z+j*3.4;
+       box(X,land(X,Z),Z,.1,4.6,.11,ink);
+       box(X,land(X,Z)+2,Z,1,2.25,.08,id===1?0xad2922:0x5e3b67);
+       box(X,land(X,Z)+3,Z+.056,.52,.51,.04,0xffd18a);
+       lantern(X-side*.4,Z,land(X,Z),1);
+     }
+     continue;
+   }
+   place(x,y,z,()=>{
+     if(id===5){bell(0,0);return}
+     if(id===7){
+       // A winter for each stone. The empty dish faces the trail.
+       box(0,-.3,-.22,.21,2.03,.2,0x734835);
+       box(0,.92,-.12,.77,.59,.11,0xe1bc82);
+       for(let i=0;i<4;i++)box(-.22+i*.14,1.03,-.05,.048,.28-.034*i,.03,ink);
+       cone(0,0,.32,.21,.39,.23,0x9e3f22);
+       cone(0,.23,.32,.36,.36,.014,0x273445);
+       for(let i=-5;i<=5;i++){
+         let X=i*.28,Z=.78-.14*i*i*.27;
+         cone(X,land(x+X,z+Z)-y-.04,Z,.14,.08,.17+.04*sin(i),0x948e83,6);
+       }
+       return;
+     }
+     if(id===6){
+       box(0,-.29,0,1.62,.85,.78,0x54342d);
+       box(0,.56,0,1.46,.014,.65,0x214069);
+       for(const s of [-1,1])box(s*1.5,-.35,-.27,.11,2.85,.12,0x78392c);
+       box(0,2.23,-.27,3.46,.09,.09,0x492d20);
+       return;
+     }
+     if(id===3){
+       for(const s of [-1,1])box(s*.48,-.15,0,.17,1.65,.22,0x78432b);
+       bone([-.68,1,0],[.68,1,0],.24,.24,0x4d281e,9);
+       for(let n=-3;n<=3;n++)bone([n*.11,1,0],[n*.11+.09,1,0],.29,.29,0xdcb775,9);
+       box(.69,.49,0,.09,.56,.11,0x301b17);
+       box(.82,.5,0,.32,.12,.12,0xa73822);
+       return;
+     }
+     box(0,-.18,0,1.18,.56,1,0x404554);
+     box(0,.36,0,.83,1.07,.71,0x872f22);
+     box(0,1.04,.36,.59,.1,.04,ink);
+     box(0,.81,.39,.46,.25,.03,0xf1e3bd);
+     box(0,.86,.42,.12,.12,.03,0xa42b24);
+     cone(0,1.4,0,1.18,.51,.49,0x253142,4,.83,0,0,PI/4);
+     cone(0,1.88,0,.18,.03,.25,gold);
+     for(const j of [-1,1])if(abs(x+j*1.45)>.6)lantern(j*1.45,0,0,1);
+   });
+ }
+ for(let j=0;j<90;j++){
+   const side=j%2?1:-1,z=-33-j*.99,x=side*(Post.width(z)+2+rand(0,6));
+   cone(x,land(x,z)-3,z,rand(2.4,5),.27,rand(6,17),pick([0x28343c,0x43404a,0x2a393b]),6);
+ }
+ for(let j=0;j<205;j++){
+   const z=rand(-117,-42),x=rand(-44,44);
+   if(abs(z+68)<7||Post.road(x,z)<3.6||abs(x)>Post.width(z)||Post.stops.some(o=>hypot(x-o.x,z-o.z)<7.8))continue;
+   const y=land(x,z),h=rand(3.3,9);
+   cone(x,y-.42,z,.27,.08,h,0x34222a,5);
+   if(x< -12&&z> -65){
+     for(let a=0;a<3;a++)bone([x,y+h*.55,z],[x+sin(j+a*2)*1.5,y+h*.87,z+cos(j+a*2)],.12,.012,0x412424,4);
+   }else for(let i=0;i<4;i++)cone(x,y+(.28+i*.14)*h,z,h*(.28-i*.045),.06,h*.43,i%2?0x244639:0x183933,6);
+ }
+ for(const [x,z] of [[-4,-37],[5,-41],[-35,-55],[23,-85],[-28,-88],[-6,-116]])maple(x,z,.95);
+ for(let i=0;i<45;i++){
+   const [a,b,c,d]=Post.roads[i%Post.roads.length],u=(i*.618)%1;
+   const x=a+u*(c-a)+(i%2?1:-1)*2.64,z=b+u*(d-b);
+   if(abs(z+68)>7&&Post.stops.every(o=>hypot(x-o.x,z-o.z)>5.9))lantern(x,z,land(x,z),.78);
+ }
+ for(let j=0;j<(light?2300:5600);j++){
+   const x=rand(-41,41),z=rand(-116,-40);
+   if(abs(z+68)<6||abs(x)>Post.width(z)||Post.road(x,z)<1.8)continue;
+   const y=land(x,z),h=rand(.15,.51);
+   tri([x-.13,y-.08,z],[x+.09,y-.08,z],[x+.18,y+h,z+.06],j%6===0?(x<0?0xe94927:0xeee7ae):0x617246);
+ }
+}
+function span(x){
+ for(let i=0;i<32;i++)box(x,2.81,-74.2+i*.4,3.6,.2,.386,i%2?0x854a32:0x663c2b);
+ for(const s of [-1,1]){
+   const X=x+s*1.77;
+   box(X,3.87,-68,.115,.12,12.65,0xb13723);
+   for(let j=-3;j<=3;j++)box(X,2.67,-68+2*j,.15,1.33,.16,0x75302a);
+ }
+}
+function postActors(g,t){
+ const game=g.game,p=g.p;
+ if(p.z> -12)return;
+ if(abs(p.z+68)<29){
+   if(Post.has(game,3))span(0);
+   else for(const s of [-1,1]){
+     for(let j=0;j<14;j++)box(0,3+j*.34,-68+s*(6.1-.058*j),3.53,.31,.17,0x683920);
+     box(0,3.14,-68+s*6.19,.22,4.45,.11,0xc99556);
+   }
+   for(let i=0;i<100;i++){
+     const x=42-((i*7.9+t*2.7)%84),z=-68+4*sin(i*31.4+i*.8);
+     tri([x,-2.39,z],[x+1.6,-2.4,z],[x+.93,-2.36,z+.17],0xb2e6d6);
+   }
+ }
+ if(!Post.has(game,4))box(0,7,-109,4.32,4.2,.6,0x872e24);
+ if(hypot(p.x-29,p.z+84)<32){
+   for(let i=0;i<18;i++){
+     let a=t*.45+i*tau/18;
+     const spoke=r=>[33+r*sin(a),9.45+r*cos(a),-85];
+     bone(spoke(.18),spoke(3),.09,.075,0x62301f,4);
+     bone(spoke(3),[33+3*sin(a+tau/18),9.45+3*cos(a+tau/18),-85],.18,.18,0xc77939,4);
+   }
+ }
+ for(const o of Post.stops){
+   if(dist(p,o)>27||game.arena)continue;
+   const y=land(o.x,o.z),done=Post.has(game,o.id);
+   if(o.id===6){
+     for(let n=-2;n<=2;n++){
+       if(!n&&done)continue;
+       const k=[0x647296,0x384b75,0x519cc6,0xc3422e,0x354477][n+2];
+       const cloth=(i,u)=>[o.x+n*.57+u+.009*i*sin(t*2+n),y+2.3-i*(n===1?.094:.15),
+         o.z-.22+.026*i*sin(t*1.6+i*.48+n+u)];
+       for(let i=0;i<10;i++){
+         const w=n===1?.065:.22;
+         quad(cloth(i,-w),cloth(i,w),cloth(i+1,w),cloth(i+1,-w),i===8?0xe2c583:k);
+       }
+     }
+   }
+   if(o.id===7&&done)cone(o.x,y+.24,o.z+.32,.13,.075,.109,0xe49d52,6);
+   if(o.id===1||o.id===4){
+     if(!done){
+       const b=Post.duels[o.id];
+       actor({...b,x:o.x,z:o.z,angle:facing(o,p),walk:0,swing:0,wind:0,turn:0,sheathe:1},t,false,null,{floor:y});
+     }else lantern(o.x+1.85,o.z,y,1.05);
+   }
+   const top=y+(o.id===5?3.7:2.63)+.115*sin(t*2+o.id);
+   const k=done?0x8bf1e4:0xffbf58;
+   cone(o.x,top,o.z,.148,.003,.27,k,4);
+   cone(o.x,top-.27,o.z,.003,.148,.27,k,4);
+   if(game.waypoint===o||game.target()===o)for(let j=0;j<9;j++){
+     let a=t*.69+j*2.4,X=o.x+.49*sin(a),Z=o.z+.49*cos(a),Y=y+.42+(t*.56+j*.39)%2;
+     tri([X,Y,Z],[X+.057,Y+.1,Z],[X-.05,Y+.1,Z+.04],k);
+   }
+ }
+ if(p.z< -32)for(let i=0;i<43;i++){
+   const x=p.x-8+(i*5.13+sin(t+i)*.91+86)%16,z=p.z-8+(i*7.11)%16;
+   const y=land(x,z)+5-(t*.73+i*2.41)%5;
+   tri([x-.076,y,z],[x+.068,y+.025,z],[x,y+.113,z+.073],game.post.ending===2?gold:p.z< -105?0xe9ffff:0xeeb68d);
+ }
+}
+
 function districtScene(light=false){
  seed=4186;const fixed=staticBatch=batch=new Batch(390000),lights=pointsOfLight;
  material=1;
  const grid=light?.84:.54;
  const count=light?48:75;
- for(let i=-count;i<count;i++)for(let j=-count;j<count;j++){
+ const north=-Math.ceil(27/grid);
+ for(let i=-count;i<count;i++)for(let j=north;j<count;j++){
   let x=i*grid,z=j*grid,h=land(x,z);
   const p=(a,b)=>[a,land(a,b),b],k=mix(0x344e28,0x98845f,clamp((1.25-path(x,z))*3));
   const tint=shade(h<.12?0x544e41:k,rand(.91,1.09));
@@ -153,6 +332,7 @@ function districtScene(light=false){
  }
  for(let i=0;i<(light?108:170);i++){
   let a=i*2.3999,r=rand(28.5,40),x=r*cos(a),z=r*sin(a),y=land(x,z)-.45,s=rand(2.4,7.9);
+  if(z< -23&&abs(x)<8)continue;
   cone(x,y-.22,z,.34,.16,s,0x25222b,5);
   for(let j=0;j<5;j++)cone(x,y+s*(.26+.183*j),z,s*(.37-.046*j),.08,s*.54,0x213c34,7);
  }
@@ -166,6 +346,7 @@ function districtScene(light=false){
   let x=rand(-24,25),z=rand(-23,25),h=land(x,z);
   if(path(x,z)<1.18&&h>.2)rock(x,h-.028,z,rand(.024,.092),pick([0x69645a,0xc19a6c,0x655550]));
  }
+ postalRoad(north*grid,light);
  // Wind-weighted meadow blades, reed heads and spider lilies.
  const meadow=batch=new Batch(610000);
  for(let i=0;i<(light?102000:186000);i++){
@@ -312,7 +493,7 @@ function actors(g,dynamic){
    }
    for(let i of game.cleared){let b=shrines[i];cone(b.x,3.14,b.z,.22,0,.54,0x83f9dc)}
  }else{
-   material=0;canes(game,p);
+   material=0;canes(game,p);postActors(g,t);
    const f=game.life.fox;
    wildModels(game,t,o=>dist(p,o)<17);
    if(!game.arena&&(g.sky===2||land(f.x,f.z)>.05)&&dist(f,p)<8)spiritFox(game,t);
@@ -337,7 +518,7 @@ function actors(g,dynamic){
  for(const z of game.life.zones)arc(z.x,z.z,z.radius,0,tau,0xff4e30,.094);
  if(game.life.sense&&!game.arena)for(let o of audible(game)){
    arc(o.x,o.z,.4+game.life.pulse,0,tau,0x84fefc);
-   cone(o.x,.5,o.z,.04,.009,2.3,0x84fefc);
+   cone(o.x,land(o.x,o.z)+.5,o.z,.04,.009,2.3,0x84fefc);
  }
  if(!district&&game.waypoint)arc(game.waypoint.x,game.waypoint.z,.95,0,tau,gold);
  // Marks follow the foot that touched down. Snow keeps them longer.

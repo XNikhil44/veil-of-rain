@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const src=['valley','world','living','wild','story','game','reed','../forge/moves','rig'].map(k=>fs.readFileSync(path.resolve(__dirname,'../src/'+k+'.js'),'utf8')).join('\n');
+const src=['valley','world','living','wild','story','game','post','reed','../forge/moves','rig'].map(k=>fs.readFileSync(path.resolve(__dirname,'../src/'+k+'.js'),'utf8')).join('\n');
 const {journey,House,STEP,Reed}=Function('ImageData',src+';return {journey,House,STEP,Reed}')(class {data=new Uint8Array(4)});
 function start(){
  const g=journey(true);Object.assign(g.hero,{x:3,z:2});g.action('use');assert.ok(House.built(g));

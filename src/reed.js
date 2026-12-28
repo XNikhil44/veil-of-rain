@@ -1,6 +1,12 @@
 // Reed Moon is a campaign district. The gate changes coordinates, never the save slot.
 const Reed=(()=>{
 function land(x,z){
+ if(z<=-32)return Post.deck(x,z)?3:Post.ground(x,z);
+ if(z>=-26)return lake(x,z);
+ const blend=ease((-z-26)/6);
+ return lake(x,z)*(1-blend)+Post.ground(x,z)*blend;
+}
+function lake(x,z){
  const radius=hypot(x/1.23,z+6)+.44*sin(.9*x+.2*z)+.27*cos(z*1.55);
  const shore=clamp((radius-10)*.41,-2.35,.83);
  const hills=ease((radius-12)/13)*(.92+.7*cos(.32*x)+.6*sin(z*.47)+.35*sin(.4*x+z*.6));
@@ -9,6 +15,7 @@ function land(x,z){
  return bank+max(.76-max(0,hypot(x-1,z+7)-2.1)*.72,shore+hills*(1-ease((x-6)/3)*ease((z+12)/4))*(1-ease((-z-14)/3)*ease((7-abs(x))/2))+inland);
 }
 function path(x,z){
+ if(z< -26)return Post.road(x,z);
  return min(z>4?abs(x-.85*sin((z-6)*.48)):50,z>4?abs(z-8-.8*sin(x*.41)):50,
   z<9?abs(x+16+.82*sin(z*.45)):50,z<-15?abs(z+20)-max(0,5-abs(x)):50);
 }
@@ -32,12 +39,14 @@ const warden={x:0,z:-25,name:"Warden’s court",boss:"Warden of the Reeds",kind:
 const gatePoint={x:0,z:11.8,name:'Reed pass'},stairs={x:11,z:10,name:'Roof stairs'};
 const ring=(g,i)=>!!(g.reeds.bits&(1<<i));
 function goal(g){
+ if(Post.active(g))return Post.objective(g);
  const p=g.hero;
  const b=g.waypoint||closest(p,bells.filter((_,i)=>!ring(g,i)))||(!g.quiet&&!g.reeds.won?court:gatePoint);
  return b===bells[2]&&p.y<3.14&&dist(p,stairs)>1.6?stairs:b;
 }
 court.name="Warden’s court";
 function nearby(g){
+ if(Post.active(g))return Post.stops.find(o=>dist(g.hero,o)<2.65);
  const p=g.hero;
  for(let [i,b] of bells.entries())
   if(dist(p,b)<2.5&&abs(p.y-(i===2?4.79:land(b.x,b.z)))<1.4)return b;
@@ -47,9 +56,14 @@ function nearby(g){
 function jump(p){
  if(!p.swim&&!p.stun&&!p.dash)p.jumpBuffer=.135;
 }
-function move(p,x,z){
+function move(p,x,z,g){
  const ok=(x,z)=>{
-  if(x*x+z*z>29**2)return false;
+  if(z< -26){
+    const bridge=g&&Post.has(g,3);
+    if(x*x+z*z>29**2&&!Post.passable(x,z,bridge))return false;
+    if(z< -109&&g&&!Post.has(g,4))return false;
+    if(z< -35&&Post.stops.some(b=>!Post.duels[b.id]&&hypot(x-b.x,z-b.z)<.68&&dist(p,b)>=.68))return false;
+  }else if(x*x+z*z>29**2)return false;
   let top=roof(x,z);
   if(top>0&&p.y<top-.42&&houses.some(([a,b])=>abs(x-a)<2.24&&abs(z-b)<2.06))return false;
   if(z<6.6&&z>5.4&&abs(abs(x)-2.25)<.46)return false;
@@ -89,6 +103,7 @@ function vertical(g,dt,emit){
  p.landing=max(0,p.landing-dt*5);
 }
 function foot(p,sky){
+ if(Post.deck(p.x,p.z))return 'wood';
  if(sky===2&&land(p.x,p.z)<0&&p.y<.1)return 'iceStep';
  return p.y<0?'splash':p.y>3&&roof(p.x,p.z)>0||p.y>land(p.x,p.z)+.03?'wood':sky===2?'snowStep':'foot';
 }

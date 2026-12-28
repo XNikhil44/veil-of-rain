@@ -222,6 +222,21 @@ const guardWindow=g=>(g.life.stance===3?.105:PARRY)+(g.equipped===1?.035:0);
 const omens=['Double draw','Ember trail','Crosscurrent','Stone pulse','Borrowed echoes'];
 function signature(g,e,emit){
   if(g.practice||g.arena.outpost)return;
+  if(g.arena.post){
+    const runner=g.arena.post===1;
+    const stage=e.hp<e.maxHp*.33?3:e.hp<e.maxHp*.68?2:1;
+    if(stage>e.stage)emit('phase',e.x,e.z,runner?'Returning blade':'Prison bells');
+    e.stage=stage;
+    if(stage>1&&e.move!=='reply'){
+      if(runner)e.follow=stage===3||e.turn%2===0;
+      else if(e.turn%2===0){
+        const p=g.hero,delay=1.58;
+        g.life.zones.push({x:p.x,z:p.z,life:delay,duration:delay,radius:stage===3?2.08:1.46,color:'#ff815b'});
+        emit('tinyBell',p.x,p.z);
+      }
+    }
+    return;
+  }
   if(g.arena.reed){
     if(e.hp<=e.maxHp*.5){
       if(e.stage===1)emit('phase',e.x,e.z,'Twin current');
@@ -274,7 +289,7 @@ function companion(g,action){
   const home=dist(p,camps[0])<3.1,lit=dist(p,camp)<3.1&&r.camps.includes(camp.i);
   r.fox.accepted=false;
   if(g.arena||r.ambient||g.phase!=='road')return '';
-  if(p.swim||p.ground===false||g.district&&(p.y>3||!dryPaws(g,p.x,p.z)))return 'Return to open ground first.';
+  if(p.swim||p.ground===false||g.district&&(Reed.roof(p.x,p.z)>0&&p.y>3||!dryPaws(g,p.x,p.z)))return 'Return to open ground first.';
   if(p.dash||p.wind||p.swing||p.heal)return 'Let your stance settle first.';
   if(g.district&&(action==='sleep'||action==='play'))return 'Return to a valley camp first.';
   let gain=false;

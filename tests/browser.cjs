@@ -39,6 +39,31 @@ function key(code){listeners.keydown({code,timeStamp:now,preventDefault(){}})}
 function up(code){listeners.keyup({code,timeStamp:now})}
 assert.ok(ready);assert.ok(!game.assist);assert.deepEqual(slots.journey.cleared,[0]);
 const campaignBefore=JSON.stringify(slots);
+if(process.argv.includes('--post')){
+ nodes.postStart.click();play(2);assert.ok(Post.active(game));
+ assert.equal(game.nearby(),Post.stops[0]);
+ key('KeyE');play();assert.equal(mode,'letter');
+ nodes.foldLetter.click();assert.ok(!game.post.bits);
+ key('KeyE');play();
+ for(let i=0;i<4;i++)nodes.answerOne.click();
+ play();assert.equal(mode,'run');assert.equal(game.post.bits,1);
+ key('KeyI');assert.equal(mode,'pack');assert.equal(nodes.maplabel.textContent,'The Last Post');
+ nodes.mapview.onclick({clientX:trailX(-28),clientY:trailZ(-52),currentTarget:{getBoundingClientRect:()=>({left:0,top:0,width:500,height:620})}});
+ assert.equal(game.waypoint,Post.stops[1]);nodes.closepack.click();play();
+ Post.place(game,1);thirdPerson.reset(game);play(2);
+ key('KeyE');play();for(let i=0;i<3;i++)nodes.answerOne.click();play(3);
+ assert.equal(game.arena,Post.duels[1]);
+ game.phase='dead';play();nodes.resume.click();play();
+ assert.equal(game.arena,Post.duels[1]);assert.ok(Post.has(game,0));
+ key('Escape');nodes.home.click();nodes.continue.click();play();
+ assert.ok(Post.active(game));key('KeyI');nodes.northTrail.click();play();
+ assert.equal(game.hero.z,Reed.gatePoint.z);
+ key('Escape');nodes.home.click();nodes.quiet.click();play();key('KeyI');nodes.northTrail.click();play();
+ assert.ok(game.quiet&&Post.active(game));assert.equal(game.post.bits,0);
+ assert.equal(slots.journey.post.bits,1);
+ console.log('PASS chapter, letters, trail map, save isolation and Sayo retry');
+ return;
+}
 if(process.argv.includes('--timing')){
   const samples=[];
   for(const hz of [120,60,30,20,10]){
