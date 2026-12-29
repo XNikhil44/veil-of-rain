@@ -110,7 +110,7 @@ const RainScript=(()=>{
        const v=rgb[i],r=v&255,g=v>>8&255,b=v>>16&255;
        const shade=table[((r+2*g+b)>>2)*30+row+x%5];
        if(r>g*1.54&&r>76||g>r*1.52&&b>165)continue;
-       const a=135+((mask[i]*120+127)/255|0);
+       const a=166+((mask[i]*89+127)/255|0);
        if(a===255)continue;
        const m=256-a;
        rgb[i]=0xff000000|(((shade&0xff00ff)*m+(v&0xff00ff)*a)>>>8&0xff00ff)|

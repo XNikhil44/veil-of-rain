@@ -83,7 +83,7 @@ void main(){
   vec2 ndc=(gl_FragCoord.xy/sizeV-.5)*vec2(sizeV.x/sizeV.y,1.);
   float clearCone=length(ndc);
   if(kind==2 && depth<1.52)discard;
-  if(kind!=1 && depth<dot(hero+vec3(0.,.86,0.)-eye,forwardV)-.66 && clearCone<.31 && hash(gl_FragCoord.xy)>smoothstep(.19,.31,clearCone))discard;
+  if(kind!=1 && kind!=8 && depth<dot(hero+vec3(0.,.86,0.)-eye,forwardV)-.66 && clearCone<.31 && hash(gl_FragCoord.xy)>smoothstep(.19,.31,clearCone))discard;
  }
  
  float mist=1.-exp(-max(0.,D-3.)*(weather==0.?.017:weather==1.?.032:.026));
@@ -97,7 +97,7 @@ void main(){
  vec3 haze=mix(fog,vec3(.99,.65,.43),towards*day*.68);
  float rough=kind==7?.5:kind==1?.8:kind==5?.66:.89;
  if(kind==5&&color.b>color.r&&color.b>.65)rough=.22;
- if(weather==1.&&(kind==1||kind==0))rough=.42;
+ if(weather==1.&&(kind==1||kind==0||kind==8))rough=.42;
  if(kind==4){
   vec2 q=P.xz;
   if(snow>.5&&district>.5){
@@ -155,7 +155,7 @@ void main(){
   c*=.95+.21*sin(P.x*.71+P.z*1.13-T*1.12+sin(P.z*1.1));
   if(snow>.1)c=mix(c,vec3(.76,.84,.97),.73);
  }
- if(kind==0&&snow>.1&&P.y>2.8&&color.b>color.r*.96&&color.r>.12)c=mix(c,vec3(.8,.85,.95),.72);
+ if((kind==0||kind==8)&&snow>.1&&P.y>2.8&&color.b>color.r*.96&&color.r>.12)c=mix(c,vec3(.8,.85,.95),.72);
  vec3 shaded=mix(c*vec3(.49,.55,.73),c*vec3(1.32,1.08,.84),lit);
  if(weather==1.)shaded=mix(c*vec3(.39,.56,.68),c*vec3(.86,1.,1.04),lit*.73);
  if(weather==2.)shaded=mix(c*vec3(.43,.56,.76),c*vec3(1.12,.9,.75),lit);
@@ -173,7 +173,7 @@ void main(){
  shaded*=mix(vec3(.49,.62,.86),vec3(1.),day);
  if(kind==5)shaded=mix(shaded,c,.56)+vec3(.042,.05,.063)*(1.-smoothstep(.1,.55,c.g));
  if(kind==5&&P.y<-.14)shaded=mix(shaded,vec3(.01,.19,.2),min(1.,-P.y*1.55));
- if((color.r>.83&&color.g>.53&&color.b<.57&&kind==0)||kind==6)shaded=c*1.2;
+ if((color.r>.83&&color.g>.53&&color.b<.57&&(kind==0||kind==8))||kind==6)shaded=c*1.2;
  if(kind==1||kind==2){
   float r=length(P.xz-hero.xz);
   float fox=distance(P.xz,companion.xz);
@@ -266,7 +266,7 @@ const finishFS=postSource+`
 uniform sampler2D imageTex,mistTex;
 uniform vec3 inkMarks[4],inkFade[2];
 uniform float inkBase;
-vec3 woodcut(vec3 colour){
+vec3 woodcut(vec3 colour,float clarity){
  vec2 p=gl_FragCoord.xy;
  float wet=inkBase;
  for(int i=0;i<4;i++){
@@ -287,7 +287,7 @@ vec3 woodcut(vec3 colour){
  vec3 paper=mix(vec3(.102,.153,.208),vec3(.94,.922,.863),v);
  float red=smoothstep(.06,.2,colour.r-colour.g*1.14);
  float cyan=smoothstep(.12,.28,colour.g-colour.r)*smoothstep(.52,.7,colour.b);
- return mix(paper,colour,max(.5294+.4706*wet,max(red,cyan)));
+ return mix(paper,colour,max(.65+.35*wet,max(clarity,max(red,cyan))));
 }
 vec3 curve(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
 vec3 srgb(vec3 x){return mix(12.92*x,1.055*pow(x,vec3(1./2.4))-.055,step(.0031308,x));}
@@ -322,5 +322,12 @@ void main(){
  rgb*=1.-r*.12;
  rgb+=(hash(gl_FragCoord.xy+floor(T*29.))-.5)*.002;
  vec3 colour=srgb(max(rgb,vec3(0)));
- pixel=vec4(inkBase<0.?colour:woodcut(colour),1.);
+ // Reduce the print on the actual nearby silhouette, not on a screen-space
+ // hole. Opaque foreground geometry still occludes actors normally.
+ vec2 q=(uv*2.-1.)/scaleV;
+ vec3 pos=eye+(forwardV+rightV*q.x+upV*q.y)*d;
+ float person=1.-smoothstep(.48,.85,length((pos-hero-vec3(0.,.98,0.))*vec3(1.,.48,1.)));
+ float fox=1.-smoothstep(.48,.83,length(pos-companion-vec3(0.,.38,0.)));
+ float clarity=z<1.?.83*max(person,fox):0.;
+ pixel=vec4(inkBase<0.?colour:woodcut(colour,clarity),1.);
 }`;

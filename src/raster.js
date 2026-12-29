@@ -92,7 +92,7 @@ function raster(canvas,overlay,geo){
    if(d>far||d<-.9||abs(m)>d*limit+(grass?.69:5.9)||grass&&(d<1.39||d>24))continue;
    let v=x*ux+y*uy+z*uz;
    if(abs(v)>d*hh/f+(grass?1:6))continue;
-   if(k!==1&&k!==5&&k!==6&&d<playerZ-.73&&(d<1.65||m*m+v*v<d*d*.074))continue;
+   if(k!==1&&k!==5&&k!==6&&k!==8&&d<playerZ-.73&&(d<1.65||m*m+v*v<d*d*.074))continue;
    let x1=a[i+8]-ex,y1=a[i+9]-ey,z1=a[i+10]-ez,x2=a[i+16]-ex,y2=a[i+17]-ey,z2=a[i+18]-ez;
    let r=a[i+3],g=a[i+4],b=a[i+5];
    if(grass){
@@ -108,7 +108,7 @@ function raster(canvas,overlay,geo){
    if(max(x0,xB,xC)<0||min(x0,xB,xC)>W)continue;
    let y0=hh-v*f*inv,yB=hh-(x1*ux+y1*uy+z1*uz)*f*inv1,yC=hh-(x2*ux+y2*uy+z2*uz)*f*inv2;
    if(max(y0,yB,yC)<0||min(y0,yB,yC)>H)continue;
-   let light=k===6||k===0&&r>.85&&g>.52?1.3:0;
+   let light=k===6||(k===0||k===8)&&r>.85&&g>.52?1.3:0;
    let fog=max(clamp((d-3)*(sky===1?.018:.011),0,.89),clamp((d-far+19)/18));
    if(k===1||grass){
     if(sky===2){r=.72+.24*r;g=.77+.21*g;b=.9+.08*b}

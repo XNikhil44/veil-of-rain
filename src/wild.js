@@ -24,11 +24,15 @@ function stopOuting(g){
   r.mood=0;g.hero.affection=null;g.hero.throwing=0;
 }
 function foxLand(g,x,z){return g.district?max(g.reeds.sky===2?.018:-5,Reed.land(x,z)):height(z)+House.level(g,x,z)}
-function dryPaws(g,x,z){
+function dryPaws(g,x,z,solid=true){
   if(g.district&&z< -135)return Ridge.walkable(x,z);
   if(g.district&&z< -109&&!Post.has(g,4))return false;
   if(g.district&&z< -26&&Post.passable(x,z,Post.has(g,3)))return true;
-  if(g.district)return hypot(x,z)<28.8&&(g.reeds.sky===2||Reed.land(x,z)>.08)&&Reed.roof(x,z)<0;
+  if(g.district){
+    const y=foxLand(g,x,z);
+    return hypot(x,z)<28.8&&(g.reeds.sky===2||Reed.land(x,z)>.08)&&Reed.roof(x,z)<0&&
+      (!solid||!Reed.obstruction(g,x,z,y+.02,y+.72,.17));
+  }
   return x>-40.8&&x<40.8&&z>-69.9&&z<6.9&&(!crossing(z)||fords.some(u=>abs(x-u)<1.42));
 }
 function beside(p,right,forward){
@@ -36,29 +40,36 @@ function beside(p,right,forward){
 }
 // Route around the lake and occupied lots only when a command is given.
 // Smooth the grid path to straight, traversable stretches between bends.
-function clearTrail(g,a,b){
+function clearTrail(g,a,b,guide=false){
   // Sample the exact lip too. A quarter-metre step can skip a bridge corner.
   if(g.district&&a.z!==b.z)for(const z of [-73.8,-62.2]){
     const t=(z-a.z)/(b.z-a.z);
     if(t>0&&t<1&&!dryPaws(g,a.x+t*(b.x-a.x),z+Math.sign(-68-z)*.001))return false;
   }
-  const n=Math.ceil(dist(a,b)*4);
-  for(let i=1;i<=n;i++)if(!dryPaws(g,a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return false;
+  const n=Math.ceil(dist(a,b)*6);
+  for(let i=1;i<=n;i++){
+    const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n;
+    if(!dryPaws(g,x,z))return false;
+    if(guide&&g.district&&z>=-26){
+      const y=foxLand(g,x,z);
+      if(Reed.obstruction(g,x,z,y+.045,y+1.63,.46))return false;
+    }
+  }
   return true;
 }
 function reedTrail(g,from,goal){
-  if(clearTrail(g,from,goal))return [goal];
+  if(clearTrail(g,from,goal,true))return [goal];
   const open=[from],seen=new Set();
   for(let k=0;k<open.length;k++){
     const p=open[k];
-    if(dist(p,goal)<1.5&&clearTrail(g,p,goal)){
+    if(dist(p,goal)<1.5&&clearTrail(g,p,goal,true)){
       const route=[goal];
-      for(let n=p;n.prev;n=n.prev)if(!clearTrail(g,n.prev,route[0]))route.unshift(n);
+      for(let n=p;n.prev;n=n.prev)if(!clearTrail(g,n.prev,route[0],true))route.unshift(n);
       return route;
     }
     for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]){
       const q={x:round(p.x)+dx,z:round(p.z)+dz,prev:p},key=q.x*192+q.z;
-      if(seen.has(key)||!clearTrail(g,p,q))continue;
+      if(seen.has(key)||!clearTrail(g,p,q,true))continue;
       seen.add(key);open.push(q);
     }
   }
@@ -205,7 +216,12 @@ function foxStep(g,dt,env,emit){
     }else{
       f.waiting=false;sniff=true;
       if(f.route){
-        while(f.route.length>1&&dist(f,f.route[0])<.12&&clearTrail(g,f,f.route[1]))f.route.shift();
+        while(f.route.length>1&&dist(f,f.route[0])<.12&&clearTrail(g,f,f.route[1],true)){
+          // At a bend, let the traveller round the same corner before
+          // leading them down the next segment.
+          if(h.z>=-26&&d>1.01){sit=true;face=true;break}
+          f.route.shift();
+        }
         target=f.route[0];
       }else target=nextTurn(f,o);
     }
@@ -228,8 +244,8 @@ function foxStep(g,dt,env,emit){
   // On leaving water the fox rejoins on the new shore. Never run
   // along the bottom of the lake or through a house.
   if(g.district&&!wait&&!g.arena&&f.mode!=='stay'&&d>1.1){
-    const shallow=[.25,.5,.75].some(k=>!dryPaws(g,h.x+(f.x-h.x)*k,h.z+(f.z-h.z)*k));
-    if(shallow||!dryPaws(g,f.x,f.z)){
+    const shallow=[.25,.5,.75].some(k=>!dryPaws(g,h.x+(f.x-h.x)*k,h.z+(f.z-h.z)*k,false));
+    if((shallow||!dryPaws(g,f.x,f.z,false))&&dryPaws(g,h.x,h.z)){
       f.x=h.x;f.z=h.z;f.paws=[];
       if(f.lead){
         f.route=reedTrail(g,h,f.lead);
@@ -238,11 +254,18 @@ function foxStep(g,dt,env,emit){
       }
     }
   }
-  if(d>13&&!wait&&f.mode!=='stay'&&!f.alert){
+  if(d>13&&!wait&&f.mode!=='stay'&&!f.alert&&dryPaws(g,h.x,h.z)){
     f.x=h.x;f.z=h.z;f.paws=[];f.waiting=false;
   }
   // Paws always approach the mark, even while the body turns to greet the hero.
-  const gap=dist(f,target),travel=facing(f,target);
+  // Follow on the dry side of a post rather than teleporting through it.
+  // If the shoulder mark itself is occupied, wait at a nearby clear mark.
+  if(g.district&&h.z>=-26&&!dryPaws(g,target.x,target.z)&&dryPaws(g,target.x,target.z,false)&&!f.act&&!f.toy&&!f.lead){
+    const choices=[beside(h,.87,-1.05),beside(h,-.85,.4),beside(h,.85,.4),beside(h,0,-1.25)].filter(p=>dryPaws(g,p.x,p.z));
+    target=closest(target,choices)||f;
+  }
+  const gap=dist(f,target);
+  let travel=facing(f,target);
   const look=gap>.11?travel:face||f.alert?facing(f,h):f.angle;
   const turn=turnTo(f.angle,look,1-Math.exp(-dt*11))-f.angle;
   f.angle+=clamp(turn,-9*dt,9*dt);
@@ -250,12 +273,23 @@ function foxStep(g,dt,env,emit){
   if(gap<.06&&f.speed<.02)f.speed=0;
   let step=gap<.012?0:min(gap,f.speed*dt);
   if(step>0){
-    const x=f.x+step*sin(travel),z=f.z+step*cos(travel);
+    let x=f.x+step*sin(travel),z=f.z+step*cos(travel);
+    if(g.district&&f.z>=-26&&!dryPaws(g,x,z)&&dryPaws(g,x,z,false)){
+      // Keep the chosen side while skirting a stem; do not flip sides each frame.
+      const side=f.detour||1;
+      for(const a of [side*.55,side*1.1,side*1.55,side*2,-side*.55,-side*1.1,-side*1.55]){
+        const nx=f.x+step*sin(travel+a),nz=f.z+step*cos(travel+a);
+        if(dryPaws(g,nx,nz)){x=nx;z=nz;f.detour=Math.sign(a);break}
+      }
+    }else f.detour=0;
+    const ox=f.x,oz=f.z;
     if(dryPaws(g,x,z)){f.x=x;f.z=z}
     else if(!g.district&&crossing(z)){
       const bridge=closest(f,fords.map(x=>({x,z})));
       f.x+=clamp(bridge.x-f.x,-step,step);
     }else step=0;
+    step=hypot(f.x-ox,f.z-oz);
+    if(!step)easeBy('speed',0,18);
   }
   f.walk+=step*4.75;
   if(step&&floor(f.walk/PI)!==f.lastStep){

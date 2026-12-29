@@ -34,6 +34,61 @@ function floorAt(x,z){
  return land(x,z);
 }
 const bells=[{x:1,z:-7,name:'Koi islet'},{x:-16,z:0,name:'Bamboo grove'},{x:23,z:-4,name:'Tile roofs'}];
+const lanterns=[[-2.21,10.15],[3.61,9.85],[-1.7,4.7],[1.7,4.7],[-11,6],[-14,-5],[-17,4],[-13,-11],[8,7],[14,6],[21,6],[3,-21],[-3,-21],[-3,-18],[3,-18]];
+const gates=[[0,6],[-1,-25]];
+// Shared landmark layout. Vertical spans keep the route under a gate open,
+// while the same solid volumes protect the camera and the companion.
+let solids;
+function landmarks(){
+ if(solids)return solids;
+ solids=[];
+ const cylinder=(x,z,y,lo,hi,r)=>solids.push({x,z,lo:y+lo,hi:y+hi,r});
+ const box=(x,z,y,lo,hi,a,b)=>solids.push({x,z,lo:y+lo,hi:y+hi,a,b});
+ for(const [x,z] of gates){
+  const y=land(x,z);
+  for(const j of [-1,1]){
+   box(x+j*2.25,z,y,0,.26,.395,.42);
+   cylinder(x+j*2.25,z,y,.22,4.32,.37);
+   cylinder(x+j*2.78,z,y,2.46,3.49,.43);
+  }
+  box(x,z,y,3.48,4.91,3.25,.36);
+ }
+ for(const b of bells){
+  const {x,z}=b,y=roof(x,z)>0?4.8:land(x,z);
+  for(const j of [-1,1]){
+   box(x+j*.88,z,y,0,.32,.235,.25);
+   box(x+j*.88,z,y,.32,2.37,.155,.18);
+   cylinder(x+j*2,z+.1,y,0,1.54,.42);
+  }
+  cylinder(x,z,y,.95,1.94,.52);
+  box(x,z,y,.38,.95,.04,.04);
+  box(x,z,y,2.25,3.09,1.64,1.24);
+ }
+ for(const [x,z] of lanterns)cylinder(x,z,land(x,z),0,2.04,.47);
+ return solids;
+}
+function obstruction(g,x,z,low,high,pad){
+ if(z< -28||z>29||abs(x)>30)return 0;
+ let hit=0;
+ for(const o of landmarks()){
+  if(high<=o.lo||low>=o.hi)continue;
+  const dx=abs(x-o.x),dz=abs(z-o.z);
+  if(o.r!==undefined){
+   if(dx<o.r+pad&&dz<o.r+pad)hit=max(hit,o.r+pad-hypot(dx,dz));
+  }else{
+   if(dx>=o.a+pad||dz>=o.b+pad)continue;
+   const u=dx-o.a,v=dz-o.b;
+   hit=max(hit,pad-hypot(max(u,0),max(v,0))-min(max(u,v),0));
+  }
+ }
+ for(const b of g?.canes||[]){
+  const top=b.y+(b.cut?b.cut.y:b.h);
+  if(low>=top||high<=b.y)continue;
+  const r=b.r*1.09+pad,dx=x-b.x,dz=z-b.z;
+  if(abs(dx)<r&&abs(dz)<r)hit=max(hit,r-hypot(dx,dz));
+ }
+ return hit;
+}
 const court={x:0,z:-20};
 const warden={x:0,z:-25,name:"Warden’s court",boss:"Warden of the Reeds",kind:"warden",color:0x962d24,
   reed:true,hp:240,moves:['cut','rush','quick','sweep','heavy']};
@@ -70,12 +125,18 @@ function move(p,x,z,g){
   }else if(x*x+z*z>29**2)return false;
   let top=roof(x,z);
   if(top>0&&p.y<top-.42&&houses.some(([a,b])=>abs(x-a)<2.24&&abs(z-b)<2.06))return false;
-  if(z<6.6&&z>5.4&&abs(abs(x)-2.25)<.46)return false;
-  if(abs(z+25)<.52&&abs(abs(x+1)-2.25)<.46)return false;
+  const overlap=obstruction(g,x,z,p.y+.045,p.y+1.63,.28);
+  if(overlap>0&&overlap>=obstruction(g,p.x,p.z,p.y+.045,p.y+1.63,.28)-.00001)return false;
   return floorAt(x,z)<p.y+.36;
  };
- if(ok(x,p.z))p.x=x;else p.vx=0;
- if(ok(p.x,z))p.z=z;else p.vz=0;
+ // Sweep even long impulses along the same collision envelope as walking.
+ // An invalid legacy position can move outward, never deeper into a solid.
+ const n=max(1,Math.ceil(hypot(x-p.x,z-p.z)/.14));
+ const dx=(x-p.x)/n,dz=(z-p.z)/n;
+ for(let i=0;i<n;i++){
+  if(dx&&ok(p.x+dx,p.z))p.x+=dx;else if(dx)p.vx=0;
+  if(dz&&ok(p.x,p.z+dz))p.z+=dz;else if(dz)p.vz=0;
+ }
 }
 function vertical(g,dt,emit){
  const p=g.hero,was=p.swim;
@@ -147,5 +208,5 @@ function slice(g,emit){
 function atGate(p){
  Object.assign(p,{x:0,z:11.8,y:land(0,11.8),angle:PI,vy:0,vx:0,vz:0,ground:true,grace:0,jumpBuffer:0,swim:false,landing:0});
 }
-return {grove,slice,land,path,roof,houses,floorAt,bells,warden,court,gatePoint,nearby,goal,move,jump,vertical,foot,atGate,ring};
+return {grove,slice,land,path,roof,houses,floorAt,bells,gates,lanterns,obstruction,warden,court,gatePoint,nearby,goal,move,jump,vertical,foot,atGate,ring};
 })();

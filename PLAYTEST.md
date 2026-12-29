@@ -132,3 +132,11 @@ Run `node --test tests/*.test.cjs`, then build a fresh bundle with `node build.c
 - Test sight and noise from opposite sides of the sentry. Let the alert drain, sneak up and strike. Reload to verify the sentry stays gone. Try a frontal approach in another save.
 - Check Iori’s follow-ups, Tsuru’s delayed rings and the three outcomes at Rain Archive. The automated finisher tests set enemy health low to isolate the transition after a winning hit.
 - Compare Rain Script on and off with **1** in the same position. Check dark clothing, sunlit grass, red cloth and cyan timing cues. The palette test checks highlight separation and limits dark stamp contrast on canvas.
+
+## World and camera polish · v1.2.2
+
+Automated checks: the five new world-polish cases cover large movement impulses at bell and torii posts, standing bamboo and jumpable stumps, fox obstacle avoidance, camera retraction/recovery and the close-shoulder fallback. Existing fox guidance tests include collecting all six keepsakes continuously and crossing the lake perimeter without getting stuck.
+ 
+Run `node --test tests/*.test.cjs` and build with `node build.cjs Veil-of-Rain.html`. The browser harness covers desk/touch inputs, the Cloudbreak hook and stealth animations, Last Post, story, Sound Garden and deflect timing. The harness simulates inputs and audio routing; it is not physical phone/headphone testing. Inspect the gate, grove bell and close obstacle camera on a real GPU as well. For steps, walk toward a stem, cut, jump over the stump, approach the lantern beside the bell and circle the fox while it follows. Listen for footfalls only during actual movement.
+
+Known limits: the added collision volumes cover Reed Moon bells, torii, lanterns and upright bamboo/stumps, not every tree, rock, leaf or moving fallen branch in the entire valley. A close obstruction can cause a temporary shoulder shift. Hardware frame pacing, audio latency and real-device listening still need human testing.

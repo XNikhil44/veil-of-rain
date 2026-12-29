@@ -31,8 +31,12 @@ function camera(g,w,h){
    b+=(.92-b)*indoors;
    d+=((w<h?6.65:5.85)-d)*indoors;
  }
- const sw=sin(r),cw=cos(r),sb=sin(b),cb=cos(b);
- let R=[cw,0,sw],F=[sw*cb,-sb,-cw*cb],U=[sw*sb,cb,-cw*sb];
+ const sb=sin(b),cb=cos(b);
+ const axes=a=>{
+   const sw=sin(a),cw=cos(a);
+   return [[cw,0,sw],[sw*cb,-sb,-cw*cb],[sw*sb,cb,-cw*sb]];
+ };
+ let [R,F,U]=axes(r);
  let focus=[p.x,max(p.y+.99,.47),p.z];
  if(g.focusY!==undefined)focus[1]=g.focusY;
  if(cut)focus=lerp3(focus,[move.p.x,p.y+.82,move.p.z],cut*.46);
@@ -54,9 +58,52 @@ function camera(g,w,h){
    const span=dist(g.p,g.e);
    d=max(d,g.framing||max(4.84,(span+2.1)*.61*max(1,min(1.46,h/w))));
  }
- for(let q=.64;q<d;q+=.14){
-  const [x,y,z]=sub3(focus,mul3(F,q));
-  if((g.game.district?max(Reed.roof(x,z),Reed.floorAt(x,z),0):height(z))>y-.21){d=max(.61,q-.18);break}
+ // Retract before a solid reaches the near plane; extend gradually when
+ // it clears. A photo frame uses the safe distance immediately.
+ const desired=d,boom=g.cameraBoom;
+ function limit(ray){
+  for(let q=.48;q<=desired+.001;q=min(q+.12,desired)){
+   const [x,y,z]=sub3(focus,mul3(ray,q));
+   const ground=g.game.district?max(Reed.roof(x,z),Reed.floorAt(x,z),0):height(z);
+   const solid=g.game.district&&Reed.obstruction(g.game,x,z,y-.24,y+.24,.24)>0;
+   if(ground>y-.21||solid)return {d:max(.32,q-.19),solid};
+   if(q===desired)break;
+  }
+  return {d:desired,solid:false};
+ }
+ let safe=limit(F),offset=0;
+ // A very close post would otherwise push the lens into the traveller's
+ // body. Try the closest unobstructed shoulder before shortening further.
+ if(!film&&!g.duel&&g.game.district&&g.p.z>=-28){
+  if(safe.solid&&safe.d<1.85){
+   const side=Math.sign(boom?.offset)||1;
+   let best=safe;
+   for(const a of [.34,.68,1.02,1.36,1.7,2.08,2.5,PI]){
+    for(const j of [side,-side]){
+     const v=limit(axes(r+a*j)[1]);
+     if(v.d>best.d+.05){best=v;offset=a*j}
+     if(best.d>=min(2.65,desired))break;
+    }
+    if(best.d>=min(2.65,desired))break;
+   }
+  }
+  if(boom&&!g.still){
+   const prev=boom.offset||0;
+   const eased=prev+(offset-prev)*(1-Math.exp(-max(0,g.dt||0)*10));
+   const candidate=limit(axes(r+eased)[1]);
+   if(candidate.d>=min(1.85,desired))offset=eased;
+  }
+  [R,F,U]=axes(r+offset);safe=limit(F);
+ }
+ d=safe.d;
+ if(boom){
+  boom.offset=offset;
+  if(g.still||!Number.isFinite(boom.distance)||d<=boom.distance)boom.distance=d;
+  else{
+   if(boom.distance<1.45&&d>1.85)boom.distance=min(d,1.85);
+   boom.distance+=(d-boom.distance)*(1-Math.exp(-max(0,g.dt||0)*8));
+  }
+  d=min(d,boom.distance);
  }
  let eye=sub3(focus,mul3(F,d));
  let f=1.82*(w<h?w/h*1.14:1)*(1-.06*g.pace);
@@ -259,9 +306,10 @@ function renderer(canvas,overlay,geo){
 const thirdPerson=(()=>{
  const cache=[],lens={yaw:0,pitch:.22,zoom:4.75,wait:0,speed:0};
  let framing,lock,focus,owner,lastDistrict,sparks=[],tracks=[],waves=[],drag=null;
+ const cameraBoom={distance:undefined,offset:0};
  function active(g){return !!(g.district||g.follow)}
  function reset(g){
-   drag=null;owner=g;lastDistrict=g.district;framing=lock=focus=undefined;sparks=[];tracks=[];waves=[];
+   drag=null;cameraBoom.distance=undefined;cameraBoom.offset=0;owner=g;lastDistrict=g.district;framing=lock=focus=undefined;sparks=[];tracks=[];waves=[];
    Object.assign(lens,{yaw:0,pitch:.22,zoom:4.75,wait:0,speed:0});
    if(g.foes[0]){lens.yaw=PI-facing(g.hero,g.foes[0])+1.13;lens.pitch=.35}
  }
@@ -288,7 +336,7 @@ const thirdPerson=(()=>{
   }
  }
  function moveInput(v){
-  const c=cos(lens.yaw),s=sin(lens.yaw);
+  const a=lens.yaw+(cameraBoom.offset||0),c=cos(a),s=sin(a);
   return {...v,x:v.x*c-v.z*s,z:v.x*s+v.z*c};
  }
  function turn(dx,dy){
@@ -356,7 +404,7 @@ const thirdPerson=(()=>{
    }else lock=framing=undefined;
    const contact=g.contact;
    sparks=sparks.filter(v=>g.time-v.t<.57);
-   const view={...lens,zoom:lens.zoom+(g.line&&!still?sin(PI*g.line.u)**2*1.13:0),day:g.district?(sky===2?.71:1):env.daylight,lock,framing,game:g,p,e,sky,duel:!!enemy,still,focusY:focus,
+   const view={...lens,cameraBoom,dt,zoom:lens.zoom+(g.line&&!still?sin(PI*g.line.u)**2*1.13:0),day:g.district?(sky===2?.71:1):env.daylight,lock,framing,game:g,p,e,sky,duel:!!enemy,still,focusY:focus,
      pace:still?0:p.lean,time:g.time,bits:g.reeds.bits,sparks,tracks,waves,
      touch:contact?{...contact,y:contact.y+floor(contact.x,contact.z)}:null};
    if(render.software)render(view,ctx);

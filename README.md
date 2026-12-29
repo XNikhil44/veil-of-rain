@@ -1,10 +1,17 @@
-# Veil of Rain · Cloudbreak v1.2.1
+# Veil of Rain · Cloudbreak v1.2.2
 
 The valley has gone quiet. Only the rain is left. Five guardians hold the sounds of the forest, and you can bring them back with a sword or with a little patience.
 
 ![The traveller and fox at the Reed Moon gate](assets/reed.jpg)
 
-## [Play v1.2.1 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+## [Play v1.2.2 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+
+## 1.2.2 · World and camera polish
+
+- Bell frames, lanterns, torii posts and standing bamboo in Reed Moon are solid. Walk around them, or cut bamboo and jump over low stumps. Ring bells from beside the frame with **E / Use**.
+- The third-person camera retracts before reaching a solid landmark and returns gently to its usual distance when the path clears. Precise scenery geometry stays opaque rather than melting into the reveal pattern. Rain Script retains more original colour, with less print over nearby character silhouettes on WebGL.
+- The fox keeps its actor shading when it crosses in front of the camera. It tries to pass on the dry side of a solid obstacle without teleporting through it. Its paw cycle and sounds follow actual distance moved.
+- No changes to story saves, deflect timing, combat damage, or the rain and nature mix.
 
 ## 1.2.1 · Crossing the gap
 

@@ -512,9 +512,10 @@ function districtScene(light=false){
   for(const v of [A,B,C,A,C,D])emitGround(v);
  }
  material=0;
- place(0,land(0,6),6,()=>gate(0));
- place(-1,land(-1,-25),-25,()=>gate(0));
+ material=8; // Solid landmarks never use the screen-door reveal.
+ for(const [x,z] of Reed.gates)place(x,land(x,z),z,()=>gate(0));
  for(let b of bells)place(b.x,roof(b.x,b.z)>0?4.8:land(b.x,b.z),b.z,()=>bell(0,0));
+ material=0;
  houses.forEach(([x,z])=>building(x,z));
  for(let i=0;i<14;i++)box(11,.5,9.41-i*.38,2.68,.33+(i+1)*.216,.395,i%2?0x694331:0x78503a);
  pagoda(8.7,-24.8);
@@ -537,7 +538,9 @@ function districtScene(light=false){
   let a=rnd()*tau,x=cos(a)*12.51,z=sin(a)*10.2-6;
   if(abs(x)>1.86)rock(x,land(x,z)-.18,z,rand(.22,.88),pick([0x514e51,0x444442,0x71645a]));
  }
- for(let [x,z] of [[-2.21,10.15],[3.61,9.85],[-1.7,4.7],[1.7,4.7],[-11,6],[-14,-5],[-17,4],[-13,-11],[8,7],[14,6],[21,6],[3,-21],[-3,-21],[-3,-18],[3,-18]])lantern(x,z,land(x,z),1.13);
+ material=8;
+ for(const [x,z] of Reed.lanterns)lantern(x,z,land(x,z),1.13);
+ material=0;
  for(let j=0;j<(light?410:1200);j++){
   let x=rand(-24,25),z=rand(-23,25),h=land(x,z);
   if(path(x,z)<1.18&&h>.2)rock(x,h-.028,z,rand(.024,.092),pick([0x69645a,0xc19a6c,0x655550]));
@@ -689,9 +692,10 @@ function actors(g,dynamic){
    }
    for(let i of game.cleared){let b=shrines[i];cone(b.x,3.14,b.z,.22,0,.54,0x83f9dc)}
  }else{
-   material=0;if(ridge)ridgeActors(g,t);else{canes(game,p);postActors(g,t)}
+   material=0;if(ridge)ridgeActors(g,t);else{material=8;canes(game,p);material=0;postActors(g,t)}
    const f=game.life.fox;
    wildModels(game,t,o=>dist(p,o)<17);
+   material=5;
    if(!game.line&&!game.arena&&(g.sky===2||land(f.x,f.z)>.05)&&dist(f,p)<8)spiritFox(game,t);
  }
  material=6;
