@@ -1,10 +1,17 @@
-# Veil of Rain · Cloudbreak v1.2.2
+# Veil of Rain · Cloudbreak v1.2.3
 
 The valley has gone quiet. Only the rain is left. Five guardians hold the sounds of the forest, and you can bring them back with a sword or with a little patience.
 
 ![The traveller and fox at the Reed Moon gate](assets/reed.jpg)
 
-## [Play v1.2.2 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+## [Play v1.2.3 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+
+## 1.2.3 · Frame pacing and collision performance
+
+- Reed Moon uses a compact spatial grid for bell, torii, lantern and bamboo collision probes. Camera, movement and fox checks retain the same narrow-phase collision rules, including cut stumps.
+- Reuse identical camera boom probes instead of repeating them when the shoulder angle has not changed. Canvas fallback precomputes static terrain shading and avoids painting hidden mountain ridge pixels.
+- Adaptive rendering retains separate Canvas and WebGL quality floors, discards long frame gaps and resets its sample streak when the scene/renderer changes. Combat simulation, parry windows, audio, palette and saved progress are unchanged.
+- Reproduce the collision and camera benchmark with `node tests/performance.cjs`; see [PLAYTEST.md](PLAYTEST.md) for measurements and remaining hardware checks.
 
 ## 1.2.2 · World and camera polish
 

@@ -48,15 +48,14 @@ function sync(){
 sync();
 // Change pixel budget only after a sustained slow interval. Never change STEP,
  // input timestamps, the canvas aspect ratio or the size of touch targets.
- let pixelBudget=1,slowFrames=0,fastFrames=0;
+ let pixelBudget=1;
+ const nextBudget=qualityBudget();
  function adapt(dt){
-   if(!dt||mode!=='run'||!thirdPerson.active(game)||game.finisher||document.hidden)return;
-   slowFrames=dt>.031?slowFrames+1:max(0,slowFrames-1);
-   fastFrames=dt<.019?fastFrames+1:0;
-   if(slowFrames>24&&pixelBudget>.55||fastFrames>230&&pixelBudget<1){
-     pixelBudget=clamp(pixelBudget+(slowFrames>24?-.15:.15),.55,1);
-     slowFrames=fastFrames=0;fit();
-   }
+   const active=mode==='run'&&thirdPerson.active(game)&&!game.finisher&&!document.hidden;
+   const backend=active?thirdPerson.backend(game):'';
+   const key=active?backend+':'+(Ridge.active(game)?'ridge':Post.active(game)?'post':game.district?'reed':'valley'):'';
+   const next=nextBudget(pixelBudget,dt,key,backend==='Canvas');
+   if(next!==pixelBudget){pixelBudget=next;fit()}
  }
 function fit(){
   tick.vistaAt=0;
@@ -587,7 +586,7 @@ function monitorFrame(now){
 function tick(now){
   monitorFrame(now);
   updateSession();
-  let dt=last?clamp((now-last)/1000,0,.1):0;last=now;adapt(dt);
+  let elapsed=last?max(0,(now-last)/1000):0,dt=min(elapsed,.1);last=now;adapt(elapsed);
   if(mode==='run'&&game.postScene)showLetter();
   if(mode==='letter'){
     clock+=dt;

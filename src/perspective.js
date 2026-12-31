@@ -4,6 +4,25 @@ function sceneLimit(ratio,cpu){
  const wide=cpu?704:1600,short=cpu?396:900;
  return ratio>=1?min(short,wide/ratio):min(wide,short/ratio);
 }
+// Context changes and large gaps (loading/background tabs) are not a
+// sustained slow frame rate. Keep native pixel floors identical to fit().
+function qualityBudget(){
+ let context='',slow=0,fast=0;
+ return (scale,dt,key,cpu)=>{
+  const floorScale=cpu?.72:.62;
+  if(key!==context||!key||dt<=0||dt>=.25){
+   context=key;slow=fast=0;return scale;
+  }
+  scale=max(floorScale,scale);
+  slow=dt>.031?slow+1:max(0,slow-1);
+  fast=dt<.019?fast+1:0;
+  if(slow>24||fast>230){
+   const next=clamp(scale+(slow>24?-.15:.15),floorScale,1);
+   slow=fast=0;return next;
+  }
+  return scale;
+ };
+}
 function camera(g,w,h){
  let p=g.p,r=g.yaw,b=g.pitch,d=g.zoom;
  const film=g.game?.film;
@@ -71,7 +90,8 @@ function camera(g,w,h){
   }
   return {d:desired,solid:false};
  }
- let safe=limit(F),offset=0;
+ const initial=limit(F);
+ let safe=initial,offset=0;
  // A very close post would otherwise push the lens into the traveller's
  // body. Try the closest unobstructed shoulder before shortening further.
  if(!film&&!g.duel&&g.game.district&&g.p.z>=-28){
@@ -87,13 +107,15 @@ function camera(g,w,h){
     if(best.d>=min(2.65,desired))break;
    }
   }
+  let selected=null;
   if(boom&&!g.still){
    const prev=boom.offset||0;
    const eased=prev+(offset-prev)*(1-Math.exp(-max(0,g.dt||0)*10));
-   const candidate=limit(axes(r+eased)[1]);
-   if(candidate.d>=min(1.85,desired))offset=eased;
+   const candidate=eased===0?initial:limit(axes(r+eased)[1]);
+   if(candidate.d>=min(1.85,desired)){offset=eased;selected=candidate}
   }
-  [R,F,U]=axes(r+offset);safe=limit(F);
+  if(offset!==0){[R,F,U]=axes(r+offset);safe=selected||limit(F)}
+  else safe=initial;
  }
  d=safe.d;
  if(boom){

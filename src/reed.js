@@ -38,7 +38,30 @@ const lanterns=[[-2.21,10.15],[3.61,9.85],[-1.7,4.7],[1.7,4.7],[-11,6],[-14,-5],
 const gates=[[0,6],[-1,-25]];
 // Shared landmark layout. Vertical spans keep the route under a gate open,
 // while the same solid volumes protect the camera and the companion.
-let solids;
+let solids,solidGrid;
+const caneGrids=new WeakMap(),cellSize=3;
+// Index complete horizontal bounds (not just centres). Querying every cell
+// touched by the probe keeps the original narrow phase and cut height exact.
+function collisionGrid(items,radius){
+ const cells=new Map();
+ for(const o of items){
+  const a=radius(o),b=o.b??a;
+  for(let z=floor((o.z-b)/cellSize);z<=floor((o.z+b)/cellSize);z++)
+   for(let x=floor((o.x-a)/cellSize);x<=floor((o.x+a)/cellSize);x++){
+    const key=x+1000*z;
+    let list=cells.get(key);if(!list)cells.set(key,list=[]);
+    list.push(o);
+   }
+ }
+ return cells;
+}
+function localCells(grid,x,z,pad,visit){
+ for(let iz=floor((z-pad)/cellSize);iz<=floor((z+pad)/cellSize);iz++)
+  for(let ix=floor((x-pad)/cellSize);ix<=floor((x+pad)/cellSize);ix++){
+   const list=grid.get(ix+1000*iz);
+   if(list)for(const o of list)visit(o);
+  }
+}
 function landmarks(){
  if(solids)return solids;
  solids=[];
@@ -65,28 +88,37 @@ function landmarks(){
   box(x,z,y,2.25,3.09,1.64,1.24);
  }
  for(const [x,z] of lanterns)cylinder(x,z,land(x,z),0,2.04,.47);
+ solidGrid=collisionGrid(solids,o=>o.r??o.a);
  return solids;
 }
 function obstruction(g,x,z,low,high,pad){
  if(z< -28||z>29||abs(x)>30)return 0;
  let hit=0;
- for(const o of landmarks()){
-  if(high<=o.lo||low>=o.hi)continue;
+ landmarks();
+ localCells(solidGrid,x,z,pad,o=>{
+  if(high<=o.lo||low>=o.hi)return;
   const dx=abs(x-o.x),dz=abs(z-o.z);
   if(o.r!==undefined){
    if(dx<o.r+pad&&dz<o.r+pad)hit=max(hit,o.r+pad-hypot(dx,dz));
   }else{
-   if(dx>=o.a+pad||dz>=o.b+pad)continue;
+   if(dx>=o.a+pad||dz>=o.b+pad)return;
    const u=dx-o.a,v=dz-o.b;
    hit=max(hit,pad-hypot(max(u,0),max(v,0))-min(max(u,v),0));
   }
- }
- for(const b of g?.canes||[]){
+ });
+ const canes=g?.canes;
+ if(!canes?.length)return hit;
+ const probe=b=>{
   const top=b.y+(b.cut?b.cut.y:b.h);
-  if(low>=top||high<=b.y)continue;
+  if(low>=top||high<=b.y)return;
   const r=b.r*1.09+pad,dx=x-b.x,dz=z-b.z;
   if(abs(dx)<r&&abs(dz)<r)hit=max(hit,r-hypot(dx,dz));
- }
+ };
+ // The generated grove never moves; cutting only shortens a stem.
+ // If a caller supplies a changed collection, retain the full-scan path.
+ const indexed=caneGrids.get(canes);
+ if(indexed?.length===canes.length)localCells(indexed.cells,x,z,pad,probe);
+ else for(const b of canes)probe(b);
  return hit;
 }
 const court={x:0,z:-20};
@@ -184,6 +216,7 @@ function grove(){
   const x=-24+12*((i*.618034)%1),z=-14+25*((i*.37191)%1);
   if(land(x,z)>.24&&path(x,z)>.86&&x*x+z*z<800)plant(x,z);
  }
+ caneGrids.set(stems,{length:stems.length,cells:collisionGrid(stems,b=>b.r*1.09)});
  return stems;
 }
 function slice(g,emit){

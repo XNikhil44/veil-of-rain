@@ -140,3 +140,17 @@ Automated checks: the five new world-polish cases cover large movement impulses 
 Run `node --test tests/*.test.cjs` and build with `node build.cjs Veil-of-Rain.html`. The browser harness covers desk/touch inputs, the Cloudbreak hook and stealth animations, Last Post, story, Sound Garden and deflect timing. The harness simulates inputs and audio routing; it is not physical phone/headphone testing. Inspect the gate, grove bell and close obstacle camera on a real GPU as well. For steps, walk toward a stem, cut, jump over the stump, approach the lantern beside the bell and circle the fox while it follows. Listen for footfalls only during actual movement.
 
 Known limits: the added collision volumes cover Reed Moon bells, torii, lanterns and upright bamboo/stumps, not every tree, rock, leaf or moving fallen branch in the entire valley. A close obstruction can cause a temporary shoulder shift. Hardware frame pacing, audio latency and real-device listening still need human testing.
+
+
+## Frame pacing and collision performance · v1.2.3
+
+Same execution environment, Node.js 24, CPU-only scripted workloads (not real device FPS). Compared v1.2.2 with v1.2.3, using `node tests/performance.cjs`:
+
+| Workload | v1.2.2 median | v1.2.3 median |
+| --- | ---: | ---: |
+| 24,000 collision probes | 37.62 ms | 16.61 ms |
+| 540 camera updates | 112.39 ms | 30.42 ms |
+
+All 24,000 probe values produce the identical SHA-256 digest. The existing Canvas Ink workload (`node tests/frames.cjs --ink`, 540×304) had walk p50/p95 27.68/48.92 ms before vs 27.27/54.73 ms after, and dojo 16.01/26.63 ms before vs 15.01/24.00 ms after. These are single-run measurements and walk tail latency remains variable; do not extrapolate to GPU or phone FPS.
+
+Regression checks compare indexed stems to the full-scan path, including cut heights and cell boundaries; exercise adaptive quality floors, scene transitions and recovery; and retain all earlier world, fox, combat and audio tests. Physical validation remains open: check actual Android/iOS frame pacing and heat, landscape/portrait transitions, and parry audio latency using headphones. No new map or combat damage/timing changes in this patch.

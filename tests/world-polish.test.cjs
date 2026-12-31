@@ -70,3 +70,20 @@ test('a very close cane shifts the camera to a clear shoulder instead of the tra
  b.cut={y:.2};for(let i=0;i<80;i++)camera(view,1280,720);
  assert.ok(Math.abs(view.cameraBoom.offset)<.001);
 });
+
+test('grove spatial queries match an independent full stem scan, including cut heights and cell edges',()=>{
+ const g=journey(false);g.travel();
+ const unindexed={canes:g.canes.slice()};
+ for(let i=0;i<g.canes.length;i+=3)g.canes[i].cut={y:.31};
+ let seed=117;
+ const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ for(let i=0;i<3000;i++){
+  const c=g.canes[i%g.canes.length],x=c.x+(rnd()-.5)*1.5,z=c.z+(rnd()-.5)*1.5;
+  const y=c.y+rnd()*7-.8,pad=rnd()*.65;
+  assert.equal(Reed.obstruction(g,x,z,y,y+.7,pad),Reed.obstruction(unindexed,x,z,y,y+.7,pad));
+ }
+ // A collection that has been extended takes the full-scan path.
+ const extra={x:8.99,z:1.01,y:2,h:4,r:.1,cut:null};
+ g.canes.push(extra);
+ assert.ok(Reed.obstruction(g,9.01,1.01,2.1,2.8,.15)>0);
+});

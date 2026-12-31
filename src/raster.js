@@ -15,17 +15,18 @@ function raster(canvas,overlay,geo){
    cells.get(key).ids.push(i);
   }
   return Array.from(cells.values(),cell=>{
-   let v=new Float32Array(cell.ids.length*24),n=0;
+   let v=new Float32Array(cell.ids.length*24),shades=new Float64Array(cell.ids.length),n=0;
    const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
    for(let j of cell.ids){
     for(let k=0;k<24;k++)v[n+k]=a[j+k];
     for(let i=j;i<j+24;i+=8)for(let k=0;k<3;k++){
      lo[k]=min(lo[k],a[i+k]);hi[k]=max(hi[k],a[i+k]);
     }
+    shades[n/24]=.83+.16*sin(a[j]*.8+sin(a[j+2]*1.63));
     n+=24;
    }
    const [x,y,z]=lerp3(lo,hi,.5);
-   return {x,y,z,r:hypot(...sub3(hi,lo))*.5+.1,v};
+   return {x,y,z,r:hypot(...sub3(hi,lo))*.5+.1,v,shades};
   });
  }
  let far=40;
@@ -51,13 +52,18 @@ function raster(canvas,overlay,geo){
     rgb[i]=d<.0026?0xfffffaff:pixel((q&255)+110*v,(q>>8&255)+88*v,(q>>16&255)+64*v);
    }
   }
-  for(let j=0;j<3;j++){
-   let tone=color(mix(lo,hi,.32+j*.16));
-   for(let x=0;x<W;x++){
-    let q=angle+Math.atan((x-W*.5)/f)+j*23;
-    let ridge=.105-.047*j+.049*sin(q*8)+.035*sin(q*17)+.013*sin(q*37)+.007*sin(q*88);
-    let y=max(0,floor(horizon-f*ridge));
-    for(let k=y*W+x;k<W*H;k+=W)rgb[k]=tone;
+  const tones=[0,1,2].map(j=>color(mix(lo,hi,.32+j*.16)));
+  for(let x=0;x<W;x++){
+   const bearing=angle+Math.atan((x-W*.5)/f);
+   let end=H;
+   // Paint front to back into uncovered rows only. In the old order
+   // the foreground ridge overwrote every pixel below its silhouette.
+   for(let j=2;j>=0;j--){
+    const q=bearing+j*23;
+    const ridge=.105-.047*j+.049*sin(q*8)+.035*sin(q*17)+.013*sin(q*37)+.007*sin(q*88);
+    const y=max(0,floor(horizon-f*ridge));
+    for(let k=y*W+x;k<end*W+x;k+=W)rgb[k]=tones[j];
+    end=min(end,y);
    }
   }
  }
@@ -82,7 +88,7 @@ function raster(canvas,overlay,geo){
    }
   }
  }
- function batch(a,n,grass=false,stride=24){
+ function batch(a,n,grass=false,stride=24,shades){
   const rx=R[0],rz=R[2],fx=F[0],fy=F[1],fz=F[2],ux=U[0],uy=U[1],uz=U[2];
   const hh=H*.5,hw=W*.5,limit=hw/f,playerZ=(cam.hero[0]-ex)*fx+(cam.hero[1]+.92-ey)*fy+(cam.hero[2]-ez)*fz;
   let cr=[1.19,.75,.82][sky],cg=[1.03,.88,.84][sky],cb=[.85,.95,.88][sky];
@@ -112,7 +118,7 @@ function raster(canvas,overlay,geo){
    let fog=max(clamp((d-3)*(sky===1?.018:.011),0,.89),clamp((d-far+19)/18));
    if(k===1||grass){
     if(sky===2){r=.72+.24*r;g=.77+.21*g;b=.9+.08*b}
-    let shade=.83+.16*sin(a[i]*.8+sin(a[i+2]*1.63));
+    let shade=shades?shades[i/24]:.83+.16*sin(a[i]*.8+sin(a[i+2]*1.63));
     r*=shade;g*=shade;b*=shade;
     if(a[i+1]<0&&!grass){r=.04;g=.24;b=.27}
    }
@@ -172,14 +178,14 @@ function raster(canvas,overlay,geo){
     // Fade distant detail into the horizon before discarding entire tiles.
     const dx=c.x-ex,dz=c.z-ez;
     if(dx*dx+dz*dz>(far+c.r)**2||!visible(c,cam,false))continue;
-    batch(c.v,c.v.length);
+    batch(c.v,c.v.length,false,24,c.shades);
    }
    still.set(rgb);stillZ.set(depth);last=key;
   }else{rgb.set(still);depth.set(stillZ)}
   if(!(g.game.interior>.55))for(let c of field){
    let x=c.x-ex,z=c.z-ez;
    if(x*x+z*z>360||x*F[0]+z*F[2]<-5||abs(x*R[0]+z*R[2])>(x*F[0]+z*F[2]+6)*W/(2*f)+4)continue;
-   const d=x*x+z*z;batch(c.v,c.v.length,true,d>225?96:d>100?48:24);
+   const d=x*x+z*z;batch(c.v,c.v.length,true,d>225?96:d>100?48:24,c.shades);
   }
   actors(g,dynamic);batch(dynamic.a,dynamic.n);if(!g.game.interior)lake();
   // The CSS pixel-art surface already scales to the window. Composite
