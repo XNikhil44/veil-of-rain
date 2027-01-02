@@ -63,3 +63,45 @@ test('buffered dodge keeps the tapped direction after release, guard waits for u
  assert.equal(k.hero.guard,0);for(let i=0;i<8;i++)k.step(STEP);
  assert.ok(k.hero.guard>0);
 });
+test('doorway shelter fades monotonically, stops at full cover and restores outdoor weather',()=>{
+ const g=start(),h=g.hero;
+ assert.equal(House.exposure(g),1);assert.ok(!House.underRoof(g,h.x,h.z));
+ Object.assign(h,{x:5.5,z:-1.5});
+ let prev=1;
+ for(let i=0;i<180;i++){
+   g.step(STEP);
+   const next=House.exposure(g);
+   assert.ok(next<=prev&&prev-next<.1);prev=next;
+ }
+ assert.equal(prev,0);
+ assert.ok(House.underRoof(g,5.5,-1.5));
+ assert.ok(!House.underRoof(g,5.5,1));
+ Object.assign(h,{x:5.5,z:2});
+ for(let i=0;i<180;i++){
+   g.step(STEP);
+   const next=House.exposure(g);
+   assert.ok(next>=prev&&next-prev<.1);prev=next;
+ }
+ assert.equal(prev,1);
+ g.interior=1;g.travel();
+ assert.equal(House.exposure(g),1);
+});
+test('rain and snow do not produce indoor water ripples or snowy fox prints; jumping lands on wood',()=>{
+ const events=[],g=journey(true,null,(k,x,z,n)=>events.push({k,x,z,n}));
+ Object.assign(g.hero,{x:3,z:2});g.action('use');
+ Object.assign(g.hero,{x:5.5,z:-1.8});g.life.weather=2;
+ for(let i=0;i<40;i++)g.step(STEP,{z:-1});
+ assert.ok(House.inside(g));assert.ok(!g.life.ripples?.length);
+ g.action('jump');
+ for(let i=0;i<125;i++)g.step(STEP);
+ assert.ok(g.hero.ground);
+ assert.ok(events.some(o=>o.k==='land'));
+ assert.ok(events.some(o=>o.k==='wood'));
+ assert.ok(!events.some(o=>['snowStep','mud','splash'].includes(o.k)));
+ g.life.weather=5;
+ Object.assign(g.life.fox,{x:g.hero.x-.5,z:g.hero.z});
+ g.life.prints=[];
+ for(let i=0;i<24;i++)g.step(STEP);
+ assert.ok(House.underRoof(g,g.life.fox.x,g.life.fox.z));
+ assert.equal(g.life.prints.length,0);
+});

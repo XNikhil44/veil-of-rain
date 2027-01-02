@@ -115,10 +115,16 @@ function weatherPaint(ctx,g,t,still,env,at,glow,ellipse,w,h){
       ctx.fillRect((x-calm*12%w+w+wind*9)%w,(i*187+calm*34)%h,3,1.7);
     }
   }
-  if(!still&&env.snow){
+}
+function precipitationPaint(ctx,g,t,still,env,w,h){
+  const outside=House.exposure(g);
+  if(still||outside<=.005)return;
+  const calm=t,wind=env.wind,r=g.life;
+  ctx.save();ctx.globalAlpha=outside;
+  if(env.snow){
     ctx.fillStyle='#eefaffc9';
     for(let i=0;i<185;i++)ctx.fillRect((w+i*187+19*sin(calm+i))%w,(i*72.17+calm*(21+i%19))%h,2,2);
-  }else if(!still&&env.rain){
+  }else if(env.rain){
     ctx.beginPath();ctx.lineWidth=.72;
     for(let i=0;i<720*env.rain;i++){
       let x=(i*233.657-calm*52%w+w)%w,y=(i*74.923+calm*(226+i%7*16))%h;
@@ -126,8 +132,9 @@ function weatherPaint(ctx,g,t,still,env,at,glow,ellipse,w,h){
     }
     ctx.strokeStyle='#b5dcf948';ctx.stroke();
     const pulse=r.elapsed%17;
-    if(env.storm&&pulse<.8)cover('#d7eeff',.26*(1-pulse/.8)**2);
+    if(env.storm&&pulse<.8){ctx.globalAlpha=outside*.26*(1-pulse/.8)**2;ctx.fillStyle='#d7eeff';ctx.fillRect(0,0,w,h)}
   }
+  ctx.restore();
 }
 
 function listenPaint(ctx,g,t,still,env,at,glow,ellipse,w,h){
@@ -138,7 +145,7 @@ function listenPaint(ctx,g,t,still,env,at,glow,ellipse,w,h){
   }
   if(!env.snow&&r.rainwater>.05)for(let j=0;j<13;j++){
     const x=floor(p.x/9)*9+sin(j*4)*11,z=floor(p.z/9)*9+cos(j*7)*11;
-    if(crossing(z))continue;
+    if(crossing(z)||House.underRoof(g,x,z))continue;
     const [u,v]=at(x,0,z);
     ctx.fillStyle='#91bbcf40';ctx.beginPath();ctx.ellipse(u,v,24*r.rainwater,6*r.rainwater,0,0,tau);ctx.fill();
     ellipse(u,v,7*r.rainwater*((j*.43+now)%1),'#adc9f180');

@@ -30,8 +30,8 @@ function paint(ctx,game,cam,t,dt,still=false){
   const env=skyAt(game);
   windMeshes(game,t,cam,w,h,env,still);
   livingModels(game,still?0:t,cam,w,h);
-  const r=game.life;hero.sensing=r.sense;hero.wet=env.rain;
-  Object.assign(hero,{robe:robes[r.outfit],weapon:r.weapon,stance:r.stance,sheathe:r.sheathe,stealth:r.stealth,running:r.run,resting:r.rest,windCloth:still?0:env.wind});
+  const r=game.life,exposure=House.exposure(game);hero.sensing=r.sense;hero.wet=env.rain*exposure;
+  Object.assign(hero,{robe:robes[r.outfit],weapon:r.weapon,stance:r.stance,sheathe:r.sheathe,stealth:r.stealth,running:r.run,resting:r.rest,windCloth:still?0:env.wind*(.15+.85*exposure)});
   for(let p of [...foes,hero]){
     const y=height(p.z)+.081+House.level(game,p.x,p.z);
     cone(p.x,y,p.z,.55,.55,.002,0x192532,14,.73);
@@ -168,6 +168,7 @@ function paint(ctx,game,cam,t,dt,still=false){
     }else{ctx.fillStyle=p.color;ctx.fillRect(x,y,2,2)}
   }
   if(!(game.interior>.52))weatherPaint(ctx,game,t,still,env,at,glow,ellipse,w,h);
+  precipitationPaint(ctx,game,t,still,env,w,h);
   listenPaint(ctx,game,t,still,env,at,glow,ellipse,w,h);
   let shade=ctx.createRadialGradient(w*.5,h*.46,h*.22,w*.5,h*.46,h*.99);
   shade.addColorStop(0,'#03102100');shade.addColorStop(1,'#020814c7');

@@ -1,10 +1,17 @@
-# Veil of Rain · Cloudbreak v1.2.3
+# Veil of Rain · Cloudbreak v1.2.4
 
 The valley has gone quiet. Only the rain is left. Five guardians hold the sounds of the forest, and you can bring them back with a sword or with a little patience.
 
 ![The traveller and fox at the Reed Moon gate](assets/reed.jpg)
 
-## [Play v1.2.3 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+## [Play v1.2.4 in your browser](https://veil-of-rain-nikhil.snowynightingale512.chatgpt.site)
+
+## 1.2.4 · Shelter and sound
+
+- Enter Reed House during rain or snow: the precipitation and outdoor cloth movement ease away at the door rather than switching abruptly. Outdoor motes and precipitation skip their draw loops in the sheltered third-person view.
+- Rain remains audible inside, with softer high frequencies and attenuated outdoor wind and stream beds. The original stereo field, mixer controls and sword cues remain intact.
+- Indoor jumping lands on wood; the fox has a light wooden paw cue. Indoor footsteps leave no water ripples, and the fox leaves no snow prints on the house floor.
+- The map, save format, enemy timings and deflect window are unchanged. See [PLAYTEST.md](PLAYTEST.md) for regression checks.
 
 ## 1.2.3 · Frame pacing and collision performance
 

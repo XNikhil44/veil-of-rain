@@ -379,7 +379,7 @@ function journey(quiet=false,saved=null,emit=()=>{},random=Math.random){
     p.lift=p.jumpV=0;p.ground=true;p.landWeight=1;
     if(p!==h)p.landing=.37;
     emit('land',p.x,p.z);
-    emit(state.district?(state.reeds.sky===2?'snowStep':'foot'):crossing(p.z)?'wood':onLake(p)?'splash':skyAt(state).snow?'snowStep':life.rainwater>.24?'mud':'foot',p.x,p.z);
+    emit(House.underRoof(state,p.x,p.z)?'wood':state.district?(state.reeds.sky===2?'snowStep':'foot'):crossing(p.z)?'wood':onLake(p)?'splash':skyAt(state).snow?'snowStep':life.rainwater>.24?'mud':'foot',p.x,p.z);
   }
   function clash(e,type,contact){
     const c=contact||{x:(e.x+h.x)/2,y:1.31+.48*((h.lift||0)+(e.lift||0)),z:(e.z+h.z)/2};

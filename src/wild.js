@@ -295,7 +295,7 @@ function foxStep(g,dt,env,emit){
   if(step&&floor(f.walk/PI)!==f.lastStep){
     f.lastStep=floor(f.walk/PI);
     if(d<5&&!f.alert&&r.answers[8]===1&&f.lastStep%8===0)emit('tinyBell',f.x,f.z);
-    if(d<6&&!f.alert&&f.lastStep%2===0)emit('paw',f.x,f.z,env.snow?'snow':env.rain>.3?'wet':'dry');
+    if(d<6&&!f.alert&&f.lastStep%2===0)emit('paw',f.x,f.z,House.underRoof(g,f.x,f.z)?'wood':env.snow?'snow':env.rain>.3?'wet':'dry');
     f.paws.push({x:f.x,z:f.z,t,a:f.angle,j:f.lastStep%2?1:-1});
   }
   while(f.paws.length>16||f.paws.length&&t-f.paws[0].t>4)f.paws.shift();

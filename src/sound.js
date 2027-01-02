@@ -34,6 +34,12 @@ async function softenBed(buffer){
     if(k>=0&&k%1024===1023)await new Promise(done=>setTimeout(done,0));
   }
 }
+// Keep the outdoor beds audible through the walls without toggling a
+// low-pass filter at the first nonzero fraction of the door animation.
+function shelterMix(exposure,cutoff){
+  const k=Math.max(0,Math.min(1,exposure));
+  return {rain:.46+.54*k,water:.55+.45*k,wind:.33+.67*k,cutoff:3200+(cutoff-3200)*k};
+}
 const sound=(()=>{
   let ac,out,fx,bed,noise,filter,master=.75,rain=.8,effects=.64,mute=false;
   let silence=0,weatherGain,sceneGain,output,wet=.7;
@@ -163,9 +169,11 @@ const sound=(()=>{
   function air(x,z,listening=false,g=null){
     if(!ac){
       if(playing&&direct){
-        wet=g?skyAt(g).rain:.6;
-        layers[0].level=listening?.76*mix.water:0;
-        layers[1].level=listening?.64*mix.wind:0;
+        const cover=shelterMix(House.exposure(g),15000);
+        const env=g?skyAt(g):{rain:.6};
+        wet=(env.snow?.1:env.rain)*cover.rain;
+        layers[0].level=listening?.76*mix.water*cover.water:0;
+        layers[1].level=listening?.64*mix.wind*cover.wind:0;
         mixLevels();
       }
       return;
@@ -200,14 +208,15 @@ const sound=(()=>{
     const river=min(...bridges.map(b=>abs(z-b))),near=dist({x,z},spring);
     const lake=env.area?.kind==='lake',bamboo=env.area?.kind==='bamboo';
     const water=free||lake?1:clamp(1-min(river,near)/11);
-    const sheltered=dist(camp,{x,z})<3||!!g?.interior;
+    const exposure=House.exposure(g);
+    const cover=shelterMix(exposure,15000);
     const pool=free&&r?.vista===4,frost=free&&r?.vista===5;
     const strength=listening?.95:.66;
-    wet=(env.snow?.1:env.rain)*(1-.54*(g?.interior||0))*(.93+.049*sin(t*.186)+.021*sin(t*.423));
+    wet=(env.snow?.1:env.rain)*cover.rain*(.93+.049*sin(t*.186)+.021*sin(t*.423));
     if(g&&!free&&r.elapsed%77>67.8&&r.elapsed%77<68.05&&!g.arena)silence=t+.83;
     if(direct)track.volume=master*rain*wet*mix.rain;
     else weatherGain.gain.setTargetAtTime(wet*mix.rain,t,.55);
-    const amounts=[has(2)?strength*water*mix.water*(frost?.54:1):0,has(0)?strength*mix.wind*(pool?.57:1)*
+    const amounts=[has(2)?strength*water*mix.water*cover.water*(frost?.54:1):0,has(0)?strength*mix.wind*cover.wind*(pool?.57:1)*
       clamp((free||bamboo?.83:.3)+.23*env.wind):0];
     const pans=[pool?.28*sin(t*.22):lake?ear(-x,-44-z,yaw).pan:near<river?ear(spring.x-x,spring.z-z,yaw).pan:
       ear(0,bridges.reduce((a,b)=>abs(z-b)<abs(z-a)?b:a)-z,yaw).pan,.43*sin(t*.19+yaw)];
@@ -221,7 +230,8 @@ const sound=(()=>{
       }
     });
     const under=min(...shrines.map(b=>hypot(z-b.z,x-b.x)));
-    filter.frequency.setTargetAtTime(sheltered?3200:4500+10500*clamp(under/4),t,.2);
+    const campExposure=free?1:clamp((dist(camp,{x,z})-2)/1.6);
+    filter.frequency.setTargetAtTime(shelterMix(min(exposure,campExposure),4500+10500*clamp(under/4)).cutoff,t,.2);
     if(!g||mute||!rain)return;
     function chance(id,lo,hi,fn){
       if(next[id]===undefined)next[id]=t+Math.random()*lo;
@@ -270,7 +280,7 @@ const sound=(()=>{
     if((bamboo||free)&&has(0)&&mix.wind)chance('reeds',1.7,4.6,p=>{
       voice(409,390,.043*mix.wind,.35,p);voice(810,729,.018*mix.wind,.21,p,.076);
     });
-    if(wet&&mix.rain)chance('drop',.48,2.2,p=>voice(670,1220,.022*wet*mix.rain,.17,p));
+    if(wet&&mix.rain&&exposure>.01)chance('drop',.48,2.2,p=>voice(670,1220,.022*wet*mix.rain*exposure,.17,p));
     output=fx;
   }
   function voice(f,stop,level,span,pan=0,delay=0,wind=false,bus=output){
@@ -329,6 +339,7 @@ const sound=(()=>{
       case 'whistle':
         voice(847,1420,.031,.38,pan);voice(1132,914,.021,.3,pan,.19);break;
       case 'paw':
+        if(info==='wood'){voice(570,210,.019,.085,pan,0,true);voice(330,135,.009,.075,pan,.038);break}
         voice(info==='snow'?2800:1230,361,.029,.102,pan,0,true);
         voice(info==='wet'?1490:612,280,.018,.093,pan,.068,true);break;
       case 'snuffle':case 'foxBreath':

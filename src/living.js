@@ -148,10 +148,10 @@ function lifeStep(g,dt,emit=()=>{}){
   if(g.district)return;
   for(let i=0;i<9;i++)r.shelter[i]=clamp(r.shelter[i]+dt*(env.storm?1:-1));
   r.rainwater=clamp(r.rainwater+dt*(env.rain>.4?.055:-.016));
-  if(env.snow&&(!r.prints.length||dist(f,r.prints.at(-1))>.48)){
+  if(env.snow&&!House.underRoof(g,f.x,f.z)&&(!r.prints.length||dist(f,r.prints.at(-1))>.48)){
     r.prints.push({x:f.x,z:f.z,a:f.angle});if(r.prints.length>19)r.prints.shift();
   }
-  if(h.moving&&(crossing(h.z)||onLake(h)||env.rain>.25||dist(h,closest(h,springs))<2)){
+  if(h.moving&&!House.inside(g)&&(crossing(h.z)||onLake(h)||env.rain>.25||dist(h,closest(h,springs))<2)){
     if(r.foot!==floor(h.walk/PI)){
       r.foot=floor(h.walk/PI);
       r.ripples=[...(r.ripples||[]).slice(-3),{x:h.x,z:h.z,t:r.elapsed}];
@@ -352,7 +352,14 @@ const House=(()=>{
  ].map(([x,z,up,name,cue,line])=>({x,z,up,name,cue,line,type:'room'}));
  const built=g=>!g.district&&!g.arena&&!g.film&&g.life.camps.includes(0);
  const contains=(x,z)=>x>2&&x<11&&z<-.6&&z>-9;
- const inside=g=>built(g)&&contains(g.hero.x,g.hero.z);
+ // The roof is still present for weather/footsteps, even when the camera
+ // cuts it away. Exposure is derived from the existing doorway easing.
+ const underRoof=(g,x=g.hero.x,z=g.hero.z)=>built(g)&&contains(x,z);
+ const inside=g=>underRoof(g);
+ function exposure(g){
+   const k=g&&built(g)?clamp(g.interior||0):0;
+   return 1-k*k*(3-2*k);
+ }
  const ramp=(x,z)=>x>9&&z<=-2.35&&z>=-7.25;
  const rise=z=>2.85*clamp((-z-2.35)/4.9);
  function level(g,x=g.hero.x,z=g.hero.z){
@@ -379,7 +386,7 @@ const House=(()=>{
    g.steam=max(0,(g.steam||0)-dt);
    const open=inside(g)||abs(p.x-5.5)<1.33&&p.z<.48&&p.z>=-.6;
    g.interior=((g.interior||0)+(Number(open)-(g.interior||0))*(1-Math.exp(-dt*9)));
-   if(g.interior<.001)g.interior=0;
+   if(g.interior<.001)g.interior=0;else if(g.interior>.999)g.interior=1;
    if(!g.screens)g.screens=doors.map(()=>({slide:0,hold:0}));
    doors.forEach(([x,z,up],i)=>{
      const d=g.screens[i],near=abs(p.z-z)<1.9&&abs(p.x-x)<1.48&&up===+!!g.loft;
@@ -408,5 +415,5 @@ const House=(()=>{
      if(p.z>=-2.35)g.loft=false;
    }
  }
- return {built,inside,move,step,level,near,use,doors,ramp,things};
+ return {built,underRoof,inside,exposure,move,step,level,near,use,doors,ramp,things};
 })();

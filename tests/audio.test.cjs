@@ -39,3 +39,17 @@ for(const name of ['rain','brook','grove'])test(name+' has two active channels a
  assert.ok(Math.abs(db(levels[0][1])-db(levels[1][1]))<1.5);
  console.log(name,'raw peak',db(raw),'processed peak',db(Math.max(...levels.map(v=>v[0]))),'rms L/R',levels.map(v=>db(v[1])),'dBFS');
 });
+test('sheltered ambience smoothly attenuates exterior beds and restores open-air values',()=>{
+ const mix=Function(code.split('const sound=')[0]+'\nreturn shelterMix')();
+ const inside=mix(0,15000),outside=mix(1,15000);
+ assert.deepEqual(inside,{rain:.46,water:.55,wind:.33,cutoff:3200});
+ assert.deepEqual(outside,{rain:1,water:1,wind:1,cutoff:15000});
+ let prev=inside;
+ for(let i=1;i<=100;i++){
+   const n=mix(i/100,15000);
+   for(const k of Object.keys(n))assert.ok(n[k]>prev[k]);
+   assert.ok(n.cutoff-prev.cutoff<119);prev=n;
+ }
+ assert.deepEqual(mix(-1,15000),inside);
+ assert.deepEqual(mix(2,15000),outside);
+});

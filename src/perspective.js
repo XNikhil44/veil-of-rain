@@ -384,9 +384,10 @@ const thirdPerson=(()=>{
    }
    const hero=g.hero,r=g.life,env=skyAt(g),enemy=g.foes[0];
    const floor=(x,z)=>g.district?Reed.land(x,z):height(z)+.076+House.level(g,x,z);
+   const exposure=House.exposure(g);
    const p={...hero,y:g.district&&!enemy?hero.y:floor(hero.x,hero.z),
-     sensing:r.sense,wet:env.rain,robe:robes[r.outfit],weapon:r.weapon,stance:r.stance,sheathe:r.sheathe,
-     stealth:r.crouch||0,running:r.run,resting:r.rest,windCloth:still?0:env.wind};
+     sensing:r.sense,wet:env.rain*exposure,robe:robes[r.outfit],weapon:r.weapon,stance:r.stance,sheathe:r.sheathe,
+     stealth:r.crouch||0,running:r.run,resting:r.rest,windCloth:still?0:env.wind*(.15+.85*exposure)};
    let e=enemy?{...enemy,y:floor(enemy.x,enemy.z)}:null;
    const sky=g.district?g.reeds.sky:env.snow?2:env.rain>.16?1:0;
    const k=still?1:1-Math.exp(-dt*8);
